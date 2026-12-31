@@ -122,6 +122,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* the figures: large, on the open page */
 .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 0 20px; padding: 2px 0 6px; }
 .figs > div { padding: 0; }
+.figs b * { line-height: 1; }
 .figs span, .figs small { display: block; font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .figs b { display: block; margin: 1px 0; font-size: 26px; line-height: 32px; font-weight: 500; letter-spacing: -.022em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .figs .words b { font-size: 16px; line-height: 32px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
