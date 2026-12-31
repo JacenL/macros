@@ -112,8 +112,22 @@
   const petal = (ink, k = 2.9) => (c, p, a) => { const s = p.z * k; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(s, s * (.4 + .6 * abs(sin(p.a * 1.3 + p.p)))); c.fillStyle = col(ink, .85 * a); c.beginPath(); c.moveTo(0, 1.3); c.bezierCurveTo(-1.4, .4, -1.1, -1.1, -.2, -1.2); c.lineTo(0, -.9); c.lineTo(.2, -1.2); c.bezierCurveTo(1.1, -1.1, 1.4, .4, 0, 1.3); c.fill(); c.restore(); };
 
 
-  // Her staff, suitcase and grimoires, left in the flowers: [path, fill, line, width]. Our own drawing, 216 by 300.
+  // What the party left in the flowers: [path, fill, line, width], 216 by 300. Frieren's staff, suitcase and grimoires, Stark's axe,
+  // Heiter's wine. Himmel's sword stands further off. Our own drawings.
   const KEEPSAKES = [
+    ["M42.44 142.12L58.39 242.87", null, "#3b2620", 5.8],
+    ["M42.44 142.12L58.39 242.87", null, "#8d5c45", 3.6],
+    ["M46.54 142.49C56.94 137.8 67.54 128.02 73.56 114.92C83.14 130.61 87.52 158.27 82.59 178.29C73.8 167.53 61.52 160.36 49.36 160.26Z", "#cdd3e2", "#4b5068", 1.2],
+    ["M47.92 144.8C56.42 140.92 63.38 133.74 68.71 125.81C74.2 138.1 77.01 155.88 74.94 168.36C66.78 161.55 59.08 157.71 49.96 157.64Z", "#2d2e3e", null, 0],
+    ["M38.8 144.72C29.6 144.16 20.76 139.48 13.42 131.53C9.69 146.3 12.81 166.05 21.09 179.93C25.61 170.1 32.57 162.92 41.3 160.53Z", "#cdd3e2", "#4b5068", 1.2],
+    ["M38.15 147.05C30.97 146.47 25.33 142.81 20.11 138.57C18.21 149 20.25 161.84 25.19 170.67C28.77 164.54 33.24 160.79 40 158.71Z", "#2d2e3e", null, 0],
+    ["M38.49 137.69L39.78 125.33L44.81 136.68Z", "#cdd3e2", "#4b5068", 1],
+    ["M38.69 137.65L44.62 136.72Q47.09 136.32 47.48 138.79L51.39 163.49Q51.78 165.95 49.31 166.35L43.38 167.28Q40.91 167.68 40.52 165.21L36.61 140.51Q36.22 138.05 38.69 137.65Z", "#e3e7f1", "#4b5068", 1.1],
+    ["M46.47 151.61A3 3 0 1 0 52.4 150.67A3 3 0 1 0 46.47 151.61Z", "#e3e7f1", "#4b5068", 1],
+    ["M35.6 153.33A3 3 0 1 0 41.53 152.39A3 3 0 1 0 35.6 153.33Z", "#e3e7f1", "#4b5068", 1],
+    ["M39.32 141.6L45.24 140.67M42.76 163.33L48.68 162.4", null, "#9aa2b8", 1],
+    ["M43.88 167.21L48.82 166.42Q50.79 166.11 51.1 168.09L52.36 175.99Q52.67 177.96 50.69 178.28L45.75 179.06Q43.78 179.37 43.47 177.4L42.21 169.49Q41.9 167.52 43.88 167.21Z", "#c3cada", "#4b5068", 1],
+    ["M43.02 171.39L50.92 170.14M43.65 175.34L51.55 174.09", null, "#8d95ab", 0.9],
     ["M41 206C41 192 69 192 69 206", null, "#3f251b", 5.4],
     ["M41 206C41 192 69 192 69 206", null, "#9a6644", 2.8],
     ["M16 204L94 204Q100 204 100 210L100 256Q100 262 94 262L16 262Q10 262 10 256L10 210Q10 204 16 204Z", "#a26c48", "#4d3024", 1.3],
@@ -163,6 +177,26 @@
     ["M154.48 80.36A11 11 0 1 0 176.32 77.71A11 11 0 1 0 154.48 80.36Z", "#c62536", "#6d1522", 1.2],
     ["M157.76 82.48C160.58 89.19 172.5 87.75 173.64 80.56C171.16 84.99 161.23 86.19 157.76 82.48Z", "#f0626a", null, 0],
     ["M158.59 76.84C159.16 73.24 161.92 71.1 165.43 70.97", null, "#ffd6d6", 2],
+    ["M100 236L100 227L105 227L105 236C109 239 109.500 241 109.500 245L109.500 263L95.500 263L95.500 245C95.500 241 96 239 100 236Z", "#2f5a45", "#173226", 1.1],
+    ["M98.300 243L98.300 261", null, "#6fa386", 1.4],
+    ["M100 222.500L105 222.500L105 228L100 228Z", "#c9a06a", "#6b4d2a", 0.9],
+    ["M99.300 229.500L105.700 229.500", null, "#8a2f3e", 2.6],
+    ["M98 246.5L107 246.5Q108 246.5 108 247.5L108 256.5Q108 257.5 107 257.5L98 257.5Q97 257.5 97 256.5L97 247.5Q97 246.5 98 246.5Z", "#f1e6cf", "#b7a27c", 0.7],
+    ["M99.55 251A1.05 1.05 0 1 0 101.64999999999999 251A1.05 1.05 0 1 0 99.55 251ZM101.45 251A1.05 1.05 0 1 0 103.55 251A1.05 1.05 0 1 0 101.45 251ZM103.35000000000001 251A1.05 1.05 0 1 0 105.45 251A1.05 1.05 0 1 0 103.35000000000001 251ZM100.5 252.8A1.05 1.05 0 1 0 102.6 252.8A1.05 1.05 0 1 0 100.5 252.8ZM102.4 252.8A1.05 1.05 0 1 0 104.5 252.8A1.05 1.05 0 1 0 102.4 252.8ZM101.45 254.6A1.05 1.05 0 1 0 103.55 254.6A1.05 1.05 0 1 0 101.45 254.6Z", "#6d3f86", null, 0],
+    ["M102.5 250L103.4 248.2", null, "#4f8064", 0.9],
+  ];
+  const SWORD = [
+    ["M-5.500 6L5.500 6L5.500 100L-5.500 100Z", "#a9bdd6", "#3c4a66", 1.1],
+    ["M0 6L5 6L5 100L0 100Z", "#8299ba", null, 0],
+    ["M0 8L0 66", null, "#d9b25c", 1.8],
+    ["M0 -5L0 -30", null, "#18244c", 6.4],
+    ["M0 -5L0 -30", null, "#34509a", 4.4],
+    ["M-2 -26L2 -24M-2 -20.500L2 -18.500M-2 -15L2 -13M-2 -9.500L2 -7.500", null, "#8fa6e0", 1],
+    ["M-3.8 -33A3.8 3.8 0 1 0 3.8 -33A3.8 3.8 0 1 0 -3.8 -33Z", "#d9b25c", "#6e5222", 1],
+    ["M-19 -9C-16 -3 -9 -4 -5 -6L5 -6C9 -4 16 -3 19 -9C19 1 13 6 7 6.500L0 14L-7 6.500C-13 6 -19 1 -19 -9Z", "#d9b25c", "#6e5222", 1.1],
+    ["M-15.500 -3.500C-11 -.5 -7 -1.500 -4 -3M15.500 -3.500C11 -.5 7 -1.500 4 -3", null, "#f6e2a6", 1.1],
+    ["M-3.3 1A3.3 3.3 0 1 0 3.3 1A3.3 3.3 0 1 0 -3.3 1Z", "#3f74d8", "#1f3b80", 1],
+    ["M-1.9 0A0.9 0.9 0 1 0 -0.09999999999999998 0A0.9 0.9 0 1 0 -1.9 0Z", "#cfe0ff", null, 0],
   ];
 
   // ------------------------------------------------------------------ the scenes
@@ -229,13 +263,22 @@
       const front = document.createElement("canvas");      // her things and the nearest flowers: the comets pass behind them
       const crown = (c, x, y, rx, ry) => { c.strokeStyle = "#4f8064"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); const r = seeded(8), n = 13;
         Array.from({ length: n }, (_, i) => i * TAU / n + .2).sort((a, b) => sin(a) - sin(b)).forEach((a, i) => { const fx = x + cos(a) * rx, fy = y + sin(a) * ry; c.fillStyle = "#6fa583"; c.beginPath(); c.ellipse(fx + 5, fy + 2, 4, 1.7, r() * TAU, 0, TAU); c.fill(); bell(c, fx, fy, 5.2 + sin(a) * .9 + r(), r() * TAU, BLUE[i % 4], 1); }); };
-      const things = (c) => { c.save(); c.translate(ox, oy); c.scale(k, k); c.lineCap = "round"; c.lineJoin = "round"; for (const [p, fill, line, lw] of KEEPSAKES) { const q = new Path2D(p); if (fill) { c.fillStyle = fill; c.fill(q); } if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(q); } } crown(c, 132, 227, 21, 6.500); c.restore(); };
+      const paint = (c, list) => { for (const [p, fill, line, lw] of list) { const q = new Path2D(p); if (fill) { c.fillStyle = fill; c.fill(q); } if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(q); } } };
+      // Fern's butterfly rests on the crown, and comes along when the pointer moves
+      const home = () => [ox + 149 * k, oy + 216 * k], fly = { x: home()[0], y: home()[1], vx: 0, vy: 0, seen: 9, lx: at.x, ly: at.y, beat: 0, open: .8 };
+      const flit = (dt) => { fly.seen += dt; if (at.x !== fly.lx || at.y !== fly.ly) { fly.lx = at.x; fly.ly = at.y; fly.seen = 0; } const out = at.on && fly.seen < 6, [hx, hy] = home(), gx = out ? at.x + 24 + cos(t * 1.3) * 16 : hx, gy = out ? at.y - 20 + sin(t * 2.1) * 12 : hy, d = hypot(gx - fly.x, gy - fly.y), rest = !out && d < 3;
+        if (rest) { fly.x += (hx - fly.x) * .2; fly.y += (hy - fly.y) * .2; fly.vx = fly.vy = 0; fly.beat += dt * 1.1; fly.open = .74 + .24 * sin(fly.beat); return; }
+        const top = max(1, d / 150); fly.vx += ((gx - fly.x) / top * 5 - fly.vx * 3.2) * dt; fly.vy += ((gy - fly.y) / top * 5 - fly.vy * 3.2 + sin(t * 9) * min(260, d * 6)) * dt; fly.x += fly.vx * dt; fly.y += fly.vy * dt; fly.beat += dt * 17; fly.open = .2 + .8 * abs(cos(fly.beat)); };
+      const butterfly = (c) => { const z = sw ? 1 : .8; glow(c, fly.x, fly.y, 17 * z, pick("206 190 255", "150 120 220"), .3); c.save(); c.translate(fly.x, fly.y); c.rotate(max(-.5, min(.5, fly.vx * .004)) + .22); c.scale(z, z); c.lineJoin = "round";
+        for (const m of [-1, 1]) { c.save(); c.scale(m * fly.open, 1); c.strokeStyle = "#5d4a94"; c.lineWidth = .9; for (const [tone, pth] of [["#a894dc", "M0 1C5 1 10 5 8.500 9.500C6 12 1.500 7 0 2Z"], ["#d9d3f4", "M0 1C2 -8 9 -13 13 -10C14.500 -5 9 2 0 2Z"]]) { const q = new Path2D(pth); c.fillStyle = tone; c.fill(q); c.stroke(q); } c.fillStyle = "#7d66bd"; dot(c, 9.500, -7, 1.5); dot(c, 5.500, 6.500, 1); c.restore(); }
+        c.strokeStyle = "#3a2d63"; c.lineCap = "round"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, -3); c.lineTo(0, 6); c.stroke(); c.lineWidth = .7; c.beginPath(); c.moveTo(0, -3); c.quadraticCurveTo(-1, -7, -3.5, -8.5); c.moveTo(0, -3); c.quadraticCurveTo(1, -7, 3.5, -8.5); c.stroke(); c.restore(); };
+      const things = (c) => { c.save(); c.translate(ox, oy); c.scale(k, k); c.lineCap = "round"; c.lineJoin = "round"; paint(c, KEEPSAKES); crown(c, 134, 227, 20, 6.500); c.restore(); if (sw) { c.save(); c.translate(sw + 28 + (w - sw - 60) * .447, h - 92); c.rotate(.07); c.lineCap = "round"; c.lineJoin = "round"; paint(c, SWORD); c.restore(); } };
       return { still(c) { const r = seeded(6);
         fadeDown(c, h * .4, far + 10, pick("214 140 150", "255 190 160"), 0, pick(.34, .5)); ridge(c, far + 4, 22, 31, col(pick("58 52 108", "160 150 206"), .6));
         c.beginPath(); c.moveTo(-9, h + 9); for (let x = -9; x <= w + 9; x += 9) c.lineTo(x, hill(x)); c.lineTo(w + 9, h + 9); const q = c.createLinearGradient(0, far, 0, h); q.addColorStop(0, pick("#4a5a96", "#a8baE6")); q.addColorStop(.35, pick("#2f4a6e", "#86a8c4")); q.addColorStop(1, pick("#1b3340", "#6f9c94")); c.fillStyle = q; c.fill();
         c.lineCap = "round"; for (let i = 0; i < w * .7; i += 1) { const x = r() * w, y = far + 14 + (h - far) * r(), up = size(y) * (.8 + r()); if (y < hill(x) + 6) continue; c.strokeStyle = col(pick(["58 110 100", "40 84 84"][i % 2], ["110 168 140", "86 146 126"][i % 2]), .6); c.lineWidth = .7 + size(y) * .08; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x, y - up * .7, x + (r() - .5) * up, y - up * 1.3); c.stroke(); }
         field(c, r, far, h + 8, Math.round(w * h / 1300)); { front.width = base.width; front.height = base.height; const f = front.getContext("2d"), d = base.width / w; f.scale(d, d); things(f); field(f, seeded(15), h - 40, h + 8, Math.round(w / 9)); } },
-        step(dt) { co.step(dt); rain -= dt; if (rain < 0) { rain = rnd(24, 40); for (let i = 0; i < 9; i += 1) co.add(rnd(w * .2, w * 1.15), rnd(-20, h * .42), rnd(.7, 1.6), i * .22); } air.step(dt); bite += dt; for (const q of [...shields, ...bloom, ...rings]) q.age += dt; while (rings.length && rings[0].age > 2.6) rings.shift(); while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
+        step(dt) { co.step(dt); flit(dt); rain -= dt; if (rain < 0) { rain = rnd(24, 40); for (let i = 0; i < 9; i += 1) co.add(rnd(w * .2, w * 1.15), rnd(-20, h * .42), rnd(.7, 1.6), i * .22); } air.step(dt); bite += dt; for (const q of [...shields, ...bloom, ...rings]) q.age += dt; while (rings.length && rings[0].age > 2.6) rings.shift(); while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
         draw(c) { st.draw(c); co.draw(c);
           if (sw) { const y = h - 15, o = bite < 1.1 ? abs(sin(min(1, bite / 1.1) * Math.PI * 3)) * .75 : .06 + .05 * max(0, sin(t * .5)) ** 8 * 6, box = pick("#7a4e36", "#9a6a48"), trim = "#cfa152";     // the chest
             c.save(); c.translate(cx, y); c.fillStyle = "#2a1220"; c.fillRect(-20, -26 - o * 8, 40, 14 + o * 8); if (o > .1) { c.fillStyle = "#c8405a"; c.beginPath(); c.ellipse(2, -15, 9, 4 + o * 3, 0, 0, TAU); c.fill(); }
@@ -248,7 +291,7 @@
             for (const m of [1, .9, .5]) { c.beginPath(); c.arc(0, 0, R * m, 0, TAU); c.stroke(); } for (const o of [0, Math.PI]) { c.beginPath(); for (let n = 0; n < 3; n += 1) c.lineTo(cos(o + n * TAU / 3) * R * .9, sin(o + n * TAU / 3) * R * .9); c.closePath(); c.stroke(); }
             for (let n = 0; n < 24; n += 1) { const v = n * TAU / 24; c.beginPath(); c.moveTo(cos(v) * R * .92, sin(v) * R * .92); c.lineTo(cos(v) * R * (n % 2 ? .95 : .98), sin(v) * R * (n % 2 ? .95 : .98)); c.stroke(); } c.restore(); }
           for (const q of bloom) if (q.age > 0) { const u = 1 - (1 - min(1, q.age / .7)) ** 3, a = min(1, (q.life - q.age) * .8); if (q.age < 1) glow(c, q.x, q.y, q.r * 3.4, "190 214 255", .5 * (1 - q.age)); bell(c, q.x, q.y, q.r * u, q.a + (1 - u) * 1.4, q.ink, a); }
-          air.draw(c);
+          air.draw(c); butterfly(c);
           for (const q of shields) { const R = 21, a0 = min(1, q.age * 7) * min(1, (1.9 - q.age) * 1.6); c.lineWidth = 1.3; for (let i = -5; i <= 5; i += 1) for (let j = -5; j <= 5; j += 1) { const x = q.x + R * 1.5 * i, y = q.y + R * 1.732 * (j + (i % 2 ? .5 : 0)), d = hypot(x - q.x, y - q.y); if (d > 118) continue; const a = a0 * max(0, min(1, (q.age * 420 - d) / 40)) * (1 - d / 135); if (a <= .01) continue; c.beginPath(); for (let n = 0; n < 6; n += 1) c.lineTo(x + cos(n * TAU / 6) * (R - 1.2), y + sin(n * TAU / 6) * (R - 1.2)); c.closePath(); c.fillStyle = col(pick("150 170 255", "120 120 230"), a * (.16 + .2 * exp(-(((q.age * 260 - d) / 26) ** 2)))); c.fill(); c.strokeStyle = col(pick("214 224 255", "96 96 214"), a * .85); c.stroke(); } } },
         click(x, y) { if (sw && abs(x - cx) < 26 && y > h - 54) bite = 0; else if (y > far - 4) { rings.push({ x, y, age: 0 }); if (rings.length > 4) rings.shift(); for (let i = 0; i < 34; i += 1) { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * 92, fx = x + cos(a) * d, fy = y + sin(a) * d * .42; if (fy > hill(fx) + 2) plant(fx, fy, .25 + d * .009); } bloom.sort((p, q) => p.y - q.y); air.burst(x, y - 6, 10, 90); } else { shields.push({ x, y, age: 0 }); if (shields.length > 4) shields.shift(); } },
         cheer() { for (let i = 0; i < 150; i += 1) { const x = rnd(0, w), y = rnd(far, h); if (y > hill(x) + 2) plant(x, y, x / w * 1.6); } bloom.sort((p, q) => p.y - q.y); for (let i = 0; i < 7; i += 1) co.add(rnd(w * .35, w * 1.15), rnd(-10, h * .34), rnd(.8, 1.7), i * .16); } };
