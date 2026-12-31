@@ -112,60 +112,57 @@
   const petal = (ink, k = 2.9) => (c, p, a) => { const s = p.z * k; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(s, s * (.4 + .6 * abs(sin(p.a * 1.3 + p.p)))); c.fillStyle = col(ink, .85 * a); c.beginPath(); c.moveTo(0, 1.3); c.bezierCurveTo(-1.4, .4, -1.1, -1.1, -.2, -1.2); c.lineTo(0, -.9); c.lineTo(.2, -1.2); c.bezierCurveTo(1.1, -1.1, 1.4, .4, 0, 1.3); c.fill(); c.restore(); };
 
 
-  // Frieren, from behind, on the wall: [what, path, fill, line, width]. Our own drawing, 216 by 300.
-  const FRIEREN = [
-    ["", "M24 233C24 227 42 227 42 233", null, "#5c3a2a", 2.6],
-    ["", "M12 234H54V258H12Z", "#96643f", "#4d3024", 1.2],
-    ["", "M12 234H18V240L12 242ZM54 234H48V240L54 242ZM12 258H18V252L12 250ZM54 258H48V252L54 250Z", "#c79a5a", null, 0],
-    ["", "M22 234H26V258H22ZM40 234H44V258H40Z", "#6b4530", null, 0],
-    ["", "M21.500 243H26.500V247H21.500ZM39.500 243H44.500V247H39.500Z", "#dcb765", null, 0],
-    ["", "M84 208C78 226 70 246 62 259H154C146 246 138 226 132 208Z", "#e3e0f3", "#4b4579", 1],
-    ["", "M96 216C93 232 88 248 84 258M108 217V258M120 216C123 232 128 248 132 258", null, "#b3aed6", 1.1],
-    ["", "M63.500 255.500C90 258.500 126 258.500 152.500 255.500", null, "#d9b25c", 2],
-    ["", "M84 211C98 215 118 215 132 211L133 217C118 221 98 221 83 217Z", "#7a5140", "#4d3024", 0.8],
-    ["", "M51 250C47 255 44 260 46 263C49 266 60 266 64 262C66 259 66 257 65 254Z", "#f6dccf", "#4b4579", 1],
-    ["", "M50.5 263.500L52.5 259M55.5 264.500L56.5 260", null, "#d9a894", 1],
-    ["", "M72 198C61 214 52 232 48 249C53 253 60 255.500 67 256C71 240 79 227 90 214Z", "#efedfa", "#4b4579", 1],
-    ["", "M48.800 247.500C54 251.500 60 253.800 66.800 254.300", null, "#d9b25c", 2.4],
-    ["", "M76 208C69 219 63 231 60 243", null, "#c9c5e4", 1],
-    ["", "M142 198C152 205 163 204 173 195C177 199 180 205 181 212C171 227 156 233 136 222Z", "#efedfa", "#4b4579", 1],
-    ["", "M173.300 196.500C176.800 200.500 179.200 205.500 180 211", null, "#d9b25c", 2.4],
-    ["", "M150 214C158 217 166 214 171 208", null, "#c9c5e4", 1],
-    ["tail", "M90 130C70 126 54 146 54 178C54 200 48 218 30 233C52 232 68 216 74 192C78 172 84 156 94 143Z", "#eceafa", "#4b4579", 1],
-    ["tailR", "M 126 130 C 146 126 162 146 162 178 C 162 200 168 218 186 233 C 164 232 148 216 142 192 C 138 172 132 156 122 143 Z", "#eceafa", "#4b4579", 1],
-    ["tail", "M85 133C68 138 61 158 61 182C60 202 53 217 41 228", null, "#b5b1da", 1],
-    ["tailR", "M 131 133 C 148 138 155 158 155 182 C 156 202 163 217 175 228", null, "#b5b1da", 1],
-    ["tail", "M89 138C75 146 69 164 68 186C66 204 59 216 51 224", null, "#b5b1da", 1],
-    ["tailR", "M 127 138 C 141 146 147 164 148 186 C 150 204 157 216 165 224", null, "#b5b1da", 1],
-    ["", "M99 175C85 177 72 187 66 209C80 217 95 220 108 220C121 220 136 217 150 209C144 187 131 177 117 175Z", "#f8f7fe", "#4b4579", 1],
-    ["", "M68.500 203.500C82 211 95 213.500 108 213.500C121 213.500 134 211 147.500 203.500", null, "#d9b25c", 2.6],
-    ["", "M70.500 199C83 206 96 208.500 108 208.500C120 208.500 133 206 145.500 199", null, "#d9b25c", 0.9],
-    ["", "M108 184V208", null, "#c9c5e4", 1],
-    ["", "M99 163H117V178C112 182 104 182 99 178Z", "#38335a", "#26224a", 1],
-    ["", "M97 176C102 182 114 182 119 176L121 181C114 188 102 188 95 181Z", "#f8f7fe", "#c9a24e", 1.6],
-    ["", "M89 149C79 143 67 139 53 138C61 150 75 159 89 159Z", "#f6dccf", "#4b4579", 1],
-    ["", "M 127 149 C 137 143 149 139 163 138 C 155 150 141 159 127 159 Z", "#f6dccf", "#4b4579", 1],
-    ["", "M85 152C78 148 70 144 62 141", null, "#d9a894", 1],
-    ["", "M 131 152 C 138 148 146 144 154 141", null, "#d9a894", 1],
-    ["", "M108 116C91 116 82 129 82 144C82 160 92 171 108 172C124 171 134 160 134 144C134 129 125 116 108 116Z", "#f3f1fd", "#4b4579", 1],
-    ["", "M108 117C106.500 131 107 150 108 171M103 120C94 123 90 128 88 133M105 124C98 129 94 132 90 136M107 137C102 145 95 148 86 150M107 152C103 160 97 163 90 162", null, "#b5b1da", 1],
-    ["", "M113 120C122 123 126 128 128 133M111 124C118 129 122 132 126 136M109 137C114 145 121 148 130 150M109 152C113 160 119 163 126 162", null, "#b5b1da", 1],
-    ["", "M81.5 130.5L85 138", null, "#3f3966", 3.6],
-    ["", "M134.5 130.5L131 138", null, "#3f3966", 3.6],
-    ["", "M79 157L79 161", null, "#d9b25c", 1.6],
-    ["", "M 137 157 L 137 161", null, "#d9b25c", 1.6],
-    ["", "M79 160C75.500 166 76 172 79 172C82 172 82.500 166 79 160Z", "#d8323f", "#7d1c28", 0.8],
-    ["", "M 137 160 C 140.5 166 140 172 137 172 C 134 172 133.5 166 137 160 Z", "#d8323f", "#7d1c28", 0.8],
-    ["", "M190 262L174 106", null, "#3d1a26", 6.4],
-    ["", "M190 262L174 106", null, "#7d3140", 4],
-    ["", "M188.500 254L173.500 110", null, "#b86a72", 1],
-    ["", "M184.500 226L191 225.300M175.800 140L182 139.400M174 120L180 119.400", null, "#d9b25c", 4],
-    ["", "M164.700 66.100A17 17 0 1 0 185.400 67A13.500 13.500 0 1 1 164.700 66.100Z", "#d9b25c", "#6e5222", 1.2],
-    ["", "M170 98.500L174 108L179 98.500Z", "#d9b25c", "#6e5222", 0.9],
-    ["orb", "M184 76A9 9 0 1 1 166 76A9 9 0 1 1 184 76Z", "#d8323f", "#7d1c28", 1],
-    ["", "M169.500 73C170.500 70.500 172.500 69.500 175 69.700", null, "#ffc4c4", 1.8],
-    ["", "M177.500 200C179 196.500 186 195 188.800 197.500C190.800 200 190.500 207 188 209.500C185.500 211.500 181.500 211 180 209Z", "#f6dccf", "#4b4579", 1],
-    ["", "M183.500 200.500L189.600 200.800M183.800 204L189.800 204.300M184 207.300L188.900 207.500", null, "#d9a894", 1],
+  // Her staff, suitcase and grimoires, left in the flowers: [path, fill, line, width]. Our own drawing, 216 by 300.
+  const KEEPSAKES = [
+    ["M41 206C41 192 69 192 69 206", null, "#3f251b", 5.4],
+    ["M41 206C41 192 69 192 69 206", null, "#9a6644", 2.8],
+    ["M16 204L94 204Q100 204 100 210L100 256Q100 262 94 262L16 262Q10 262 10 256L10 210Q10 204 16 204Z", "#a26c48", "#4d3024", 1.3],
+    ["M10.700 235L99.300 235L99.300 256Q99.300 261.300 94 261.300L16 261.300Q10.700 261.300 10.700 256Z", "#8a593b", null, 0],
+    ["M16 206L94 206", null, "#c99468", 1.2],
+    ["M10.500 234.500L99.500 234.500", null, "#4d3024", 1.4],
+    ["M10 221L10 210Q10 204 16 204L27 204Q25 219 10 221Z", "#6b4430", "#4d3024", 1],
+    ["M100 221L100 210Q100 204 94 204L83 204Q85 219 100 221Z", "#6b4430", "#4d3024", 1],
+    ["M10 246L10 256Q10 262 16 262L26 262Q24 248 10 246Z", "#6b4430", "#4d3024", 1],
+    ["M100 246L100 256Q100 262 94 262L84 262Q86 248 100 246Z", "#6b4430", "#4d3024", 1],
+    ["M13.2 208.5A1.3 1.3 0 1 0 15.8 208.5A1.3 1.3 0 1 0 13.2 208.5Z", "#d9b25c", null, 0],
+    ["M94.2 208.5A1.3 1.3 0 1 0 96.8 208.5A1.3 1.3 0 1 0 94.2 208.5Z", "#d9b25c", null, 0],
+    ["M13.2 257A1.3 1.3 0 1 0 15.8 257A1.3 1.3 0 1 0 13.2 257Z", "#d9b25c", null, 0],
+    ["M94.2 257A1.3 1.3 0 1 0 96.8 257A1.3 1.3 0 1 0 94.2 257Z", "#d9b25c", null, 0],
+    ["M30 204L39 204L39 262L30 262Z", "#5a3727", "#3f251b", 0.9],
+    ["M30.0 226L39.0 226Q40.5 226 40.5 227.5L40.5 233.5Q40.5 235 39.0 235L30.0 235Q28.5 235 28.5 233.5L28.5 227.5Q28.5 226 30.0 226Z", null, "#d9b25c", 2.2],
+    ["M34.5 226L34.5 240", null, "#d9b25c", 1.4],
+    ["M71 204L80 204L80 262L71 262Z", "#5a3727", "#3f251b", 0.9],
+    ["M71.0 226L80.0 226Q81.5 226 81.5 227.5L81.5 233.5Q81.5 235 80.0 235L71.0 235Q69.5 235 69.5 233.5L69.5 227.5Q69.5 226 71.0 226Z", null, "#d9b25c", 2.2],
+    ["M75.5 226L75.5 240", null, "#d9b25c", 1.4],
+    ["M52 228L58 228Q60 228 60 230L60 239Q60 241 58 241L52 241Q50 241 50 239L50 230Q50 228 52 228Z", "#d9b25c", "#6e5222", 1],
+    ["M53.5 233A1.5 1.5 0 1 0 56.5 233A1.5 1.5 0 1 0 53.5 233Z", "#4a3416", null, 0],
+    ["M55 233L55 237", null, "#4a3416", 1.4],
+    ["M108.6 251L165.4 251Q168 251 168 253.6L168 259.9Q168 262.5 165.4 262.5L108.6 262.5Q106 262.5 106 259.9L106 253.6Q106 251 108.6 251Z", "#8a2f3e", "#4b1722", 1.1],
+    ["M109 252.8L165 252.8", null, "#a94a58", 1.2],
+    ["M113 251.8L113 261.7M116.5 251.8L116.5 261.7M157.5 251.8L157.5 261.7M161 251.8L161 261.7", null, "#d9b25c", 1.2],
+    ["M133.0 256.75L137.0 253.75L141.0 256.75L137.0 259.75Z", "#d9b25c", null, 0],
+    ["M113.6 240.5L160.4 240.5Q163 240.5 163 243.1L163 248.4Q163 251.0 160.4 251.0L113.6 251.0Q111 251.0 111 248.4L111 243.1Q111 240.5 113.6 240.5Z", "#35508f", "#1b2b55", 1.1],
+    ["M114 242.3L160 242.3", null, "#4c6ab0", 1.2],
+    ["M118 241.3L118 250.2M121.5 241.3L121.5 250.2M152.5 241.3L152.5 250.2M156 241.3L156 250.2", null, "#d9b25c", 1.2],
+    ["M133.0 245.75L137.0 242.75L141.0 245.75L137.0 248.75Z", "#d9b25c", null, 0],
+    ["M109.6 230.5L155.4 230.5Q158 230.5 158 233.1L158 237.9Q158 240.5 155.4 240.5L109.6 240.5Q107 240.5 107 237.9L107 233.1Q107 230.5 109.6 230.5Z", "#3d6c58", "#1d3a30", 1.1],
+    ["M110 232.3L155 232.3", null, "#548a72", 1.2],
+    ["M114 231.3L114 239.7M117.5 231.3L117.5 239.7M147.5 231.3L147.5 239.7M151 231.3L151 239.7", null, "#d9b25c", 1.2],
+    ["M128.5 235.5L132.5 232.5L136.5 235.5L132.5 238.5Z", "#d9b25c", null, 0],
+    ["M170.32 119.74L192.63 304.15", null, "#3d1a26", 7.4],
+    ["M170.32 119.74L192.63 304.15", null, "#7d3140", 5],
+    ["M169.51 123.87L191.1 302.32", null, "#b86a72", 1.1],
+    ["M169.28 146.06L177.62 145.05M170.18 153.5L178.52 152.49M179.85 233.42L188.19 232.41", null, "#6e5222", 5],
+    ["M169.28 146.06L177.62 145.05M170.18 153.5L178.52 152.49M179.85 233.42L188.19 232.41", null, "#d9b25c", 3.2],
+    ["M164.7 98.26L166.6 88.96L170.66 97.54Z", "#d9b25c", "#6e5222", 1],
+    ["M149.4 69.56A22 22 0 1 0 178.67 66.02A18 18 0 1 1 149.4 69.56Z", "#d9b25c", "#6e5222", 1.3],
+    ["M148.35 92.18C154.32 104.05 182.12 100.68 185.09 87.73", null, "#f6e2a6", 1.3],
+    ["M162.07 105.63L174.98 104.07L173.86 117.3L166.31 118.21Z", "#d9b25c", "#6e5222", 1.1],
+    ["M165.5 119.82L175.03 118.67", null, "#6e5222", 4.6],
+    ["M165.5 119.82L175.03 118.67", null, "#d9b25c", 2.8],
+    ["M154.48 80.36A11 11 0 1 0 176.32 77.71A11 11 0 1 0 154.48 80.36Z", "#c62536", "#6d1522", 1.2],
+    ["M157.76 82.48C160.58 89.19 172.5 87.75 173.64 80.56C171.16 84.99 161.23 86.19 157.76 82.48Z", "#f0626a", null, 0],
+    ["M158.59 76.84C159.16 73.24 161.92 71.1 165.43 70.97", null, "#ffd6d6", 2],
   ];
 
   // ------------------------------------------------------------------ the scenes
@@ -216,10 +213,10 @@
           mine.forEach((p, i) => { if (i) { c.strokeStyle = col(ink, .45); c.beginPath(); c.moveTo(mine[i - 1].x, mine[i - 1].y); c.lineTo(p.x, p.y); c.stroke(); } glow(c, p.x, p.y, 11 + sin(t * 1.4 + i) * 2, ink, .7); c.fillStyle = col(pick("255 255 255", ink), .95); dot(c, p.x, p.y, 1.7); }); },
         click(x, y) { mine.push({ x, y }); if (mine.length > 9) mine.shift(); } };
     },
-    // the night of the comets, in the field of blue flowers. A click in the sky raises the shield, a click in the field casts her favourite spell. Mind the chest.
+    // the night of the comets, over the field of blue flowers. A click in the sky raises the shield, a click in the field casts the flower spell. Mind the chest.
     frieren() {
       const ink = pick("222 230 255", "98 98 194"), st = stars(300, ink, .9), co = comets(pick("208 240 255", "74 108 216"), [1.1, 2.7], [.9, 1.7], () => sw && Math.random() < .4 ? [rnd(sw * .9, sw * 2), rnd(h * .34, h * .5)] : [rnd(w * .3, w * 1.12), rnd(-10, h * .5)]), far = h - min(118, h * .3), hill = (x) => far + 9 * sin(x * .0042 + .6) + 4 * sin(x * .011), k = sw ? sw / 216 : .62, ox = sw ? 0 : w - 150, oy = h - 300 * k + (sw ? 1 : 2);
-      const parts = FRIEREN.map(([what, p, fill, line, lw]) => [what, new Path2D(p), fill, line, lw]), shields = [], bloom = [], cx = w - 62; let bite = 9, rain = 14;
+      const shields = [], bloom = [], rings = [], cx = w - 62; let bite = 9, rain = 14;
       if (sw) co.add(sw * 1.05, h * .46, 1.2, -.5); else co.add(w * .5, h * .16, .8, -.7); co.add(w * .72, h * .3, 1.1, -.6);
       const BLUE = ["104 146 238", "132 170 246", "88 126 224", "156 190 250"], air = swarm(sw ? 20 : 5, { fall: 7, wind: -16, sway: 14, shape: petal("150 184 250", 2.7) });
       // a wide, five-petalled blue flower, white in the middle, seen a little from above
@@ -229,27 +226,31 @@
       const size = (y) => 1.1 + 10.5 * max(0, min(1, (y - far) / (h - far))) ** 1.35;
       const plant = (x, y, late) => bloom.push({ x, y, age: -late, r: size(y) * rnd(1.15, 1.6), a: rnd(0, TAU), ink: ["170 204 255", "148 186 252", "198 220 255"][Math.floor(rnd(0, 3))], life: rnd(9, 14) });
       const field = (c, r, y0, y1, n, skip) => { const all = Array.from({ length: n }, () => { const v = r() ** .8; return [r() * (w + 20) - 10, y0 + (y1 - y0) * v, r(), r() * TAU, BLUE[Math.floor(r() * 4)]]; }).sort((p, q) => p[1] - q[1]); for (const [x, y, z, a, tone] of all) { if (y < hill(x) || (skip && skip(x, y))) continue; bell(c, x, y, size(y) * (.8 + z * .45), a, tone, .92); } };
-      const front = sw ? document.createElement("canvas") : null;
+      const front = document.createElement("canvas");      // her things and the nearest flowers: the comets pass behind them
+      const crown = (c, x, y, rx, ry) => { c.strokeStyle = "#4f8064"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); const r = seeded(8), n = 13;
+        Array.from({ length: n }, (_, i) => i * TAU / n + .2).sort((a, b) => sin(a) - sin(b)).forEach((a, i) => { const fx = x + cos(a) * rx, fy = y + sin(a) * ry; c.fillStyle = "#6fa583"; c.beginPath(); c.ellipse(fx + 5, fy + 2, 4, 1.7, r() * TAU, 0, TAU); c.fill(); bell(c, fx, fy, 5.2 + sin(a) * .9 + r(), r() * TAU, BLUE[i % 4], 1); }); };
+      const things = (c) => { c.save(); c.translate(ox, oy); c.scale(k, k); c.lineCap = "round"; c.lineJoin = "round"; for (const [p, fill, line, lw] of KEEPSAKES) { const q = new Path2D(p); if (fill) { c.fillStyle = fill; c.fill(q); } if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(q); } } crown(c, 132, 227, 21, 6.500); c.restore(); };
       return { still(c) { const r = seeded(6);
         fadeDown(c, h * .4, far + 10, pick("214 140 150", "255 190 160"), 0, pick(.34, .5)); ridge(c, far + 4, 22, 31, col(pick("58 52 108", "160 150 206"), .6));
         c.beginPath(); c.moveTo(-9, h + 9); for (let x = -9; x <= w + 9; x += 9) c.lineTo(x, hill(x)); c.lineTo(w + 9, h + 9); const q = c.createLinearGradient(0, far, 0, h); q.addColorStop(0, pick("#4a5a96", "#a8baE6")); q.addColorStop(.35, pick("#2f4a6e", "#86a8c4")); q.addColorStop(1, pick("#1b3340", "#6f9c94")); c.fillStyle = q; c.fill();
         c.lineCap = "round"; for (let i = 0; i < w * .7; i += 1) { const x = r() * w, y = far + 14 + (h - far) * r(), up = size(y) * (.8 + r()); if (y < hill(x) + 6) continue; c.strokeStyle = col(pick(["58 110 100", "40 84 84"][i % 2], ["110 168 140", "86 146 126"][i % 2]), .6); c.lineWidth = .7 + size(y) * .08; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x, y - up * .7, x + (r() - .5) * up, y - up * 1.3); c.stroke(); }
-        field(c, r, far, h + 8, Math.round(w * h / 1300)); if (front) { front.width = base.width; front.height = base.height; const f = front.getContext("2d"), d = base.width / w; f.scale(d, d); field(f, seeded(15), h - 40, h + 8, Math.round(w / 9)); } },
-        step(dt) { co.step(dt); rain -= dt; if (rain < 0) { rain = rnd(24, 40); for (let i = 0; i < 9; i += 1) co.add(rnd(w * .2, w * 1.15), rnd(-20, h * .42), rnd(.7, 1.6), i * .22); } air.step(dt); bite += dt; for (const q of [...shields, ...bloom]) q.age += dt; while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
+        field(c, r, far, h + 8, Math.round(w * h / 1300)); { front.width = base.width; front.height = base.height; const f = front.getContext("2d"), d = base.width / w; f.scale(d, d); things(f); field(f, seeded(15), h - 40, h + 8, Math.round(w / 9)); } },
+        step(dt) { co.step(dt); rain -= dt; if (rain < 0) { rain = rnd(24, 40); for (let i = 0; i < 9; i += 1) co.add(rnd(w * .2, w * 1.15), rnd(-20, h * .42), rnd(.7, 1.6), i * .22); } air.step(dt); bite += dt; for (const q of [...shields, ...bloom, ...rings]) q.age += dt; while (rings.length && rings[0].age > 2.6) rings.shift(); while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
         draw(c) { st.draw(c); co.draw(c);
           if (sw) { const y = h - 15, o = bite < 1.1 ? abs(sin(min(1, bite / 1.1) * Math.PI * 3)) * .75 : .06 + .05 * max(0, sin(t * .5)) ** 8 * 6, box = pick("#7a4e36", "#9a6a48"), trim = "#cfa152";     // the chest
             c.save(); c.translate(cx, y); c.fillStyle = "#2a1220"; c.fillRect(-20, -26 - o * 8, 40, 14 + o * 8); if (o > .1) { c.fillStyle = "#c8405a"; c.beginPath(); c.ellipse(2, -15, 9, 4 + o * 3, 0, 0, TAU); c.fill(); }
             c.fillStyle = "#f7f0e2"; for (let i = 0; i < 6; i += 1) { c.beginPath(); c.moveTo(-19 + i * 6.6, -15); c.lineTo(-16 + i * 6.6, -15 - 5 - o * 2); c.lineTo(-13 + i * 6.6, -15); c.fill(); }
             c.fillStyle = box; c.beginPath(); c.roundRect(-22, -16, 44, 18, 2); c.fill(); c.fillStyle = trim; c.fillRect(-22, -16, 44, 3); c.fillRect(-16, -16, 4, 18); c.fillRect(12, -16, 4, 18);
             c.translate(-22, -19); c.rotate(-o * .55); c.fillStyle = "#f7f0e2"; for (let i = 0; i < 6; i += 1) { c.beginPath(); c.moveTo(4 + i * 6.6, 0); c.lineTo(7 + i * 6.6, 3.4 + o * 3); c.lineTo(10 + i * 6.6, 0); c.fill(); } c.fillStyle = box; c.beginPath(); c.moveTo(0, 1); c.lineTo(0, -5); c.quadraticCurveTo(2, -16, 22, -16); c.quadraticCurveTo(42, -16, 44, -5); c.lineTo(44, 1); c.fill(); c.fillStyle = trim; c.fillRect(0, -2, 44, 3); c.fillRect(6, -13, 4, 14); c.fillRect(34, -13, 4, 14); c.beginPath(); c.roundRect(18, -6, 8, 9, 2); c.fill(); c.restore(); }
-          glow(c, ox + 174.5 * k, oy + 76 * k, 34 * k, "255 96 104", .3 + .12 * sin(t * 1.3) + (shields.length ? .4 : 0));
-          c.save(); c.globalAlpha = sw ? 1 : .8; c.translate(ox, oy); c.scale(k, k); c.lineCap = "round"; c.lineJoin = "round"; const wind = sin(t * .9) * .035 + sin(t * 2.1) * .012;
-          for (const [what, p, fill, line, lw] of parts) { c.save(); if (what.startsWith("tail")) { const x = what === "tail" ? 90 : 126; c.translate(x, 136); c.rotate(wind + .015); c.translate(-x, -136); } if (fill) { c.fillStyle = fill; c.fill(p); } if (line && lw) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(p); } c.restore(); } c.restore();
-          if (front) c.drawImage(front, 0, 0, w, h);
+          glow(c, ox + 165 * k, oy + 79 * k, 40 * k, "255 96 104", .34 + .14 * sin(t * 1.3) + (shields.length || rings.length ? .4 : 0));
+          c.drawImage(front, 0, 0, w, h);
+          for (const q of rings) { const a = min(1, q.age * 4) * min(1, (2.6 - q.age) * 1.2) * .8, R = 92 * (1 - (1 - min(1, q.age * 1.8)) ** 3); if (a <= 0) continue; c.save(); c.translate(q.x, q.y); c.scale(1, .42); c.rotate(q.age * .5); c.strokeStyle = col(pick("226 236 255", "92 104 214"), a); c.lineWidth = 1.8;     // the spell that makes a field of flowers
+            for (const m of [1, .9, .5]) { c.beginPath(); c.arc(0, 0, R * m, 0, TAU); c.stroke(); } for (const o of [0, Math.PI]) { c.beginPath(); for (let n = 0; n < 3; n += 1) c.lineTo(cos(o + n * TAU / 3) * R * .9, sin(o + n * TAU / 3) * R * .9); c.closePath(); c.stroke(); }
+            for (let n = 0; n < 24; n += 1) { const v = n * TAU / 24; c.beginPath(); c.moveTo(cos(v) * R * .92, sin(v) * R * .92); c.lineTo(cos(v) * R * (n % 2 ? .95 : .98), sin(v) * R * (n % 2 ? .95 : .98)); c.stroke(); } c.restore(); }
           for (const q of bloom) if (q.age > 0) { const u = 1 - (1 - min(1, q.age / .7)) ** 3, a = min(1, (q.life - q.age) * .8); if (q.age < 1) glow(c, q.x, q.y, q.r * 3.4, "190 214 255", .5 * (1 - q.age)); bell(c, q.x, q.y, q.r * u, q.a + (1 - u) * 1.4, q.ink, a); }
           air.draw(c);
           for (const q of shields) { const R = 21, a0 = min(1, q.age * 7) * min(1, (1.9 - q.age) * 1.6); c.lineWidth = 1.3; for (let i = -5; i <= 5; i += 1) for (let j = -5; j <= 5; j += 1) { const x = q.x + R * 1.5 * i, y = q.y + R * 1.732 * (j + (i % 2 ? .5 : 0)), d = hypot(x - q.x, y - q.y); if (d > 118) continue; const a = a0 * max(0, min(1, (q.age * 420 - d) / 40)) * (1 - d / 135); if (a <= .01) continue; c.beginPath(); for (let n = 0; n < 6; n += 1) c.lineTo(x + cos(n * TAU / 6) * (R - 1.2), y + sin(n * TAU / 6) * (R - 1.2)); c.closePath(); c.fillStyle = col(pick("150 170 255", "120 120 230"), a * (.16 + .2 * exp(-(((q.age * 260 - d) / 26) ** 2)))); c.fill(); c.strokeStyle = col(pick("214 224 255", "96 96 214"), a * .85); c.stroke(); } } },
-        click(x, y) { if (sw && abs(x - cx) < 26 && y > h - 54) bite = 0; else if (y > far - 4) { for (let i = 0; i < 34; i += 1) { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * 92, fx = x + cos(a) * d, fy = y + sin(a) * d * .42; if (fy > hill(fx) + 2) plant(fx, fy, d * .009); } bloom.sort((p, q) => p.y - q.y); air.burst(x, y - 6, 10, 90); } else { shields.push({ x, y, age: 0 }); if (shields.length > 4) shields.shift(); } },
+        click(x, y) { if (sw && abs(x - cx) < 26 && y > h - 54) bite = 0; else if (y > far - 4) { rings.push({ x, y, age: 0 }); if (rings.length > 4) rings.shift(); for (let i = 0; i < 34; i += 1) { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * 92, fx = x + cos(a) * d, fy = y + sin(a) * d * .42; if (fy > hill(fx) + 2) plant(fx, fy, .25 + d * .009); } bloom.sort((p, q) => p.y - q.y); air.burst(x, y - 6, 10, 90); } else { shields.push({ x, y, age: 0 }); if (shields.length > 4) shields.shift(); } },
         cheer() { for (let i = 0; i < 150; i += 1) { const x = rnd(0, w), y = rnd(far, h); if (y > hill(x) + 2) plant(x, y, x / w * 1.6); } bloom.sort((p, q) => p.y - q.y); for (let i = 0; i < 7; i += 1) co.add(rnd(w * .35, w * 1.15), rnd(-10, h * .34), rnd(.8, 1.7), i * .16); } };
     },
     // fine lines that bend round the pointer. A click sends a wave through them.

@@ -32,8 +32,8 @@ is shown as a time, and any bar beside it only supports it.
   off. The line under the themes says what.
 - It moves only while the window is in use. Behind Roblox, and in the panel over the game, it stands still and costs nothing.
 - A new theme spreads from the drop that was clicked. Pointing at a machine marks its line under Next to finish, and back.
-- All drawings are our own: no game art, nothing traced or copied from a brand or a show. The Frieren theme is a fan drawing,
-  at the user's wish.
+- All drawings are our own: no game art, nothing traced or copied from a brand or a show. No characters: a figure
+  drawn in code never looks right (the user had one taken out). Use the things, places and spells of a show instead.
 - The taste to aim for (the user's wallpaper, a clear indigo night with comets, and their drone gallery): chill, clean, pretty.
 
 ## Colour
