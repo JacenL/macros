@@ -13,7 +13,7 @@ a = Analysis(
         (os.path.join(ROOT, "macros", "app", "web"), "macros/app/web"),
     ],
     hiddenimports=[
-        "macros.sandwich.bot", "macros.app.main", "macros.sandwich.rescue",
+        "macros.sandwich.bot", "macros.army.bot", "macros.app.main", "macros.sandwich.rescue",
         "AppKit", "Foundation", "Quartz", "Vision", "WebKit", "ApplicationServices", "UserNotifications",
         "objc", "PyObjCTools.AppHelper", "anthropic",
     ],
