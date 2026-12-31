@@ -79,11 +79,21 @@ def app_hotkeys() -> list[tuple[int, int]]:
     return [(hk["code"], keys.flags_of(hk["mods"])) for hk in st["hotkeys"].values()]
 
 
+def _lock_path() -> str:
+    """In the user's own temp folder as macOS names it, not $TMPDIR: bots started from
+    different places must meet at the same file."""
+    try:
+        d = os.confstr(65537)            # _CS_DARWIN_USER_TEMP_DIR
+    except (ValueError, OSError):
+        d = None
+    return os.path.join(d or tempfile.gettempdir(), "macros-bot.lock")
+
+
 def only_one():
     """The one lock every macro holds while it runs: there is one Roblox, one mouse
     and one keyboard. The open file (keep it), or None when another holds it. macOS
     lets go of it however the process ends."""
-    f = open(os.path.join(tempfile.gettempdir(), "macros-bot.lock"), "w")
+    f = open(_lock_path(), "w")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:

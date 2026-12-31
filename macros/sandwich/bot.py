@@ -479,6 +479,12 @@ class Bot(BaseBot):
 
     def _apply_rescue(self, action: str):
         g = self.game
+        # Claude looked at an older picture: a purchase window open now comes first
+        fr = g.snap()
+        pw = V.purchase_window(fr) if g.is_roblox(fr) and not V.in_game(fr) else None
+        if pw:
+            g.close_purchase(fr, pw)
+            return
         step = {"walk_forward": "w", "walk_back": "s", "walk_left": "a", "walk_right": "d"}
         if action == "press_home":
             g.home()
@@ -489,10 +495,7 @@ class Bot(BaseBot):
         elif action in step:
             self.inp.hold([step[action]], 0.3)
         elif action == "close_purchase_window":
-            fr = self.game.snap()
-            pw = V.purchase_window(fr) if g.is_roblox(fr) and not V.in_game(fr) else None
-            if pw:
-                g.close_purchase(fr, pw)
+            log.info("no purchase window is open any more")
         elif action == "click_reconnect":
             g.recover("rescue: reconnect")
         elif action == "rejoin_server":

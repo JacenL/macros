@@ -404,7 +404,7 @@ def test_an_empty_board_takes_the_kiwi_when_its_glow_is_hidden(g, frame):
 @pytest.mark.parametrize("macro", sorted(MACROS))
 def test_only_listed_keys_prompts_and_clicks_are_sent(macro):
     allow = MACROS[macro].allow
-    assert "e" not in allow.keys and allow.masked <= allow.clicks
+    assert "e" not in allow.keys and set(allow.masked) <= allow.clicks
     inp = Inputs(Controller(), SCREEN, [], allow=allow, dry=True)
     for key in KEY:
         if key in allow.keys:
@@ -415,7 +415,7 @@ def test_only_listed_keys_prompts_and_clicks_are_sent(macro):
                      lambda: inp.keys_down([key]).__enter__(), lambda: inp._key(KEY[key], True)):
             with pytest.raises(ValueError):
                 send()
-        assert not [p for p in inp.posted[n:] if p[2]]                # nothing went down
+        assert inp.posted[n:] == []                                   # not even a key-up
     for prompt in ("Finish Food", "Sandwich Info", "Auto Roll", "", "pull lever"):
         with pytest.raises(ValueError):
             inp.press_prompt(prompt, 0.0)
@@ -448,3 +448,47 @@ def test_only_trash_may_be_clicked_inside_a_no_click_area():
         with pytest.raises(ValueError):
             inp.click_norm(0.50, 0.95, what=what)
     inp.click_norm(0.50, 0.95, what="Trash")
+    with pytest.raises(ValueError):
+        inp.click_norm(0.95, 0.40, what="Trash")                      # the Robux buttons stay off limits
+
+
+def test_the_mouse_button_comes_up_when_a_pause_cuts_a_click_short(monkeypatch):
+    ctl = Controller()
+    inp = Inputs(ctl, SCREEN, [], allow=ALLOW, dry=True)
+    real = inp._sleep
+
+    def pause_while_down(s):
+        if inp.posted[-1][0] == "down":
+            ctl.pause("test")
+        real(s)
+    monkeypatch.setattr(inp, "_sleep", pause_while_down)
+    with pytest.raises(Paused):
+        inp.click_norm(0.5, 0.5, what="start part")
+    assert inp.posted[-1][0] == "up"
+
+
+def test_focus_is_asked_before_every_press(monkeypatch):
+    """Another app coming forward right after a check gets nothing (it was cached for 0.5 s)."""
+    import Quartz
+
+    from macros.inputs import NotFocused
+    monkeypatch.setattr(Quartz, "CGEventPost", lambda *a: None)       # nothing really goes out
+    inp = Inputs(Controller(), SCREEN, [], allow=ALLOW)
+    front = [True, True]
+    inp.focus_check = lambda: front.pop(0) if front else False
+    with pytest.raises(NotFocused):
+        inp.click_norm(0.5, 0.5, what="start part")
+        inp.tap("w", 0.0)
+    assert not [p for p in inp.posted if p[0] == "key"]
+
+
+def test_a_purchase_window_that_only_became_unreadable_stops_everything(g, frame, monkeypatch):
+    from macros.sandwich import vision as V
+    pw = V.PurchaseWindow(None, None, (1500.0, 800.0), 1.0)
+    monkeypatch.setattr(game_mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(V, "in_game", lambda fr: False)
+    monkeypatch.setattr(V, "purchase_window", lambda fr: None)
+    feed(g, frame, "rasp_back_home")
+    with pytest.raises(Stopped):
+        g.close_purchase(g.snap(), pw)
+    assert len([p for p in g.inp.posted if p[0] == "down"]) == 1

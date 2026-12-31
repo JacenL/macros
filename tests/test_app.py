@@ -111,6 +111,19 @@ def test_monitor_ignores_the_apps_hotkeys():
     assert ctl.paused.is_set() and not ctl.stopped.is_set()
 
 
+def test_keys_and_clicks_pause_even_right_after_the_bots_own_input():
+    import time
+    for etype, pauses in ((Quartz.kCGEventKeyDown, True), (Quartz.kCGEventLeftMouseDown, True),
+                          (Quartz.kCGEventMouseMoved, False)):            # (a move can be an echo)
+        ctl = Ctl()
+        inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
+        inp.last_post = time.time() + 1
+        ev = _key(0, 0) if etype == Quartz.kCGEventKeyDown else \
+            Quartz.CGEventCreateMouseEvent(None, etype, (5, 5), Quartz.kCGMouseButtonLeft)
+        InputMonitor(ctl, inp)._cb(None, etype, ev, None)
+        assert ctl.paused.is_set() is pauses
+
+
 def test_monitor_own_hotkeys_still_work_from_a_terminal():
     ctl = Ctl()
     inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)

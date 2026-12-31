@@ -2,7 +2,7 @@
 and click. Anything not listed is refused, whatever the game code asks for."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -10,5 +10,7 @@ class Allow:
     keys: frozenset              # key names (inputs.KEY) it may tap or hold; E is never one of them
     prompts: frozenset           # prompts it may press E on (Inputs.press_prompt)
     clicks: frozenset            # things it may click (the ``what`` of a click)
-    masked: frozenset = frozenset()   # ...of those, the ones that lie inside a no-click area
+    # ...of those, the ones inside a no-click area: name -> the only rectangle (normalised)
+    # where that area does not count
+    masked: dict = field(default_factory=dict)
     scroll: bool = False         # may it turn the scroll wheel

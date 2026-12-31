@@ -450,9 +450,6 @@ class Game:
         self.save_debug(fr, "purchase_window")
         status.activity("Closing a Robux purchase window (with its X)")
         for attempt in range(3):
-            if pw is None:
-                notify("A Robux purchase window opened and was closed with its X. No purchase was made.")
-                return
             if pw.x_point is None:
                 self.ctl.stop("purchase window open but its X could not be located safely -- "
                               "close it yourself (click the X, NOT Buy)")
@@ -467,12 +464,22 @@ class Game:
             fr = self.snap()
             if not self.is_roblox(fr):
                 raise NotFocused("Roblox left the front while closing a purchase window")
+            for _ in range(5):                   # it fades out: give the game's own view a moment
+                if V.in_game(fr) or V.purchase_window(fr) is not None:
+                    break
+                time.sleep(0.5)
+                fr = self.snap()
+                if not self.is_roblox(fr):
+                    raise NotFocused("Roblox left the front while closing a purchase window")
+            if V.in_game(fr):                    # closed: the game shows again
+                notify("A Robux purchase window opened and was closed with its X. No purchase was made.")
+                return
             pw = V.purchase_window(fr)
-        if pw is not None:
-            self.ctl.stop("purchase window would not close")
-            notify("STOPPED: a Robux purchase window would not close. Close it yourself with the X.")
-            self.ctl.check()
-        notify("A Robux purchase window opened and was closed with its X. No purchase was made.")
+            if pw is None:                       # not readable any more is not the same as closed
+                break
+        self.ctl.stop("could not make sure that the purchase window closed")
+        notify("STOPPED: a Robux purchase window may still be open. Close it yourself with the X (never Buy).")
+        self.ctl.check()
 
     # ---------------------------------------------------------------- prompts
     def press_e(self, expected: str, *, food: Food | None = None, frame: Frame | None = None) -> bool:
@@ -958,6 +965,7 @@ class Game:
         last_fr = None          # latest capture: its prompt is checked before the next pull
         pulls = 0
         blind = 0               # pulls in a row without any label read
+        missed = 0              # presses in a row that found no lever prompt
         reset_done = False
         t_roll = time.time()
         while pulls < max_pulls:
@@ -967,12 +975,16 @@ class Game:
             t_press = time.time()
             if not self.press_e("Pull Lever", frame=last_fr):
                 last_fr = None
+                missed += 1
+                if missed >= 15:
+                    raise NeedRecovery("the lever prompt could not be used 15 times in a row")
                 self.sleep(0.25)
                 fr = self.snap()
                 p = V.find_prompt(fr)
                 if not (p and p.action == "Pull Lever"):
                     self.home()
                 continue
+            missed = 0
             pulls += 1
             self.sched.stats["pulls"] = self.sched.stats.get("pulls", 0) + 1
             t0 = time.time()                       # key released

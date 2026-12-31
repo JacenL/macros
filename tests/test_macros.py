@@ -22,8 +22,10 @@ def test_old_data_is_copied_once_and_left_alone(tmp_path):
     (old / "settings.json").write_text(json.dumps({"server_link": LINK, "collect_below": 0.0, "countdown_s": 5,
                                                    "rescue": {"enabled": False, "api_key": "sk-ant-x"}}))
     (old / "state.json").write_text(json.dumps({"learned": {"routes": {"pan": {"1": {}}}}}))
+    (old / ".env").write_text("ANTHROPIC_API_KEY=x\n")
     before = _tree(old)
-    assert paths.bring_over(str(old), str(home)) == ["settings.json", "state.json"]
+    assert paths.bring_over(str(old), str(home)) == ["settings.json", "state.json", ".env"]
+    assert stat.S_IMODE(os.stat(home / ".env").st_mode) == 0o600
     assert _tree(old) == before                                       # the old folder is untouched
     st = S.load(str(home / "settings.json"))
     assert st["macros"]["sandwicher"] == {"server_link": LINK, "collect_below": 0.0}
@@ -62,13 +64,20 @@ def test_a_macro_never_gets_another_games_link():
 
 
 def test_only_one_macro_runs_at_a_time(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner.tempfile, "gettempdir", lambda: str(tmp_path))
+    assert runner._lock_path().endswith("macros-bot.lock")
+    monkeypatch.setattr(runner, "_lock_path", lambda: str(tmp_path / "lock"))
     first = runner.only_one()
     assert first is not None and runner.only_one() is None
     first.close()
     again = runner.only_one()
     assert again is not None
     again.close()
+
+
+def test_the_lock_is_the_same_whatever_tmpdir_says(monkeypatch):
+    p = runner._lock_path()
+    monkeypatch.setenv("TMPDIR", "/tmp/elsewhere")
+    assert runner._lock_path() == p
 
 
 def test_every_macro_has_a_bot_and_settings():

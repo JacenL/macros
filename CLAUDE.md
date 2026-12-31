@@ -265,7 +265,8 @@ The older approach remains for `board_routes` off and for a board with no route:
 
 - **The allow list:** every key, prompt and click must be on the macro's list in `registry.py`. `Inputs` refuses the rest, whatever the game code asks for.
   - E is never on the key list. It goes out only through `Inputs.press_prompt(<prompt>)`, for a listed prompt the caller has just read.
-  - A click names its target (`what=`). Only Sandwicher's Trash may lie inside a no-click area.
+  - A click names its target (`what=`). Only Sandwicher's Trash may lie inside a no-click area, and only in its own rectangle.
+  - Focus is asked before every press, click and drag step, never cached.
 - **The E key:**
   - Pressed only on exactly "Pull Lever", "Buy Food" (the correct food, and only when not holding food) or "Insert".
   - "Insert" only at a machine that takes the held food: Roblox shows "Insert" at every empty machine while you hold any food. That is where the machine glows, or, holding a kiwi (which can hide a board's glow), where the prompt's own screen (`prompt_owner`) is a free PLACE FOOD sign, which only boards show (`_takes_food`).
@@ -274,7 +275,7 @@ The older approach remains for `board_routes` off and for a board with no route:
 - **Clicks:**
   - Never inside `screen.no_click` (paid buttons, the Roblox menu, Trash outside `trash()`).
   - Never on a prompt panel (`Game.click_world`); Roblox prompt panels are clickable.
-  - A purchase window is closed only via its image-matched X; if that fails, all input stops.
+  - A purchase window is closed only via its image-matched X; if that fails, or the game's own view does not come back, all input stops.
 - **Frames:** a capture taken while another app or a system alert was in front (`frame.roblox` False), or without Roblox's top bar, is never acted on or saved.
 - **Drags:** right-drags start in open 3D view. Over the chat window (top left) or a prompt panel, Roblox ignores them.
 - **System dialogs are the user's.** Never click, press keys at, or "recover" around a macOS dialog over the game. Wait for it (`ScreenBlocked`).

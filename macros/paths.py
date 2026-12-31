@@ -54,13 +54,16 @@ def bring_over(old: str | None = None, home: str | None = None) -> list[str]:
     pairs = (("settings.json", "settings.json"),
              ("state.json", os.path.join("sandwicher", "state.json")),
              ("config.json", os.path.join("sandwicher", "config.json")))
+    if os.path.abspath(old) != ROOT:                 # (the project's own .env is read where it is)
+        pairs += ((".env", ".env"),)
     if os.path.exists(os.path.join(home, "settings.json")) or os.path.exists(os.path.join(home, "sandwicher")):
         return []                                    # not the first launch
     for src, dst in pairs:
         s, d = os.path.join(old, src), os.path.join(home, dst)
         try:
-            with open(s) as f:
-                json.load(f)                         # a damaged file is not brought along
+            if src != ".env":
+                with open(s) as f:
+                    json.load(f)                     # a damaged file is not brought along
             os.makedirs(os.path.dirname(d), exist_ok=True)
             tmp = d + ".tmp"
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # it can hold an API key

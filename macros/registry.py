@@ -30,6 +30,6 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
                 prompts=frozenset({"Pull Lever", "Buy Food", "Insert"}),
                 clicks=frozenset({"Home button", "floor button", "start part", "Trash",
                                   "purchase window X", "Reconnect"}),
-                masked=frozenset({"Trash"})),
+                masked={"Trash": (0.42, 0.90, 0.58, 1.00)}),
           ("SANDWICHER_SERVER_LINK", "ROBLOX_SERVER_LINK"), ("SANDWICH",)),
 )}

@@ -128,19 +128,15 @@ class Inputs:
         self.moves = 0
         self.posted: list[tuple] = []    # record of events (used by tests)
         self.focus_check = None          # callable -> bool (is Roblox frontmost?)
-        self._focus_ok_until = 0.0
 
     def _ensure_focus(self):
-        """Keys/clicks must only ever reach Roblox (never the Terminal etc.)."""
+        """Keys/clicks must only ever reach Roblox (never the Terminal etc.). Asked
+        before every press, click and drag step: it takes about 0.2 ms."""
         if self.focus_check is None or self.dry:
-            return
-        now = time.time()
-        if now < self._focus_ok_until:
             return
         if not self.focus_check():
             self.release_all()
             raise NotFocused("Roblox is not the frontmost app")
-        self._focus_ok_until = now + 0.5
 
     # ------------------------------------------------------------ low level
     def _post(self, ev, desc: tuple):
@@ -207,7 +203,8 @@ class Inputs:
             self._sleep(seconds)
         finally:
             for c in codes:
-                self._key(c, False)
+                if c in self._held:              # (only what went down)
+                    self._key(c, False)
 
     @contextmanager
     def keys_down(self, keys: list[str]):
@@ -223,7 +220,8 @@ class Inputs:
             yield
         finally:
             for c in codes:
-                self._key(c, False)
+                if c in self._held:              # (only what went down)
+                    self._key(c, False)
 
     def _sleep(self, s: float):
         """Sleep in small slices so a pause/stop interrupts held keys quickly, and
@@ -255,15 +253,20 @@ class Inputs:
         if what not in self.allow.clicks:
             raise ValueError(f"refusing a click on {what!r}: not on this macro's allow list")
         nx, ny = xp / self.Wp, yp / self.Hp
-        if what not in self.allow.masked and self.in_no_click(nx, ny):
+        own = self.allow.masked.get(what)
+        inside_own = own is not None and own[0] <= nx <= own[2] and own[1] <= ny <= own[3]
+        if not inside_own and self.in_no_click(nx, ny):
             raise ValueError(f"refusing click inside a no-click area at ({nx:.3f},{ny:.3f})")
         self.move(xp, yp)
         self._sleep(0.05)
         down = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventLeftMouseDown, (xp, yp), Quartz.kCGMouseButtonLeft)
         up = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventLeftMouseUp, (xp, yp), Quartz.kCGMouseButtonLeft)
+        self._ensure_focus()
         self._post(down, ("down", round(xp), round(yp)))
-        self._sleep(0.06)
-        self._post(up, ("up", round(xp), round(yp)))
+        try:
+            self._sleep(0.06)
+        finally:                         # also on a pause or stop: never leave the button down
+            self._post(up, ("up", round(xp), round(yp)))
 
     def click_norm(self, nx: float, ny: float, **kw):
         self.click(nx * self.Wp, ny * self.Hp, **kw)
@@ -293,6 +296,7 @@ class Inputs:
                 tx, ty = round(dx_pts * i / steps), round(dy_pts * i / steps)
                 ddx, ddy = tx - sent_x, ty - sent_y
                 sent_x, sent_y = tx, ty
+                self._ensure_focus()
                 ev = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventRightMouseDragged, (cx, cy), Quartz.kCGMouseButtonRight)
                 Quartz.CGEventSetIntegerValueField(ev, Quartz.kCGMouseEventDeltaX, int(ddx))
                 Quartz.CGEventSetIntegerValueField(ev, Quartz.kCGMouseEventDeltaY, int(ddy))
@@ -413,8 +417,10 @@ class InputMonitor(threading.Thread):
                 if self.answering_dialog(etype, (p.x, p.y)):
                     return event
             if self.auto_pause and not self.ctl.paused.is_set():
-                # ignore untagged events within 40 ms of our own posts (OS echoes)
-                if time.time() - self.inputs.last_post > 0.04:
+                # pointer moves within 40 ms of our own posts can be echoes of them;
+                # a key or a click never is: that is the user
+                moved = etype in (Quartz.kCGEventMouseMoved, Quartz.kCGEventLeftMouseDragged)
+                if not moved or time.time() - self.inputs.last_post > 0.04:
                     self.ctl.pause(self.touch_reason)
         except Exception:  # never let the callback throw into the OS
             log.exception("input monitor callback error")
