@@ -28,6 +28,12 @@ def stands(lk) -> list[dict]:
             for c in sorted(lk.columns, key=lambda c: c.x) if c.whole]
 
 
+def in_front() -> bool:
+    """Asked before every key, click and step of a drag, and around every capture: Roblox is the active
+    app, its window is the one on the screen, and no dialog floats over it (about 1 ms in all)."""
+    return roblox.frontmost_is_roblox() and roblox.on_top() and not roblox.blocking_dialog()
+
+
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
@@ -69,9 +75,9 @@ class Game:
 
     def snap(self) -> Frame:
         """A capture, flagged ``roblox=False`` unless Roblox was in front before and after."""
-        before = roblox.frontmost_is_roblox()
+        before = in_front()
         fr = snap()
-        fr.roblox = before and roblox.frontmost_is_roblox()
+        fr.roblox = before and in_front()
         return fr
 
     def look(self, safe: bool = True) -> R.Look:
@@ -88,8 +94,18 @@ class Game:
             raise NotFocused("Roblox was not in front for that capture")
         lk = R.read(fr.text, fr.W, fr.H)
         lk.frame, lk.t = fr, fr.ts
-        self.seen = lk
-        return self._check(lk) if safe else lk
+        if safe:
+            lk = self._check(lk)
+            self.seen = lk
+        return lk
+
+    def _ready(self) -> None:
+        """Before a key goes down to walk or the camera is dragged: a safe look, not older than FRESH_S,
+        shows the game's own screen."""
+        self._no_dialog()
+        if self.seen is None or not self.seen.hud or time.time() - self.seen.t > FRESH_S:
+            if self._until(lambda k: k.hud, 1.0) is None:
+                raise NeedRecovery("the game's own screen is gone")
 
     def picture(self, tag: str) -> None:
         """The last look, kept as a picture (short test runs only)."""
@@ -115,7 +131,7 @@ class Game:
                     self.save_debug(again, "alert")
                 except Exception as e:                   # (a full disk must not hide the message)
                     log.warning("could not save the picture: %s", e)
-                raise Stuck(f'Roblox or the game says "{again.alert[:80]}"' if again.hud
+                raise Stuck(f'Roblox or the game says "{again.alert[:80]}"' if again.marks >= R.SURE_MARKS
                             else "something else covers the game, maybe a message from Roblox")
             return self._check(again)
         return lk
@@ -157,9 +173,9 @@ class Game:
         if not self.debug_dir or not lk.frame.roblox or lk.marks < R.SURE_MARKS:
             return
         os.makedirs(self.debug_dir, exist_ok=True)
-        fr = lk.frame
+        fr, notes = lk.frame, int(0.785 * lk.frame.W)    # (notifications slide in at the right: never kept)
         p = os.path.join(self.debug_dir, f"{time.strftime('%Y%m%d-%H%M%S')}_{tag}.jpg")
-        img = fr.img if full else cv2.resize(fr.img, (fr.W // 2, fr.H // 2))
+        img = fr.img[:, :notes] if full else cv2.resize(fr.img[:, :notes], (notes // 2, fr.H // 2))
         cv2.imwrite(p, img, [cv2.IMWRITE_JPEG_QUALITY, 92 if full else 70])
         mine = sorted(n for n in os.listdir(self.debug_dir) if n.endswith(".jpg"))
         for n in mine[:-self.cfg["debug_keep"]]:
@@ -224,6 +240,8 @@ class Game:
 
         def take(lk) -> None:
             nonlocal seen
+            if lk.marks < R.SURE_MARKS:                  # not certainly the game: nothing of it counts or is logged
+                return
             for c in stands(lk):                         # the stands read so far, each once
                 if not R.cut_off(c["name"]) and not any(abs(c["x"] - o["x"]) < 0.06 for o in up):
                     up.append(c)
@@ -267,12 +285,12 @@ class Game:
         return sorted(sure, key=lambda w: abs(w.x - self.cfg["me"][0])), min(3, len(up))
 
     def _tilt(self, pts: float) -> None:
-        self._no_dialog()
+        self._ready()
         self.tilted -= pts                               # (owed even if the drag is cut short)
         self._drag(0, pts)
 
     def _drag(self, dx: float, dy: float) -> None:
-        self._no_dialog()
+        self._ready()
         self.inp.right_drag(dx, dy, at=tuple(self.cfg["drag_from"]))
 
     def _level(self) -> None:
@@ -285,7 +303,7 @@ class Game:
     @contextmanager
     def _walk(self, keys: list[str]):
         """Hold keys while the caller looks, and keep count of how far that goes."""
-        self._no_dialog()
+        self._ready()
         t0 = time.time()
         try:
             with self.inp.keys_down(keys):
@@ -369,6 +387,7 @@ class Game:
         mine = [abs(w.x - lk.buy[0]) for w in lk.wanted if w.troop == troop]
         others = [abs(x - lk.buy[0]) for c in lk.columns for text, x in zip(c.names, c.xs)
                   if not any(n.troop == troop for n in R.wanted_in(TextBox(text, 1.0, 0.0, 0.0, 1.0, 1.0)))]
+        others += [abs(x - lk.buy[0]) for x in lk.rivals]
         # (the lines of one label are centred on each other: 0.012 is the reader's own spread)
         return bool(mine) and min(mine) < 0.08 and not any(o < min(mine) - 0.012 for o in others)
 
@@ -427,26 +446,31 @@ class Game:
 
     # ---------------------------------------------------------------- camera
     def square(self) -> None:
-        """Turn the camera so that the "Top Distance" board, behind the middle stand, is in the middle."""
+        """Turn the camera so that the "Top Distance" board, behind the middle stand, is in the middle,
+        and set its height."""
         self._level()
-        for _ in range(5):
-            lk = self._until(lambda k: k.board, 0.8)
-            if lk is None:
-                break
-            off = lk.board[0] - 0.5
-            if abs(off) <= self.cfg["square_tol"]:
-                self._raise(lk)
-                self.squared = True
-                return
-            self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
-            self.sleep(0.15)
-        if not self._look_round(lambda k: k.board):
-            raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
+        for turn in range(2):
+            for _ in range(5):
+                lk = self._until(lambda k: k.board, 0.8)
+                if lk is None:
+                    break
+                off = lk.board[0] - 0.5
+                if abs(off) <= self.cfg["square_tol"]:
+                    self._raise(lk)
+                    self.squared = True
+                    return
+                self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
+                self.sleep(0.15)
+            if turn == 0 and not self._look_round(lambda k: k.board):
+                raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
+        raise NeedRecovery("could not turn the camera to the stands")
 
     def _raise(self, lk) -> None:
         """Look up until the tallest troop's name is clear of the game's buttons at the top. How far a
-        drag moves the board is measured on the way: it depends on the zoom."""
-        want, per = self.cfg["board_y"], self.cfg["y_per_pt"]
+        drag moves the board is measured on the way: it depends on the zoom. The board is in view at the
+        end, or NeedRecovery."""
+        want, least = self.cfg["board_y"], 0.2 * max(1e-5, self.cfg["y_per_pt"])
+        per = 5 * least
         for _ in range(4):
             off = want - lk.board[1]
             if abs(off) <= self.cfg["board_tol"]:
@@ -455,17 +479,23 @@ class Game:
             self._drag(0, -pts)                          # (up: everything moves down the screen)
             self.sleep(0.15)
             now = self._until(lambda k: k.board, 0.8)
-            if now is None:                              # too far, or a label over it: back a little
-                self._drag(0, pts / 2)
+            moved = (now.board[1] - lk.board[1]) / pts if now else None
+            log.info("camera: %.0f points moved the board from %.3f to %s", -pts, lk.board[1],
+                     f"{now.board[1]:.3f}" if now else "out of view")
+            if moved is None or moved < 0:               # too far, or the wrong way: as it was
+                self._drag(0, pts)
                 self.sleep(0.15)
+                lk = self._until(lambda k: k.board, 0.8)
+                if lk is None:
+                    raise NeedRecovery("lost sight of the stands while setting the camera")
+                if moved is not None:
+                    break
+                per *= 2.5                               # (smaller steps from here)
+                continue
+            lk = now
+            if moved < least:                            # it doesn't go any further
                 break
-            moved = now.board[1] - lk.board[1]
-            log.info("camera: %.0f points moved the board from %.3f to %.3f", -pts, lk.board[1], now.board[1])
-            if moved / pts < 0.2 * self.cfg["y_per_pt"]:            # it doesn't go any further
-                if moved / pts < 0:                      # (or the wrong way)
-                    self._drag(0, pts)
-                break
-            per, lk = moved / pts, now
+            per = moved
         self.home = None                                 # (the button is somewhere else on the screen now)
 
     def _look_round(self, test) -> bool:

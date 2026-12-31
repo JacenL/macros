@@ -166,6 +166,14 @@ def blocking_dialog(screen_w: float | None = None, screen_h: float | None = None
     return None
 
 
+def on_top() -> bool:
+    """Is Roblox's own window really the one on the screen? For about a second after a swipe to
+    another Space, ``frontmost_is_roblox`` still says yes (seen live, 2026-12-31)."""
+    with objc.autorelease_pool():
+        app = front_app()
+        return app is not None and str(app.bundleIdentifier() or "") == ROBLOX_BUNDLE
+
+
 def front_app():
     """The app owning the top on-screen window, or None."""
     wins = Quartz.CGWindowListCopyWindowInfo(

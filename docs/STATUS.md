@@ -25,4 +25,4 @@ The owner says OK after each phase, and before each live session, push, merge in
 - The army macro is called Platooner (`registry.py`, one place to change it).
 - Kicks: Platooner stops and says so. Sandwicher keeps reconnecting as before.
 - One live test at a time, through `tools/runner.py`.
-- Codex checked Platooner's key-pressing code twice (12 findings, then 6 smaller ones). All fixed but one: the E beside a prompt can't be read as text, so its picture is checked against the game in the first live session. The last six fixes haven't been looked at by another model yet.
+- Codex checked Platooner's key-pressing code twice (12 findings, then 6 smaller ones). All fixed but one: the E beside a prompt can't be read as text, so its picture is checked against the game in the first live session. It then checked the changes made after the watching sessions: 8 findings, 7 fixed. The one left is in the shared input code: while the camera is being dragged (up to about 0.25 s), your own mouse is noticed only when the drag ends.

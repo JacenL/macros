@@ -18,11 +18,12 @@ LABEL_ZONE = (0.13, 0.036, 0.80, 0.62)
 # the players on the boards behind the stands are written half as big (this Mac: names 0.018-0.035 of the
 # height, the boards 0.007-0.016)
 NAME_H, LINE_H = 0.0165, 0.015
+NAME_W = 0.26                       # wider than any name: the game's own line across the middle, badly read (0.32)
 _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled|troop|added|index|your ?arm|offline|march|speed|storm|auto|luck|"
                           r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|pack|bundle|robux|off(er|line)|sale", re.I)
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
-_ODDS = re.compile(r"\b[1Il]\s?[il1]n\s?\d|^\W*1 ?in\b", re.I)
+_ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b", re.I)
 _RARITY = ("common", "uncommon", "rare", "epic", "legendary", "mythic", "mythical", "godly", "secret", "divine",
            "exotic", "ancient", "celestial", "supreme", "limited", "event")
 
@@ -117,7 +118,7 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
 def cut_off(name: str) -> bool:
     """A name of which only a part shows ("Gold uu", "Atlas'", "Gold Tit"): it could be a wanted one."""
     words = [w.lower() for w, _a, _b in _words(name)]
-    if len(words) > 1 and variant_of(words[0]):
+    if words and variant_of(words[0]):                   # (a version alone: the name after it is hidden)
         words = words[1:]
     rest = "".join(words)
     return len(rest) < 4 or any(rest in t.lower().replace(" ", "") and distance(rest, t.lower().replace(" ", "")) > 1
@@ -163,7 +164,7 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
         if not (x0 <= x <= x1 and y0 <= y <= y1):
             continue
         kind = _kind(b.text)
-        if kind is None or b.y1 - b.y0 < (NAME_H if kind == "name" else LINE_H) * H:
+        if kind is None or b.y1 - b.y0 < (NAME_H if kind == "name" else LINE_H) * H or b.x1 - b.x0 > NAME_W * W:
             continue
         near = [c for c in cols if abs(c.x - x) < 0.045 and abs(c.y - y) < 0.09]
         c = min(near, key=lambda c: abs(c.x - x)) if near else None
@@ -190,6 +191,26 @@ def same_roll(a: list[str], b: list[str]) -> bool:
     return sum(any(distance(x.lower(), y.lower()) <= max(2, len(x) // 3) for y in many) for x in few) * 2 >= max(1, len(few))
 
 
+def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[float]:
+    """Where any other troop's name could be, however badly it was read: for whose "Buy!" it is, a doubtful
+    name counts. (``columns`` leaves those out, since there they must not count as read.)"""
+    x0, y0, x1, y1 = LABEL_ZONE
+    zone = [b for b in boxes if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 and b.y1 - b.y0 >= 0.0145 * H and b.x1 - b.x0 <= NAME_W * W]
+    of_a_label = [b for b in zone if _PRICE.match(b.text.strip()) or _ODDS.search(b.text) or _kind(b.text) == "rarity"]
+    out = []
+    for b in zone:
+        t = b.text.strip()
+        if b in of_a_label or _NOT_A_LABEL.search(t) or _ROLL.match(t) or _BUY.match(t) or wanted_in(b, W, H):
+            continue
+        left = re.sub(r"^\W*t\S?p\b|\bspent\b|\bdistance\b|\S*\s?pl[ao]yed|\bt[il1]me\b", " ", t, flags=re.I)
+        if sum(len(w) for w, _a, _b in _words(left)) < 4:
+            continue
+        whole = left == t and b.y1 - b.y0 >= NAME_H * H and not re.search(r"\d", t)
+        if whole or any(abs(o.cx - b.cx) < 0.045 * W and abs(o.cy - b.cy) < 0.09 * H for o in of_a_label):
+            out.append(b.cx / W)
+    return out
+
+
 @dataclass
 class Look:
     """Everything one frame says."""
@@ -200,6 +221,7 @@ class Look:
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
+    rivals: list = field(default_factory=list)       # x of whatever could be another troop's name
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong
@@ -287,7 +309,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
         if spent and played and 0.1 < played[0] - spent[0] < 0.6:
             lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
-    lk.columns = columns(boxes, W, H)
+    lk.columns, lk.rivals = columns(boxes, W, H), rivals(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:
         if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1:

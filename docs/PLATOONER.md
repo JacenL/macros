@@ -91,8 +91,10 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 - At a stand: "Buy!" at (0.50 to 0.54, 0.53 to 0.58), and the name still in view (Atlas Walker, Gold Titan).
 - "Purchased ...!" was read for all three purchases made by hand.
 - "Your army earns ... offline!" stays across the middle at 0.18 and covers names there.
-- After a swipe to another Space, macOS says Roblox is in front for up to a second. So a picture is saved, or a text
-  logged, only when at least four of the game's own words are in their places.
+- After a swipe to another Space, macOS says Roblox is in front for up to a second. So before every key, click and camera
+  step it also asks whose window is really on top and whether a dialog floats over it (1 ms in all). A picture is saved,
+  or a text logged, only when at least four of the game's own words are in their places. The right edge of a picture,
+  where notifications slide in, is cut off.
 
 ## Not known yet
 

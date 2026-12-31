@@ -1,4 +1,5 @@
 """Platooner: reading the names, and whole rounds against a pretend game."""
+import inspect
 import random
 import types
 
@@ -213,6 +214,7 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(B.config, "DATA", str(tmp_path))
         monkeypatch.setattr(roblox, "frontmost_is_roblox", lambda: True)
         monkeypatch.setattr(roblox, "is_running", lambda: True)
+        monkeypatch.setattr(roblox, "on_top", lambda: True)
         monkeypatch.setattr(roblox, "blocking_dialog", lambda **k: None)
         monkeypatch.setattr(B, "screen_points", lambda: (1512.0, 982.0))
 
@@ -295,6 +297,44 @@ def test_the_camera_is_set_so_that_a_tall_troops_name_shows(play, tilt):
     run()
     board = 0.27 - w.tilt * 0.0003
     assert w.got == ["Titan"] and abs(board - b.cfg["board_y"]) < 0.04
+
+
+def test_a_board_out_of_view_while_the_camera_goes_up(play):
+    run = play([["Tesla Tank", "Titan", "Dawnstar"]], tall=(1,))
+    b, w = run(0)
+    real = w.text
+    w.text = lambda: [t for t in real() if not (t.text.startswith("Top") and w.tilt < -300)]    # gone past there
+    b.cfg["board_y"] = 0.34
+    run()
+    assert b.game.squared and w.got == ["Titan"] and w.tilt >= -300
+
+
+def test_no_drag_or_key_while_another_window_shows(play):
+    """The game goes away at any one look: nothing is sent until it is back."""
+    for gone_at in range(1, 60, 3):
+        run = play([["Tesla Tank", "Titan", "Dawnstar"], FILLER[:3]], tall=(1,))
+        b, w = run(0)
+        w.x, w.tilt, n = 1.5, 200, [0]
+        real, post = w.text, w.post
+
+        def text():
+            n[0] += 1
+            return [] if gone_at <= n[0] < gone_at + 5 else real()
+
+        def sent(d):
+            assert not (d[0] in ("rdown", "down") or d[0] == "key" and d[2]) or not gone_at < n[0] < gone_at + 5, (gone_at, d)
+            post(d)
+        w.text, w.post = text, sent
+        run()
+        assert w.got in (["Titan"], []) and not w.wasted
+
+
+def test_a_doubtful_name_nearer_to_the_prompt_is_not_bought_past():
+    def at(text, h=0.024):
+        lk = R.read([box(text, 0.50, 0.30, h=h), box("$6B", 0.50, 0.35), box("Titan", 0.56, 0.30), box("$4T", 0.56, 0.35), box("Buy!", 0.50, 0.52)])
+        return G.Game._is_at(lk, "titan")
+    assert not at("Top Tesla Tank") and not at("Tesla Tank", h=0.016) and not at("Tes1a Tank") and not at("Tesla Tank")
+    assert at("Top Spent") and at("Top Time Played")         # only a board's title
 
 
 def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
@@ -539,6 +579,15 @@ def test_a_window_that_talks_about_the_game_is_never_written_down(play, caplog):
     assert "private" not in caplog.text and "Gunner" not in caplog.text and "0 rolls" in w.said[0]
 
 
+@pytest.mark.parametrize("active, top, dialog, ok", [(True, True, None, True), (False, True, None, False), (True, False, None, False),
+                                                    (True, True, "UserNotificationCenter", False)])
+def test_input_goes_out_only_with_roblox_really_in_front(monkeypatch, active, top, dialog, ok):
+    monkeypatch.setattr(roblox, "frontmost_is_roblox", lambda: active)
+    monkeypatch.setattr(roblox, "on_top", lambda: top)
+    monkeypatch.setattr(roblox, "blocking_dialog", lambda **k: dialog)
+    assert G.in_front() is ok and "focus_check = in_front" in inspect.getsource(B.Bot.__init__)
+
+
 def test_only_the_game_is_ever_saved(tmp_path):
     g = G.Game({"debug_keep": 5}, None, None, None, str(tmp_path / "d"))
     chat = R.read(CHAT)
@@ -549,10 +598,11 @@ def test_only_the_game_is_ever_saved(tmp_path):
     game = R.read([box("FIGHT", 0.5, 0.1), box("AUTO: OFF", 0.67, 0.1), box("Rebirth", 0.14, 0.59), box("Build", 0.5, 0.96)])
     game.frame = chat.frame
     g.save_debug(game, "names")
-    assert len(list((tmp_path / "d").iterdir())) == 1
+    kept = list((tmp_path / "d").iterdir())
+    assert len(kept) == 1 and G.cv2.imread(str(kept[0])).shape[1] <= 0.79 * 60 / 2      # without the right edge, where notifications are
 
 
-@pytest.mark.parametrize("text, cut", [("Gold uu", True), ("Gold Tit", True), ("Atlas'", True), ("alker", True), ("Medev", True), ("Titan", False),
+@pytest.mark.parametrize("text, cut", [("Gold uu", True), ("Gold Tit", True), ("Atlas'", True), ("alker", True), ("Medev", True), ("Gold", True), ("Rainbow", True), ("Golden General", False), ("Titan", False),
                                        ("Gold Titan", False), ("Atlas Walker", False), ("Gunner", False), ("Gold Phantom Tank", False),
                                        ("eviathan", False), ("Rainbow Dawnstar", False)])
 def test_half_a_name_is_no_name(text, cut):
@@ -564,6 +614,11 @@ def test_a_boards_title_in_a_label_does_not_hide_a_wanted_troop():
     lk = R.read([box("$500Be Played", 0.64, 0.3), box("ToStealth Bomber", 0.4, 0.3), box("Tor Js$6B", 0.5, 0.25), box("Top Time Played", 0.664, 0.276),
                  box("Top Spent", 0.342, 0.289)])
     assert not [c for c in lk.columns if c.whole] and lk.board == pytest.approx((0.503, 0.2475))
+
+
+def test_the_games_line_across_the_middle_is_never_a_name():
+    lk = R.read([box("onhty carng afaldy oflines", 0.499, 0.178, w=0.32), box("1 in 1.21M", 0.51, 0.218)])
+    assert not lk.columns or not any(c.whole for c in lk.columns) and not lk.rivals
 
 
 def test_the_boards_behind_the_stands_are_not_a_roll():

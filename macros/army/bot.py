@@ -22,7 +22,7 @@ from ..notify import notify
 from ..registry import MACROS
 from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
 from . import config
-from .game import Game, Stuck, stands
+from .game import Game, Stuck, in_front, stands
 from .reading import SURE_MARKS, TROOPS, same_roll, stand_names
 from .tally import Tally
 
@@ -47,7 +47,7 @@ class Bot(BaseBot):
         # a dry run may press nothing at all, not even by mistake
         self.inp = Inputs(self.ctl, screen_points(), self.cfg["no_click"], allow=MACROS["platooner"].allow,
                           dry=args.dry_run)
-        self.inp.focus_check = roblox.frontmost_is_roblox
+        self.inp.focus_check = in_front
         self.sched = Tally(os.path.join(config.DATA, "state.json"))
         self.game = Game(self.cfg, self.inp, self.ctl, self.sched, os.path.join(config.DATA, "debug"))
         self.monitor = InputMonitor(self.ctl, self.inp, auto_pause=not (args.no_auto_pause or args.dry_run),
