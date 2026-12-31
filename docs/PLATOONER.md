@@ -33,7 +33,7 @@ time it can save is between the names coming up and the next E.
 
 ## The camera
 
-At startup and after a pause it holds O for 1.5 s. It uses the boards to face the stands and look over the army.
+At startup and after a pause it holds I until the game stops zooming in, then O for a set time (`zoom_out_s`), so the zoom is always the same. All the way out, the game no longer draws the names (live, 2026-12-31). `--zoom-test` only zooms, in steps, with a picture of each, to choose that time. It uses the boards to face the stands and look over the army.
 If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.
 It tilts back before walking.
 
@@ -56,7 +56,7 @@ Things that look like a match and aren't:
 
 - E, on "Roll!" and "Buy!" only
 - W, A, S, D to move
-- Dragging the camera and holding O to zoom out
+- Dragging the camera and holding I and O to zoom
 - The X of a purchase window, and nothing else with the mouse
 
 Everything else is refused, including R, Clear Army, Rebirth and all shop buttons.

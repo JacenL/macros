@@ -329,7 +329,7 @@ def test_zoom_once_at_start_and_after_a_pause_even_without_boards(play):
     b.game.invalidate_home()
     b.cfg["zoom_out_s"] = 1.1
     run()
-    assert w.rolled == 3 and holds == [("o", 1.5), ("o", 1.1)]
+    assert w.rolled == 3 and holds == [("i", 1.5), ("o", 0.5), ("i", 1.5), ("o", 1.1)]
 
 
 def test_a_board_out_of_view_while_the_camera_goes_up(play):
@@ -368,6 +368,26 @@ def test_a_doubtful_name_nearer_to_the_prompt_is_not_bought_past():
         return G.Game._is_at(lk, "titan")
     assert not at("Top Tesla Tank") and not at("Tesla Tank", h=0.016) and not at("Tes1a Tank") and not at("Tesla Tank")
     assert at("Top Spent") and at("Top Time Played")         # only a board's title
+
+
+def test_the_zoom_check_only_zooms(play):
+    b, w = play([FILLER[:3]])(0)
+    b.args.zoom_test = True
+    b.step()
+    assert b.ctl.stopped.is_set() and not w.rolled
+    assert {e[1] for e in b.inp.posted} == {KEY["i"], KEY["o"]} and all(e[0] == "key" for e in b.inp.posted)
+
+
+def test_the_zoom_check_ends_after_an_error_too(play):
+    b, w = play([FILLER[:3]])(0)
+    b.args.zoom_test = True
+
+    def fail(*a):
+        raise G.NeedRecovery("the game isn't on the screen")
+
+    b.game.look = fail
+    b.step()                                          # nothing gets out, so nothing is "recovered"
+    assert b.ctl.stopped.is_set() and not w.rolled
 
 
 def test_another_stands_buy_prompt_on_the_way_is_walked_past(play):
@@ -750,7 +770,7 @@ def test_slanted_boards_with_one_title_covered(play, hidden):
     w.covered.add(hidden)
     run()
     assert w.rolled == 1 and abs(w.yaw) < 0.01
-    assert w.zoom == 0.85 and w.tilt == 0
+    assert w.zoom == pytest.approx(1.2) and w.tilt == 0      # the same zoom from any start
 
 
 @pytest.mark.parametrize("rival", [None, "Tesla Tank", "Titan"])

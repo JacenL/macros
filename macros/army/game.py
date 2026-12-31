@@ -448,8 +448,27 @@ class Game:
 
     # ---------------------------------------------------------------- camera
     def zoom_out(self) -> None:
+        """The same zoom from any start: all the way in, where the game stops, then out for a set time.
+        (All the way out the game no longer draws the names: live, 2026-12-31.)"""
+        self._ready()
+        self.inp.tap("i", self.cfg["zoom_in_s"])
         self._ready()
         self.inp.tap("o", self.cfg["zoom_out_s"])
+        self.sleep(0.3)
+
+    def zoom_test(self, steps: int = 14, each: float = 0.1) -> None:
+        """A picture after every short step out, to choose ``zoom_out_s`` by."""
+        self._ready()
+        self.inp.tap("i", self.cfg["zoom_in_s"])
+        for k in range(1, steps + 1):
+            self._ready()
+            self.inp.tap("o", each)
+            self.sleep(0.3)
+            lk = self.look()
+            names = R.stand_names(lk.frame.text, lk.frame.W, lk.frame.H) if lk.marks >= R.SURE_MARKS else []
+            log.info("zoom %.1f s out: board %s names %s", k * each, lk.board, names)
+            self.picture(f"zoom{k:02d}")
+        self.zoom_out()
 
     def square(self) -> None:
         """Centre the stands and look over the army when the boards are readable."""

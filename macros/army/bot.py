@@ -88,6 +88,16 @@ class Bot(BaseBot):
 
     def _round(self):
         g = self.game
+        if getattr(self.args, "zoom_test", False):
+            try:
+                g.zoom_test()
+            except (Paused, Stopped, ScreenBlocked):
+                raise
+            except Exception as e:               # (no recovery either: this check only zooms)
+                log.warning("the zoom check ended early: %s", e)
+            finally:                             # whatever happened: once is all
+                self.ctl.stop("done")
+            return
         if not g.squared:
             self.status.activity("Finding the Roll button")
             g.zoom_out()
@@ -246,6 +256,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Platooner: rolls for troops in Build an Army!")
     ap.add_argument("--dry-run", action="store_true", help="press nothing, only read the screen")
     ap.add_argument("--rolls", type=int, default=0, help="stop after this many rolls")
+    ap.add_argument("--zoom-test", action="store_true", help="only zoom, in steps, with a picture of each")
     ap.add_argument("--no-auto-pause", action="store_true", help="only the hotkeys pause it")
     ap.add_argument("--no-monitor-ok", action="store_true", help="run even if the input monitor cannot start")
     ap.add_argument("-v", "--verbose", action="store_true")

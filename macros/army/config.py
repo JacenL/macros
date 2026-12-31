@@ -43,7 +43,8 @@ DEFAULTS: dict = {
     "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width
     "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
     "square_tol": 0.02,
-    "zoom_out_s": 1.5,                        # hold O once at startup and after a pause
+    "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
+    "zoom_out_s": 0.5,                        # LIVE: then O this long. 1.5 is too far: no names are drawn
     "board_y": 0.28,                          # the boards this far down: from high up. At 0.33 the army hid the stands (live)
     "board_tol": 0.03,
     "board_far": 0.08,                        # further off than this and it doesn't start
