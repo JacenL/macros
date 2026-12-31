@@ -4,13 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**Sandwicher**: a macOS app plus bot for the Roblox game *My Giant Sandwich*. It keeps 15 machines cooking:
+**Macros**: a macOS app that houses macros for Roblox games. One runs at a time (there is one screen, one mouse, one Roblox).
+- `macros/` is the shared core: screen, input, Roblox, settings, status, the bot runner and the app.
+- Each game has its own package. `macros/registry.py` lists them; so far only Sandwicher (`macros/sandwich/`). Platooner, for *Build an Army!*, is planned.
+- The app still calls itself Sandwicher (`paths.TITLE`); the rename is its own phase. See `docs/STATUS.md` for where the work stands.
+
+**Sandwicher** plays *My Giant Sandwich*. It keeps 15 machines cooking:
 - 5 toasters take Toaster Strudel and 5 pans take Raspberry, all on the ground floor.
 - 5 cutting boards take Kiwi, upstairs.
 
 The bot only reads the screen (full-screen captures, Apple Vision OCR, colour/template matching). It acts by posting tagged keyboard and mouse CGEvents.
 
-The app (`sandwich_bot/app/`) is a native window and an in-game overlay, both WKWebView pages. It runs the bot as a child process.
+The app (`macros/app/`) is a native window and an in-game overlay, both WKWebView pages. It runs the bot as a child process.
 
 Python 3.11 with pyobjc, in `.venv/`. The release is the PyInstaller-built `Sandwicher.app` in a DMG on GitHub Releases.
 
@@ -19,32 +24,36 @@ Python 3.11 with pyobjc, in `.venv/`. The release is the PyInstaller-built `Sand
 ```zsh
 .venv/bin/python -m pytest -q                                   # all tests (~30 s; tests/test_soak.py checks memory stays flat)
 .venv/bin/python -m pytest -q tests/test_rows.py -k glows       # one file / one test
-.venv/bin/python -m pyflakes sandwich_bot tools tests packaging # lint (keep it clean)
-.venv/bin/python -m sandwich_bot.app [--dev]                    # the app from source (= "Sandwich Bot.command")
+.venv/bin/python -m pyflakes macros tools tests packaging # lint (keep it clean)
+.venv/bin/python -m macros.app [--dev]                    # the app from source (= "Sandwich Bot.command")
 ./run.sh [--dry-run [--pulls N]] [--once] [--skip-scan] [--no-rescue] [--no-auto-pause] [-v]   # bot alone
-.venv/bin/python -m sandwich_bot.calibrate {test,input,home,camera,lever,align}
+.venv/bin/python -m macros.sandwich.calibrate {test,input,home,camera,lever,align}
 packaging/build.sh                                              # build/dist/Sandwicher.app + build/Sandwicher-<v>.dmg
 ```
 
-- **Version:** `VERSION` in `sandwich_bot/app/controller.py`; the spec and build script read it.
+- **Version:** `VERSION` in `macros/app/controller.py`; the spec and build script read it.
 - **Build tools:** `requirements-build.txt` (PyInstaller, dmgbuild). The bundle is arm64 only. The opencv wheel targets macOS 15, hence `LSMinimumSystemVersion` 15.0.
 - **Test fixtures:** `tests/fixtures/` and `data/` are git-ignored.
   - `tools/extract_fixtures.py` cuts the frames from the recordings in `data/*.mov`.
   - Some fixtures (`hub_*`, `home_view_*`, `rasp_at_toaster_insert`) were saved from live debug frames and exist only locally.
   - Tests whose fixture is missing skip; they do not fail.
 - **Settings:**
-  - Any key of `config.DEFAULTS` can be overridden in `config.json` in the data folder.
-  - The app's own settings (hotkeys, overlay, server link, API key, ...) are in `settings.json` there; see `sandwich_bot/settings.py`.
-  - `.env` (`ANTHROPIC_API_KEY`, `ROBLOX_SERVER_LINK`) still works for the CLI.
+  - Any key of `config.DEFAULTS` (`macros/sandwich/config.py`) can be overridden in `config.json` in the macro's data folder.
+  - The app's own settings (hotkeys, overlay, server link, API key, ...) are in `settings.json` in the app's data folder; see `macros/settings.py`. What belongs to one macro (server link, collect limit) is under `macros.<key>`.
+  - Environment variables and `.env` (`ANTHROPIC_API_KEY`, `ROBLOX_SERVER_LINK` or another name `registry.py` accepts) still work for the CLI. One macro is never given another's server link.
 
 ## Data folder
 
-`config.DATA` holds `state.json`, `settings.json`, `logs/` and `debug/`:
-- `$SANDWICHER_HOME` if set;
-- otherwise `~/Library/Application Support/Sandwicher` in the packaged app;
-- otherwise the repo root (running from source).
+`paths.HOME` is the app's data folder:
+- `$MACROS_HOME` if set (a scratch folder starts empty);
+- otherwise `~/Library/Application Support/Macros` in the packaged app;
+- otherwise `runtime/` in the repo (running from source; git-ignored).
 
-`config.ROOT` is only for code and assets.
+It holds `settings.json`, `spend.json` (what Claude help cost today, one cap for all macros) and `logs/app.log`. Each macro has its own folder in it (`paths.macro_dir(key)`, `config.DATA` for Sandwicher) with `state.json`, `config.json`, `logs/` and `debug/`.
+
+On first launch `paths.bring_over` copies Sandwicher 1.x's settings, timers and routes there. It only copies: the old folder (`~/Library/Application Support/Sandwicher`, or the repo root from source) stays as it is, and nothing already in the new place is written over.
+
+`paths.ROOT` is only for code and assets.
 
 ## Running anything live
 
@@ -53,13 +62,13 @@ packaging/build.sh                                              # build/dist/San
   - `tools/runner.py` (job files in `debug/jobs/`: `bot ...`, `check <name>`, `probe <tool> [args]`, `stop`) still works inside a Terminal window.
   - The packaged app has its own permissions, keyed to its ad-hoc signature, so every rebuild needs them granted again.
   - Running `build/dist/Sandwicher.app/Contents/MacOS/Sandwicher` directly from a shell uses the shell's permissions instead.
-- **Driving the app (`--dev`, or `SANDWICHER_DEV=1`):** it reads one-line commands from `<data>/debug/jobs/app*.job`:
+- **Driving the app (`--dev`, or `MACROS_DEV=1`):** it reads one-line commands from `<data>/debug/jobs/app*.job`:
   - `start [normal|once|dry]`, `toggle`, `pause`, `resume`, `stop`
   - `page <name>`, `overlay show|hide`
   - `snapshot main|overlay`: a PNG of the app's own web view in `<data>/debug/snap_*.png`, never a screen capture
   - `js [@overlay ]<code>`, `quit`
 
-  Use a scratch `SANDWICHER_HOME` for UI tests.
+  Use a scratch `MACROS_HOME` for UI tests.
 - **Snapshots while the screen is off:** WebKit pauses animations whenever the screen is locked or the window is hidden, so fade-ins stay at opacity 0. Add the `no-motion` class first: `js document.documentElement.classList.add("no-motion")`.
 - **Ask the user before any live run** while they are at the computer. The bot takes over the keyboard and mouse, and any real input auto-pauses it.
   - Never ask the user to type commands.
@@ -84,12 +93,19 @@ packaging/build.sh                                              # build/dist/San
   - Commit or push only when asked.
 - **Never sign a release with the keychain's "Apple Development" identity:** its name contains the user's private email. Releases are ad-hoc signed (`codesign -s -`).
 - **Git-ignored runtime files:**
-  - `debug/`, `logs/`, `state.json` (machine timers, stats and learned values);
+  - `runtime/`, and from before 2.0 `debug/`, `logs/`, `state.json` (machine timers, stats and learned values);
   - `settings.json` (may hold an API key; written with mode 600);
   - `build/`.
 
 ## Architecture
 
+Paths below are in `macros/` (the shared core) unless they are Sandwicher's own: `bot.py`, `game.py`, `scheduler.py`, `layout.py`, `vision.py`, `textmatch.py`, `rescue.py`, `config.py` and `calibrate.py` are in `macros/sandwich/`.
+
+- **`registry.py` – what differs between the games:** name, game, place ID, bot module, start modes, the allow list and the names its server link may have. To add a macro: a package with a `BaseBot`, an entry here, and its block in `settings.DEFAULTS["macros"]`.
+- **`runner.py` – what every bot shares (`BaseBot`):** the run loop, pause and unlock waits, dialog waits, memory watch, `RunawayGuard`, capped recovery, exit codes, logging. `only_one()` holds a lock file, so a second bot of any macro refuses to start.
+- **`dialogs.py`:** purchase windows (found, and closed only by their X) and "Disconnected" boxes. `errors.py`: `NeedRecovery`, `ScreenBlocked`.
+- **`allow.py` – the allow list (`Allow`),** checked in `inputs.Inputs` for everything sent: keys, prompts and click targets by name.
+- **`spend.py`:** the daily Claude cap, shared by all macros. An unreadable file means no help.
 - **`bot.py` – the main loop.** `Bot.step` decides what to do next:
   - Startup: camera reset, then each row read from its hub (toasters, pans, boards).
   - Starts loaded-but-unstarted machines, then re-reads uncertain rows.
@@ -127,11 +143,11 @@ packaging/build.sh                                              # build/dist/San
   - With `board_routes` off (config), board slots are anonymous instead (`observe`/`started`). Either way `own` holds the ready times of boards started here, which board reads take as priors (the knife, below). Switching boards to positional clears their slots once (`learned["boards_positional"]`).
   - `learned` stores routes, drag gains, `cam_dir` and the food being held.
   - `on_save` sends a status snapshot.
-- **`status.py` – live status for the app.** JSON lines on the pipe named by `SANDWICHER_STATUS_FD`:
+- **`status.py` – live status for the app.** JSON lines on the pipe named by `MACROS_STATUS_FD`:
   - snapshots: state, activity, target, `wait_until`, slots, pending, routes, stats, holding, balance;
   - events: `delivered`, `rolled`, `started`, `collected`, `trashed`, `recover`, `rejoin`, `notify`, `error`.
 
-  Without the variable it is a no-op. `notify()` goes through it when the app runs the bot.
+  Without the variable it is a no-op. A macro whose `sched` has `status_fields()` sends those instead of slots. `notify()` goes through it when the app runs the bot.
 - **`sysmon.py` – memory readings by direct calls only:** `proc_pid_rusage` for one pid, `sysctl` for the Mac. Never the process table.
 - **`settings.py` / `keys.py` – pure Python, shared by the app and the bot.**
   - `settings.json` is always validated (`clean`).
@@ -167,7 +183,7 @@ packaging/build.sh                                              # build/dist/San
   - `web/`: the pages (`index.html` with the user guide and setup flow, `overlay.html`, shared `common.js`).
     - `SW.now` is the Mac's clock, uncorrected. A skew taken from each message made every countdown run behind the game when a hidden window delivered messages late.
 - **Packaging (`packaging/`):**
-  - `sandwicher.py`: entry point; `--bot` runs the bot, `--selftest` checks the bundle.
+  - `sandwicher.py`: entry point; `--bot <key>` runs that macro's bot, `--selftest` checks the bundle.
   - `sandwicher.spec`: PyInstaller.
   - `make_art.py`: renders `icon.png`, the `.icns` and the DMG background from the logo in `common.js`.
   - `dmg_settings.py` (dmgbuild) and `build.sh`.
@@ -245,8 +261,11 @@ The older approach remains for `board_routes` off and for a board with no route:
 - With more readings than boards, `Scheduler._whole_view` keeps, in order: readings of boards started here (one each), free signs, other readings, then unread boards started here. A remembered timer never displaces what a screen shows.
 - One board seen from two sides can read a few seconds apart ("29:47" / "29:40"); readings within 20 s of one matched to a board started here are that board.
 
-## Safety invariants (enforced in code, tested in `tests/test_safety.py`, `tests/test_rows.py`, `tests/test_app.py`)
+## Safety invariants (enforced in code, tested in `tests/test_safety.py`, `tests/test_rows.py`, `tests/test_app.py`, `tests/test_macros.py`)
 
+- **The allow list:** every key, prompt and click must be on the macro's list in `registry.py`. `Inputs` refuses the rest, whatever the game code asks for.
+  - E is never on the key list. It goes out only through `Inputs.press_prompt(<prompt>)`, for a listed prompt the caller has just read.
+  - A click names its target (`what=`). Only Sandwicher's Trash may lie inside a no-click area.
 - **The E key:**
   - Pressed only on exactly "Pull Lever", "Buy Food" (the correct food, and only when not holding food) or "Insert".
   - "Insert" only at a machine that takes the held food: Roblox shows "Insert" at every empty machine while you hold any food. That is where the machine glows, or, holding a kiwi (which can hide a board's glow), where the prompt's own screen (`prompt_owner`) is a free PLACE FOOD sign, which only boards show (`_takes_food`).

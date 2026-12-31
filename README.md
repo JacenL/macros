@@ -111,8 +111,8 @@ packaging/build.sh                         # build/dist/Sandwicher.app and build
 ```
 
 - **Permissions from source:** run from source, the app and bot use the permissions of the app that launched them (Terminal, or your editor).
-- **Data folder:** the project folder (`state.json`, `logs/`, `debug/`), unless `SANDWICHER_HOME` is set.
-- **Settings:** any key of `macros/sandwich/config.py` can be overridden in a `config.json` in the data folder.
+- **Data folder:** `runtime/` in the project (git-ignored), unless `MACROS_HOME` is set. `settings.json` is in it, and `state.json`, `logs/` and `debug/` in its `sandwicher/` folder. The first run copies what an older version kept in the project folder.
+- **Settings:** any key of `macros/sandwich/config.py` can be overridden in a `config.json` in `runtime/sandwicher/`.
 - **Live checks** (Roblox open, fullscreen, at the lever):
 
   ```zsh
