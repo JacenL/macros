@@ -252,6 +252,7 @@ def play(tmp_path, monkeypatch):
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
         b.cfg["button_at"] = [0.505, 0.505]
+        b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130      # the pretend game's own
         b.cfg["board_y"], b.cfg["board_tol"] = 0.28, 0.03         # where the pretend game has its boards
         b.inp.focus_check = lambda: True
         post = b.inp._post

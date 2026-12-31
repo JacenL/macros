@@ -26,20 +26,20 @@ DEFAULTS: dict = {
     "quiet_s": 2.6,                           # after E nothing can be read this soon
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
-    "peek_pts": 130,                          # tilt for a name hidden behind the game's buttons: 0.10 of the height
+    "peek_pts": 50,                          # tilt for a name hidden behind the game's buttons: 0.10 of the height
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
     "tol_x": 0.035,                           # a name this close to straight ahead
     "side_walk_s": 0.5,                       # LIVE: with the name hidden, a "Buy!" sooner than this is the middle stand's
-    "walk_max_s": 5.0,                        # to a stand
+    "walk_max_s": 3.0,                        # to a stand
     "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
     "home_max_s": 9.0,                        # back to the button
     "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
     "button_w": 0.085,                        # LIVE: this far to one side of the button, it walks past it
-    "x_per_s": 0.75,                          # LIVE: how fast it moves across the screen while walking sideways,
-    "y_per_s": 0.50,                          # LIVE: ...and up or down while walking to or from it
+    "x_per_s": 0.21,                          # LIVE: how fast it moves across the screen while walking sideways,
+    "y_per_s": 0.15,                          # LIVE: ...and up or down while walking to or from it
     "confirm_s": 2.0,                         # a purchase shows within this
     # --------------------------------------------------------------- camera
     "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width

@@ -291,7 +291,9 @@ class Game:
                     break
             elif now - first >= self.cfg["names_wait_s"]:
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
-                if len(up) >= 3 or not self.cfg["peek_pts"]:
+                # (not when all three labels show and two names have run together: nothing is hidden then)
+                hidden = len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns)
+                if len(up) >= 3 or not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = True
                 self._tilt(-self.cfg["peek_pts"])
@@ -368,8 +370,7 @@ class Game:
         end = time.time() + self.cfg["walk_max_s"]
         mine = self._nearest(lk, want.troop, want.x)
         x = mine.x if mine else want.x
-        stand_keys = {-1: ["w", "a"], 0: ["w"], 1: ["w", "d"]}.get(want.stand)
-        keys = self._steer(x) if mine or not stand_keys else stand_keys
+        keys = self._steer(x)
         began = time.time()
         still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
@@ -382,6 +383,7 @@ class Game:
             # If the banner hides the name, stay on the same heading.
             blocked = False
             with self._walk(keys):
+                t = time.time()
                 while time.time() < end:
                     lk = self.look()
                     if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
@@ -395,10 +397,13 @@ class Game:
                     mine = self._nearest(lk, want.troop, x)
                     if mine:
                         x = mine.x
-                        heading = self._steer(x)
-                        if heading != keys:
-                            keys = heading
-                            break
+                    else:                                # hidden behind the banner: by how far it has gone sideways
+                        x += self.cfg["x_per_s"] * (time.time() - t) * (("a" in keys) - ("d" in keys))
+                    t = time.time()
+                    heading = self._steer(x)
+                    if heading != keys:
+                        keys = heading
+                        break
             if not lk.hud:
                 raise NeedRecovery("the game's own screen is gone")
             if blocked:                                  # against the button: back a little, and round it
