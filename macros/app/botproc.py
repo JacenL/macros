@@ -80,11 +80,12 @@ class BotProcess:
         os.close(w)
         self.started_at = time.time()
         proc = self.proc
-        threading.Thread(target=self._read_log, args=(proc,), daemon=True, name="bot-log").start()
-        threading.Thread(target=self._read_status, args=(r,), daemon=True, name="bot-status").start()
+        status = threading.Thread(target=self._read_status, args=(r,), daemon=True, name="bot-status")
+        status.start()
+        threading.Thread(target=self._read_log, args=(proc, status), daemon=True, name="bot-log").start()
         return True
 
-    def _read_log(self, proc):
+    def _read_log(self, proc, status):
         try:
             for line in proc.stdout:
                 self.on_log(line.rstrip("\n"))
@@ -94,6 +95,7 @@ class BotProcess:
         for t in self._stop_timers:
             t.cancel()
         self._stop_timers = []
+        status.join(2.0)        # its last status first: after the exit another macro may be shown
         self.on_exit(code)
 
     def _read_status(self, fd: int):

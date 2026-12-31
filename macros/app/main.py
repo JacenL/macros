@@ -143,8 +143,7 @@ class AppDelegate(NSObject):
         _safe(self.app.ctrl.start)("dry")
 
     def chooseMacro_(self, sender):
-        _safe(self.app.ctrl.select_macro)(list(MACROS)[sender.tag()])
-        _safe(self.app.show_page)("dashboard")
+        _safe(self.app.choose_macro)(list(MACROS)[sender.tag()])
 
     def showPage_(self, sender):
         page = ["dashboard", "machines", "activity", "settings"][max(0, min(3, sender.tag()))]
@@ -172,11 +171,11 @@ class AppDelegate(NSObject):
         elif a == "stopBot:":
             return c.phase in ("countdown", "starting", "running", "paused")
         elif a in ("testRun:", "leverTest:"):
-            return c.phase == "idle"
+            return c.phase == "idle" and MACROS[c.macro].ready
         elif a == "chooseMacro:":
             on = list(MACROS)[item.tag()] == c.macro
             item.setState_(1 if on else 0)
-            return on or c.phase == "idle"
+            return c.phase != "stopping"
         elif a == "showPage:" and item.tag() == 1:
             return c.macro == "sandwicher"           # the Machines page is its own
         return True
@@ -251,6 +250,14 @@ class MacrosApp:
     def show_page(self, page: str):
         self.show_main()
         self.send("show", {"page": page}, overlay=False)
+
+    def choose_macro(self, key: str):
+        """From the menu: the window comes up and, while one runs, asks to stop it first."""
+        self.show_main()
+        if self.ctrl.phase == "idle":
+            self.ctrl.select_macro(key)
+        else:
+            self.send("askMacro", {"key": key}, overlay=False)
 
     # ------------------------------------------------------------- windows
     def _web(self, name: str, frame, cls=WKWebView):

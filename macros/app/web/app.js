@@ -11,7 +11,7 @@
     input: { name: "Input Monitoring", why: "To pause when you touch the mouse or keyboard, and for hotkeys.", ic: "hand" },
   };
   let page = "dashboard";
-  let askedPerm = false;
+  let askedPerm = false, greeted = false;
   let seenErrors = 0;
   const waitSeen = {};
 
@@ -462,10 +462,10 @@
     const rr = [];
     rr.push(S.robloxInstalled === false ? checkRow("bad", "Roblox is not installed", "Install it from roblox.com first.", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`)
       : checkRow(true, "Roblox is installed", ""));
-    rr.push(S.roblox.running ? checkRow(true, "Roblox is open", `Join ${SW.macro().game} and stand on your own plot.`)
+    rr.push(S.roblox.running ? checkRow(true, "Roblox is open", SW.macro().ready ? `Join ${SW.macro().game} and stand on your own plot.` : `${SW.macro().name} isn't set up yet, so there is nothing to join for it.`)
       : checkRow(false, "Roblox is not open", `Open it and join ${SW.macro().game}.`, `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
-    rr.push(checkRow(true, "Full screen: automatic", "If Roblox is in a window, the bot switches it to full screen."));
-    rr.push(checkRow(true, "Camera: Classic", "Roblox Settings → Camera Mode → Classic. The bot sets the zoom and angle itself."));
+    if (SW.macro().ready) rr.push(checkRow(true, "Full screen: automatic", "If Roblox is in a window, the bot switches it to full screen."));
+    if (SW.macro().ready) rr.push(checkRow(true, "Camera: Classic", "Roblox Settings → Camera Mode → Classic. The bot sets the zoom and angle itself."));
     const rh = rr.join("");
     if ($("#setup-roblox").innerHTML !== rh) $("#setup-roblox").innerHTML = rh;
   }
@@ -737,7 +737,7 @@
     seenErrors = 0; $("#act-badge").classList.remove("on");
     go(page === "machines" && S.macro !== "sandwicher" ? "dashboard" : page);
     $("#app").classList.add("ready");
-    if (S.settings && !S.settings.onboarded) setTimeout(() => openSetup(0), 450);
+    if (S.settings && !S.settings.onboarded && !greeted) { greeted = true; setTimeout(() => openSetup(0), 450); }
   });
   SW.on("bot", () => { renderMacros(); renderHero(); renderNow(); renderStats(); renderMachines(); renderBanner(); });
   SW.on("status", () => { renderHero(); renderNow(); renderStats(); renderMachines(); });
@@ -750,6 +750,7 @@
   SW.on("timeline", (e) => addTimeline(e));
   SW.on("logs", (list) => addLogs(list));
   SW.on("toast", (d) => toast(d.text, d.kind));
+  SW.on("askMacro", (d) => chooseMacro(d.key));
   SW.on("needSetup", () => openSetup(1));
   SW.on("show", (d) => {
     if (d.page === "guide") openGuide();

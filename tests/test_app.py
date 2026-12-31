@@ -469,3 +469,27 @@ def test_the_macro_is_not_changed_through_a_settings_patch(ctl):
 def test_the_apps_own_window_is_never_taken_for_a_dialog():
     from macros import paths, roblox
     assert paths.TITLE in roblox._NEVER_BLOCKERS
+
+
+def test_the_exit_always_comes_after_the_bots_last_status(monkeypatch):
+    """A status read late would show up under the macro switched to meanwhile."""
+    import sys
+    import time
+
+    from macros.app import botproc
+    code = ("import os,sys;fd=int(os.environ['MACROS_STATUS_FD']);"
+            "os.write(fd, b'{\"n\": 1}\\n' * 2000)")
+    monkeypatch.setattr(botproc, "command", lambda macro, flags: [sys.executable, "-c", code])
+    monkeypatch.setattr(botproc, "HOME", "/tmp")
+    got = []
+
+    def slow_status(obj):
+        time.sleep(0.0001)
+        got.append("status")
+    p = botproc.BotProcess(on_log=lambda line: None, on_status=slow_status, on_exit=lambda c: got.append("exit"))
+    assert p.start("sandwicher", [])
+    end = time.time() + 10
+    while "exit" not in got and time.time() < end:
+        time.sleep(0.02)
+    time.sleep(0.1)
+    assert got[-1] == "exit" and got.count("status") == 2000
