@@ -16,7 +16,7 @@ TROOPS = {"medevac": "Medevac", "titan": "Titan", "atlas": "Atlas Walker"}
 # game's own buttons at the left, or anything below the character
 LABEL_ZONE = (0.13, 0.06, 0.80, 0.52)
 _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled|troop|added|index|your ?arm|offline|march|speed|storm|auto|luck|"
-                          r"\btop\b|pack|bundle|robux|off(er|line)|sale", re.I)
+                          r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|\btop\b|pack|bundle|robux|off(er|line)|sale", re.I)
 _PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
 _ODDS = re.compile(r"\b[1Il]\s?[il1]n\s?\d|^\W*1 ?in\b", re.I)
 _RARITY = ("common", "uncommon", "rare", "epic", "legendary", "mythic", "mythical", "godly", "secret", "divine",
@@ -100,8 +100,11 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
             front = [w for w, a, _b in words[free:i] if len(w) >= 3]
             if cut:
                 front.append(words[i][0][:cut])
+            version = variant_of(front[-1]) if front else ""
+            if version:                                            # a label is centred with its version
+                start = words[i][1] if cut else words[i - 1][1]
             mid = (start + end) / 2 / max(1, len(text))
-            out.append(Name(troop, variant_of(front[-1]) if front else "", (box.x0 + mid * box.w) / W, box.cy / H))
+            out.append(Name(troop, version, (box.x0 + mid * box.w) / W, box.cy / H))
         i += n
         free = i
     return out
@@ -129,6 +132,7 @@ class Column:
     y: float
     kinds: set = field(default_factory=set)
     names: list = field(default_factory=list)
+    xs: list = field(default_factory=list)       # where each of the names is
 
     @property
     def whole(self) -> bool:
@@ -154,6 +158,7 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
         c.kinds.add(kind)
         if kind == "name":
             c.names.append(b.text.strip())
+            c.xs.append(x)
     return cols
 
 
@@ -232,6 +237,13 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     if not lk.alert:                       # a message over several lines, or one word as a title
         mid = [b for b in boxes if 0.25 < at(b)[0] < 0.75 and 0.25 < at(b)[1] < 0.75]
         whole = " ".join(b.text.strip() for b in sorted(mid, key=lambda b: (round(b.cy / H / 0.012), b.x0)))
+        pairs = [f"{a.text.strip()} {b.text.strip()}" for a in mid for b in mid
+                 if a is not b and 0 < b.cy - a.cy < 0.06 * H and abs(a.cx - b.cx) < 0.15 * W]
+        for t in pairs:
+            if len(t.split()) >= 3 and _ALERT_IN_WORDS.search(t) and not any("_" in w for w in t.split()):
+                lk.alert = t
+                break
+    if not lk.alert:
         m = _ALERT.search(whole) or next((m for m in (_KICKED.match(b.text.strip()) for b in mid) if m), None)
         lk.alert = whole[max(0, m.start() - 20):m.end() + 40] if m and m.string is whole else m.group() if m else ""
     lk.hud = sum(any(re.search(p, b.text.strip(), re.I) for b in boxes) for p in _HUD) >= 2

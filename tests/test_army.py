@@ -53,6 +53,12 @@ def test_the_place_is_that_of_the_name_in_a_run_together_line():
     assert 0.55 < n.x < 0.62                                               # over the right half, not the middle
 
 
+def test_the_games_own_buttons_are_no_names():
+    lk = R.read([box("FIGHT", 0.5, 0.09), box("Gold Titan", 0.52, 0.3), box("Buy!", 0.5, 0.52)])
+    assert [c.names for c in lk.columns] == [["Gold Titan"]] and lk.wanted[0].x == pytest.approx(0.52)
+    assert G.Game._is_at(lk, "titan")
+
+
 def test_a_name_at_the_paid_buttons_is_never_a_troop():
     assert not R.read([box("Titan", 0.9, 0.3), box("$4.99", 0.9, 0.33)]).wanted
 
@@ -79,6 +85,7 @@ def test_messages():
     assert R.read([box("Warning: suspicious activity", 0.5, 0.4)]).alert
     assert R.read([box("Are you still", 0.5, 0.40), box("there?", 0.5, 0.43)]).alert           # over two lines
     assert R.read([box("Kicked", 0.5, 0.4)]).alert
+    assert R.read([box("Suspicious activity", 0.5, 0.4), box("detected", 0.5, 0.43)]).alert
     assert not R.read([box("xx_afk_macro", 0.5, 0.3)]).alert               # a name on the boards
     assert not R.read([box("are you there", 0.1, 0.2)]).alert              # the chat
 
@@ -306,6 +313,8 @@ def test_a_second_wanted_troop_hidden_behind_the_games_buttons(play):
 def test_a_buy_prompt_under_another_name_is_left_alone():
     lk = R.read([box("Tesla Tank", 0.50, 0.33), box("Titan", 0.58, 0.33), box("Buy!", 0.50, 0.52)])
     assert lk.buy and lk.wanted and not G.Game._is_at(lk, "titan")
+    lk = R.read([box("Tesla Tank", 0.50, 0.33), box("Titan", 0.54, 0.35), box("Buy!", 0.50, 0.52)])
+    assert lk.buy and lk.wanted and not G.Game._is_at(lk, "titan")
     assert G.Game._is_at(R.read([box("Titan", 0.51, 0.33), box("Tesla Tank", 0.7, 0.33), box("Buy!", 0.50, 0.52)]), "titan")
 
 
@@ -438,6 +447,31 @@ def test_a_purchase_window_without_an_x_stops_it(play, monkeypatch):
     n = len(b.inp.posted)
     run()
     assert b.exit_code == 4 and "never Buy" in b.ctl.reason and len(b.inp.posted) == n
+
+
+def test_reading_ends_even_without_a_tilt(play):
+    run = play([["Tesla Tank", "zz", "Dawnstar"]] * 2)
+    b, w = run(0)
+    b.cfg["peek_pts"] = 0
+    run()
+    assert w.rolled == 2
+
+
+def test_no_key_goes_down_while_the_games_own_screen_is_hidden(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    b, w = run(0)
+    real, seen = w.text, []
+
+    def text():
+        if w.held and not seen:
+            seen.append(w.clock.now)
+        if seen and w.clock.now - seen[0] < 0.5:
+            assert len(w.held) == 0 or w.clock.now - seen[0] < 0.15
+            return []
+        return real()
+    w.text = text
+    run()
+    assert w.got == ["Titan"]
 
 
 # ----------------------------------------------------------------------- safety

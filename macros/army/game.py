@@ -14,6 +14,7 @@ from ..capture import Frame, snap
 from ..errors import NeedRecovery, ScreenBlocked
 from ..inputs import NotFocused
 from ..notify import notify
+from ..ocr import TextBox
 from . import reading as R
 
 log = logging.getLogger("bot.game")
@@ -76,7 +77,7 @@ class Game:
         """A fresh frame, read. Every look also checks for what must stop the macro."""
         self.ctl.check()
         now = time.time()
-        if now - self._blocked_checked > 2.0:
+        if now - self._blocked_checked > 0.5:
             self._blocked_checked = now
             owner = roblox.blocking_dialog()
             if owner:
@@ -182,8 +183,12 @@ class Game:
                 raise NeedRecovery("the Roll! prompt isn't there")
             if lk.button and self.home is None:          # how high the button is from here: the way back goes by it
                 self.home = (self.cfg["button_at"][0], lk.button[1])
-            self._press(lk, "Roll!")
-            self.rolls += k == 0                         # (at once: a pause may come before the next look)
+            self.rolls += k == 0                         # (first: a pause may come while E is down)
+            try:
+                self._press(lk, "Roll!")
+            except (NeedRecovery, ScreenBlocked, NotFocused):
+                self.rolls -= k == 0
+                raise
             t0, gone = time.time(), 0
             while time.time() - t0 < 1.0:
                 gone = gone + 1 if self.look().roll is None else 0
@@ -199,7 +204,7 @@ class Game:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
         first, seen, sure, up = None, [], [], []
-        t0, looks_up = time.time(), 0
+        t0, looks_up, peeked = time.time(), 0, False
 
         def same(a, b) -> bool:
             return a.troop == b.troop and abs(a.x - b.x) < 0.08
@@ -229,12 +234,13 @@ class Game:
             if first is None:
                 if now - t0 > self.cfg["reveal_max_s"]:
                     raise NeedRecovery("no troops came up")
-            elif self.tilted:                            # two looks from there
+            elif peeked:                                 # two looks from there
                 looks_up += 1
                 if looks_up >= 2:
                     break
             elif now - first >= self.cfg["names_wait_s"]:
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
+                peeked = True
                 self._tilt(-self.cfg["peek_pts"])
                 self.sleep(self.cfg["peek_wait_s"])
         if self.tilted:                                  # (after a safe look: an interruption leaves it to _level)
@@ -248,8 +254,13 @@ class Game:
         return sorted(sure, key=lambda w: abs(w.x - self.cfg["me"][0])), min(3, len(up))
 
     def _tilt(self, pts: float) -> None:
+        self._no_dialog()
         self.tilted -= pts                               # (owed even if the drag is cut short)
-        self.inp.right_drag(0, pts, at=tuple(self.cfg["drag_from"]))
+        self._drag(0, pts)
+
+    def _drag(self, dx: float, dy: float) -> None:
+        self._no_dialog()
+        self.inp.right_drag(dx, dy, at=tuple(self.cfg["drag_from"]))
 
     def _level(self) -> None:
         """Undo a tilt that something interrupted. Only after a look that was safe."""
@@ -261,6 +272,7 @@ class Game:
     @contextmanager
     def _walk(self, keys: list[str]):
         """Hold keys while the caller looks, and keep count of how far that goes."""
+        self._no_dialog()
         t0 = time.time()
         try:
             with self.inp.keys_down(keys):
@@ -287,7 +299,6 @@ class Game:
             raise NeedRecovery("the game isn't on the screen")
         want = now or want
         x, end, last_seen, tried = want.x, time.time() + self.cfg["walk_max_s"], time.time(), 0
-        no_hud = 0
         while time.time() < end:
             keys, stop = self._steer(x), None
             with self._walk(keys):
@@ -303,18 +314,17 @@ class Game:
                     if lk.buy and self._is_at(lk, want.troop):
                         stop = "buy"
                         break
-                    if not lk.hud:
-                        no_hud += 1
-                        if no_hud >= 3:                  # (one or two looks can miss it)
-                            raise NeedRecovery("the game's own screen is gone")
-                    else:
-                        no_hud = 0
+                    if not lk.hud:                       # let go, and look again before the next step
+                        stop = "hidden"
+                        break
                     if time.time() - last_seen > self.cfg["blind_s"]:
                         stop = "blind"
                         break
                     now = self._steer(x)
                     if now != keys:
                         break
+            if stop == "hidden" and self._until(lambda k: k.hud, 1.0) is None:
+                raise NeedRecovery("the game's own screen is gone")
             if stop == "blind":
                 log.info("lost sight of %s", want.troop)
                 return None
@@ -343,10 +353,11 @@ class Game:
     def _is_at(lk, troop: str) -> bool:
         """Is the "Buy!" prompt the wanted troop's? Its name must be the closest one to it,
         whatever other name is there, with or without its price."""
-        names = [(abs(w.x - lk.buy[0]), True) for w in lk.wanted if w.troop == troop]
-        names += [(abs(c.x - lk.buy[0]), False) for c in lk.columns
-                  if c.names and not any(abs(w.x - c.x) < 0.045 and w.troop == troop for w in lk.wanted)]
-        return bool(names) and min(names)[1] and min(names)[0] < 0.08
+        mine = [abs(w.x - lk.buy[0]) for w in lk.wanted if w.troop == troop]
+        others = [abs(x - lk.buy[0]) for c in lk.columns for text, x in zip(c.names, c.xs)
+                  if not any(n.troop == troop for n in R.wanted_in(TextBox(text, 1.0, 0.0, 0.0, 1.0, 1.0)))]
+        # (the lines of one label are centred on each other: 0.012 is the reader's own spread)
+        return bool(mine) and min(mine) < 0.08 and not any(o < min(mine) - 0.012 for o in others)
 
     def _bought(self, troop: str, told: bool, before) -> str | None:
         """Did the purchase go through? The version its message names ("" for none), or None."""
@@ -413,7 +424,7 @@ class Game:
             if abs(off) <= self.cfg["square_tol"]:
                 self.squared = True
                 return
-            self.inp.right_drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0, at=tuple(self.cfg["drag_from"]))
+            self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
             self.sleep(0.15)
         if not self._look_round(lambda k: k.board):
             raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
@@ -423,7 +434,7 @@ class Game:
         for _ in range(11):
             if self._until(test, 0.3) is not None:
                 return True
-            self.inp.right_drag(self.cfg["turn_pts"], 0, at=tuple(self.cfg["drag_from"]))
+            self._drag(self.cfg["turn_pts"], 0)
             self.sleep(0.15)
         return False
 
