@@ -476,11 +476,20 @@ class Game:
         (bx, by), (mx, my) = self.home or self.cfg["button_at"], self.cfg["me"]
         end, nudge = time.time() + self.cfg["home_max_s"], "w"
         reverse = {"w": "s", "s": "w", "a": "d", "d": "a"}
-        while self.path and time.time() < end:
+        while self.path and time.time() < end:           # (looking all the way: it is quicker back than it was there)
             keys, seconds = self.path.pop()
             self._ready()
-            self.inp.hold([reverse[k] for k in keys], min(seconds, max(0, end - time.time())))
-        before = None                                    # (the step before this look, and where the button was)
+            until = min(end, time.time() + seconds)
+            with self.inp.keys_down([reverse[k] for k in keys]):
+                while (left := until - time.time()) > 0:
+                    if left < 0.3:
+                        self.sleep(left)
+                    elif (lk := self.look()).roll or not lk.hud:
+                        break
+            if self.seen is not None and self.seen.roll:
+                break
+        self.path.clear()
+        before = blind = None                            # (the step before this look, and where the button was)
         while time.time() < end:
             lk = self.look()
             if not lk.hud:
@@ -488,7 +497,13 @@ class Game:
             if lk.roll:
                 return
             if not lk.button:
+                if blind is None:
+                    blind = time.time()
+                elif time.time() - blind > 0.8:          # covered: towards the boards, it is on the way
+                    self._towards_boards(lk)
+                    before = None
                 continue
+            blind = None
             at = lk.button
             dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
             side = "a" if bx >= mx else "d"              # the side of it that it stands on when it rolls
@@ -514,6 +529,17 @@ class Game:
         if self.trace:
             self.picture("lost")
         raise NeedRecovery("could not walk back to the Roll button")
+
+    def _towards_boards(self, lk) -> None:
+        """One step towards the boards behind the stands: the button is in front of them."""
+        if self._boards(lk):
+            at = lk.board[0] if lk.board else lk.board_side
+            if abs(at - 0.5) > 0.12:
+                self._drag(max(-500, min(500, (at - 0.5) * self.cfg["drag_per_x"])), 0)
+                self.sleep(0.15)
+        log.info("the button is out of sight: on towards the boards (%s)", lk.board_y and round(lk.board_y, 3))
+        self._ready()
+        self.inp.hold(["w"], 0.3)
 
     # ---------------------------------------------------------------- camera
     def zoom_out(self) -> None:
@@ -558,14 +584,18 @@ class Game:
         if self._until(self._boards, 0.8) is None and not self._look_round(self._boards):
             self._drag(-11 * self.cfg["turn_pts"], 0)    # nowhere: as it was
             log.info("camera: no board is readable")
-        per = self.cfg["slope_per_pt"]
-        for _ in range(6):
+        per, high = self.cfg["slope_per_pt"], False
+        for _ in range(8):
             lk = self._until(self._boards, 0.8)
             if lk is None:
                 break
             log.info("camera: the boards are at %s, %.3f, slope %s", lk.board and round(lk.board[0], 3), lk.board_y,
                      lk.slope and round(lk.slope, 3))
             at = lk.board[0] if lk.board else lk.board_side
+            if not high:                                 # the height first: from low down they all look level
+                high = True
+                self._set_height(lk)
+                continue
             if abs(at - 0.5) > 0.2 or lk.slope is None and abs(at - 0.5) > 0.15:       # far off: first into the middle
                 pts = (at - 0.5) * self.cfg["drag_per_x"]
             elif lk.slope is not None and abs(lk.slope) > self.cfg["slope_tol"]:       # then straight on
@@ -620,6 +650,6 @@ class Game:
         self.squared = False
         if self.at_button():
             return
-        if not self._look_round(lambda k: k.button or k.roll):
+        if not self._look_round(lambda k: k.button or k.roll or self._boards(k)):
             raise Stuck("it can't find the Roll button. Walk to it and press Start")
         self.go_back()

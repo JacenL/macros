@@ -299,7 +299,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                 lk.roll = (x, y)
             elif lk.buy is None and _BUY.match(t):
                 lk.buy = (x, y)
-        if re.search(r"^\W*(p |r)?r?[aeou0]?[l1i]*\W*tro+p[s5]?\W*$|roll ?tro", t, re.I) and 0.05 < y < 0.95 and lk.button is None:
+        if re.search(r"^\W*(p |r)?r?[aeou0]?[l1i]*\W*tro+p[s5]?\W*$|roll ?tr", t, re.I) and 0.05 < y < 0.95 and lk.button is None:
             lk.button = (x, y)
         if lk.board is None and re.search(r"\bt[oe]p dis", t, re.I):
             lk.board = (x, y)
@@ -340,6 +340,9 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
     if spent and played and spent[0] < played[0]:
         lk.slope = spent[1] - played[1]
+    titled = next((at(b) for b in boxes if re.search(r"\bt[oe]p dis", b.text, re.I)), None)
+    if lk.slope is None and titled and (spent or played):        # one of them covered: by the middle one, which is taller
+        lk.slope = 2 * (spent[1] - titled[1] - 0.035) if spent else 2 * (titled[1] + 0.035 - played[1])
     if lk.board:
         lk.board_y = lk.board[1]
     elif spent or played:

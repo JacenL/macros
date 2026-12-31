@@ -485,6 +485,25 @@ def test_a_roll_cut_out_of_other_words_is_no_prompt(play, monkeypatch, x, y, wor
     assert bool(b.game.look().roll) is ok
 
 
+def test_the_way_back_stops_at_the_button(play):
+    """The recorded walk was longer than the way: it was held up at the stand (live, 2026-12-31)."""
+    b, w = play([FILLER[:3]])(0)
+    w.look_s = 0.1
+    w.covered.add("Roll Troops")
+    b.game._step(["w", "d"], 0.4)
+    b.game.path = [(["w", "d"], 0.4), (["w"], 1.5)]
+    b.game.go_back()
+    assert w.near_button() or w.z > -8
+
+
+def test_lost_in_the_army_it_walks_towards_the_boards(play):
+    b, w = play([FILLER[:3]])(0)
+    w.z = -14.0
+    w.covered.add("Roll Troops")
+    b.game.go_back()
+    assert w.near_button() and not w.held
+
+
 def test_the_buttons_words_half_covered():
     lk = R.read([box("all Troops", 0.565, 0.465)])
     assert lk.button and R.read([box("Shieldbearer Cryo Trooper", 0.5, 0.3)]).button is None
