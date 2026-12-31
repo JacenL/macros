@@ -36,15 +36,16 @@ DEFAULTS: dict = {
     "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
     "home_max_s": 9.0,                        # back to the button
-    "button_at": [0.475, 0.505],              # where "Roll Troops" is from the Roll spot (x measured 2026-12-31: 0.45-0.48)
-    "aside_x": 0.045,                         # further off than this and it stands too far to the side
+    "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
+    "button_w": 0.085,                        # LIVE: this far to one side of the button, it walks past it
     "x_per_s": 0.75,                          # LIVE: how fast it moves across the screen while walking sideways,
     "y_per_s": 0.50,                          # LIVE: ...and up or down while walking to or from it
     "confirm_s": 2.0,                         # a purchase shows within this
     # --------------------------------------------------------------- camera
     "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width
     "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
-    "square_tol": 0.02,
+    "slope_tol": 0.015,                       # the outer boards this level: seen straight on, the names stand apart
+    "slope_per_pt": 0.00086,                  # (live) how much one point of drag tilts their line
     "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
     "zoom_out": [0.1] * 10 + [0.05],          # then O in these steps. After 11 of 0.1 all names showed, after 12 none (live)
     "board_y": 0.31,                          # the boards this far down: a tall troop's name is then just under the banners (live)

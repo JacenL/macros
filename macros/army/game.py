@@ -38,6 +38,7 @@ def in_front() -> bool:
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
+PROMPT = (0.40, 0.44, 0.68, 0.62)         # where "Roll!" and "Buy!" show
 BOARDS = (0.15, 0.2, 0.785, 0.48)        # where the boards behind the stands can be (not the player list)
 
 
@@ -50,6 +51,7 @@ class Game:
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
+        self.mid = 0.5                   # where the middle board is on the screen
         self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
         self.path = []                  # keys and seconds from Roll to the stand
@@ -99,6 +101,9 @@ class Game:
             raise NotFocused("Roblox was not in front for that capture")
         lk = R.read(fr.text, fr.W, fr.H)
         lk.frame, lk.t = fr, fr.ts
+        if lk.hud and not lk.roll and not lk.buy and fr.img is not None:     # the prompt is small: once more, sharper
+            near = R.read(fr.ocr(PROMPT), fr.W, fr.H)
+            lk.roll, lk.buy = near.roll, near.buy
         if safe:
             lk = self._check(lk)
             self.seen = lk
@@ -218,7 +223,7 @@ class Game:
             if lk is None:
                 raise NeedRecovery("the Roll! prompt isn't there")
             if lk.button and self.home is None:          # how high the button is from here: the way back goes by it
-                self.home = (self.cfg["button_at"][0], lk.button[1])
+                self.home = lk.button
             self.rolls += k == 0                         # (first: a pause may come while E is down)
             try:
                 self._press(lk, "Roll!")
@@ -297,8 +302,7 @@ class Game:
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
         return self.targets(sure, up), min(3, len(up))
 
-    @staticmethod
-    def targets(wanted, row):
+    def targets(self, wanted, row):
         """Keep each stand fixed for this roll, even after its neighbour is bought."""
         targets = []
         for w in wanted:
@@ -306,8 +310,8 @@ class Game:
                 i = min(range(3), key=lambda i: abs(row[i]["x"] - w.x))
                 if abs(row[i]["x"] - w.x) < 0.05:
                     w = replace(w, stand=i - 1)
-            if w.stand is None:                          # not all three were read: by where it is, seen straight on
-                w = replace(w, stand=-1 if w.x < 0.455 else 1 if w.x > 0.545 else 0)
+            if w.stand is None:                          # not all three were read: by where it is between the boards
+                w = replace(w, stand=-1 if w.x < self.mid - 0.045 else 1 if w.x > self.mid + 0.045 else 0)
             targets.append(w)
         return sorted(targets, key=lambda w: abs(w.x - 0.5))
 
@@ -350,7 +354,7 @@ class Game:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
         lk = self._until(lambda k: k.hud and k.roll, 0.5)
-        if not lk or self.aside(lk):
+        if not lk:
             return None
         self.path.clear()
         end = time.time() + self.cfg["walk_max_s"]
@@ -458,14 +462,10 @@ class Game:
     def at_button(self) -> bool:
         return self._until(lambda k: k.roll and k.hud, 0.5) is not None
 
-    def aside(self, lk) -> bool:
-        """Too far to one side of the button. By its words, or, with those covered, by its "Roll!"."""
-        at = lk.roll or lk.button
-        return bool(at) and abs(at[0] - self.cfg["button_at"][0]) > self.cfg["aside_x"]
-
     def go_back(self) -> None:
-        """Retrace the walk, then use the button's words to finish lining up."""
-        bx, by = self.home or self.cfg["button_at"]
+        """Retrace the walk, then by the button's words until its "Roll!" shows. The button is solid:
+        from the stands' side of it, first to one side and then back past it."""
+        (bx, by), (mx, my) = self.home or self.cfg["button_at"], self.cfg["me"]
         end, nudge = time.time() + self.cfg["home_max_s"], "w"
         reverse = {"w": "s", "s": "w", "a": "d", "d": "a"}
         while self.path and time.time() < end:
@@ -477,33 +477,29 @@ class Game:
             lk = self.look()
             if not lk.hud:
                 continue
-            if lk.roll and not self.aside(lk):
+            if lk.roll:
                 return
-            at = self._mark(lk)
-            if at is None:
+            if not lk.button:
                 continue
-            if before and not self._moved(before[1], at):        # that step went nowhere: the button is in the way
-                log.info("going back %s: in the way at (%.3f, %.3f)", "+".join(before[0]), *at)
-                off = at[0] - bx
-                if "a" in before[0] or "d" in before[0]:             # beside it: back first, then across behind it
-                    round_it = [("s", 0.2), ("d" if off > 0 else "a", min(0.5, abs(off) / self.cfg["x_per_s"]))]
-                else:
-                    round_it = [("d" if at[0] < self.cfg["me"][0] else "a", self.cfg["round_s"])]
-                for key, seconds in round_it:
-                    self._ready()
-                    self.inp.hold([key], seconds)
-                before = None
-                continue
-            dx, dy = at[0] - bx, 0.0 if lk.roll else at[1] - by         # (its prompt shows: only sideways is left)
-            side = abs(dx) / self.cfg["x_per_s"] if abs(dx) > 0.02 else 0.0
-            ahead = abs(dy) / self.cfg["y_per_s"] if abs(dy) > 0.02 else 0.0
-            keys = (["s" if dy > 0 else "w"] if ahead else []) + (["d" if dx > 0 else "a"] if side else [])
-            if keys:                                     # (both together, until the shorter one is done)
-                seconds = max(0.05, min(0.5, 0.85 * min(t for t in (side, ahead) if t)))
+            at = lk.button
+            dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
+            side = "a" if bx >= mx else "d"              # the side of it that it stands on when it rolls
+            clear = self.cfg["button_w"] - (off if side == "a" else -off)
+            if before and not self._moved(before[1], at):            # that step went nowhere: the button is in the way
+                key, seconds = ("s", 0.25) if before[0][0] in "ad" else ("a" if off >= 0 else "d", self.cfg["round_s"])
+                keys = [key]
+            elif at[1] > my + 0.04 and clear > 0.01:
+                keys, seconds = [side], clear / self.cfg["x_per_s"]
+            elif at[1] > my + 0.04:
+                keys, seconds = ["s"], dy / self.cfg["y_per_s"]
+            elif abs(dx) > 0.02 or abs(dy) > 0.02:
+                keys, seconds = ((["s" if dy > 0 else "w"], abs(dy) / self.cfg["y_per_s"]) if abs(dy) > 0.02 else
+                                 (["d" if dx > 0 else "a"], abs(dx) / self.cfg["x_per_s"]))
             else:                                        # there, by the words, but no prompt
                 nudge = "w" if nudge == "s" else "s"
                 keys, seconds = [nudge], 0.12
-            log.info("going back: button at (%.3f, %.3f)%s, %s %.2f s", *at, " with Roll!" if lk.roll else "", "+".join(keys), seconds)
+            seconds = max(0.08, min(0.5, seconds))
+            log.info("going back: button at (%.3f, %.3f), %s %.2f s", *at, "+".join(keys), seconds)
             before = (keys, at)
             self._ready()
             self.inp.hold(keys, seconds)
@@ -540,10 +536,11 @@ class Game:
 
     def _boards(self, lk) -> bool:
         """Are the boards behind the stands readable? Their titles are small from here: enlarged if need be."""
-        if lk.board is None and lk.hud and lk.frame.img is not None:
+        if lk.slope is None and lk.hud and lk.frame.img is not None:
             near = R.read(lk.frame.ocr(BOARDS, scale=2.0), lk.frame.W, lk.frame.H)
             if near.board_y is not None:
-                lk.board, lk.board_y, lk.board_side = near.board, near.board_y, near.board_side
+                lk.board, lk.board_y, lk.board_side = near.board or lk.board, near.board_y, near.board_side
+                lk.slope = near.slope
         return lk.board_y is not None
 
     def square(self) -> None:
@@ -553,18 +550,23 @@ class Game:
         if self._until(self._boards, 0.8) is None and not self._look_round(self._boards):
             self._drag(-11 * self.cfg["turn_pts"], 0)    # nowhere: as it was
             log.info("camera: no board is readable")
-        for _ in range(5):
+        per = self.cfg["slope_per_pt"]
+        for _ in range(6):
             lk = self._until(self._boards, 0.8)
             if lk is None:
                 break
-            off = lk.board[0] - 0.5 if lk.board else 0
-            if not lk.board and abs(lk.board_side - 0.5) > 0.06:         # only an outer one: roughly, then look again
-                off = lk.board_side - 0.5
-            log.info("camera: the boards are at %.3f, %.3f", 0.5 + off, lk.board_y)
-            if abs(off) <= self.cfg["square_tol"]:
+            log.info("camera: the boards are at %s, %.3f, slope %s", lk.board and round(lk.board[0], 3), lk.board_y,
+                     lk.slope and round(lk.slope, 3))
+            at = lk.board[0] if lk.board else lk.board_side
+            if abs(at - 0.5) > 0.2 or lk.slope is None and abs(at - 0.5) > 0.15:       # far off: first into the middle
+                pts = (at - 0.5) * self.cfg["drag_per_x"]
+            elif lk.slope is not None and abs(lk.slope) > self.cfg["slope_tol"]:       # then straight on
+                pts = -lk.slope / per
+            else:
+                self.mid = at
                 self._set_height(lk)
                 break
-            self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
+            self._drag(max(-500, min(500, pts)), 0)
             self.sleep(0.15)
         self.squared = True
 

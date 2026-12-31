@@ -109,12 +109,6 @@ class Bot(BaseBot):
             self.status.set(state="running")
             if self.args.rolls:
                 g.picture("camera")
-            for _ in range(3):                   # started off to one side: from there the names cover each other
-                if not g.aside(g.look()):
-                    break
-                log.info("standing to one side of the button: stepping over")
-                g.go_back()
-                g.square()
         if self.left is None:                    # just started, or interrupted: what is up already?
             self._see()
         while self.left:

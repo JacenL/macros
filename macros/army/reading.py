@@ -245,6 +245,7 @@ class Look:
     buy: tuple | None = None        # (x, y) of the "Buy!" prompt
     button: tuple | None = None     # (x, y) of the words "Roll Troops" on the button
     board: tuple | None = None      # (x, y) of the "Top Distance" board, behind the middle stand
+    slope: float | None = None      # the left board this much lower than the right one: 0 is seen straight on
     board_side: float | None = None  # about where the middle one is, from an outer one
     board_y: float | None = None   # height alone is enough to tilt when only one outer board shows
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
@@ -261,7 +262,7 @@ class Look:
 
 _BOUGHT = re.compile(r"[pf][uüú]r\S{0,2}[hn]\S{0,2}[aseo]{1,2}d", re.I)
 _ROLL = re.compile(r"^\W*(?:[eEＥ]\s)?\W*r[ou0][l1i|!]{1,3}[i1l!|]?\W*$", re.I)
-_BUY = re.compile(r"^\W*(?:[eE]\s)?\W*[bd8]uy\W*$", re.I)
+_BUY = re.compile(r"^\W*(?:[e9]\W*)?(?:[bd8]uy|doy)[ad]?\W*$", re.I)     # (read live: Buya, Duy!, Buyd, EBuy!, 9 Doy.)
 # ...and where: a window that talks about the game (a chat, a guide) is not the game
 _HUD = ((r"\bfight\b", (.35, .0, .65, .2)), (r"auto:? ?o(ff|n)", (.55, .0, .8, .2)), (r"your ?army", (.3, .05, .7, .3)),
         (r"roll ?troops|^troops$", (.0, .0, 1., 1.)), (r"^rebirth$", (.0, .3, .2, .8)), (r"^teleport$", (.0, .3, .2, .8)),
@@ -337,6 +338,8 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
     if lk.board is None and spent and played and spent[0] < played[0]:   # a label hides it: it is midway between the other two
         lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
+    if spent and played and spent[0] < played[0]:
+        lk.slope = spent[1] - played[1]
     if lk.board:
         lk.board_y = lk.board[1]
     elif spent or played:

@@ -197,7 +197,7 @@ class World:
                 x = 0.5 + 0.75 * self.zoom * (wx - self.x) / depth - self.yaw
                 y = y - 0.012 * self.z - self.tilt * 0.0003
                 if t.startswith("Top"):
-                    y += self.yaw * wx / 6.4
+                    y -= self.yaw * wx / 13.5         # (measured live: turned right, the left board is lower)
                 if self.banner and t == "Atlas Walker" and 0.34 <= x <= 0.66 and y < 0.195:
                     return
                 if 0 < x < 1 and 0.1 < y < 0.95 and (always or self.rng.random() >= self.flake):
@@ -251,6 +251,7 @@ def play(tmp_path, monkeypatch):
         ns = types.SimpleNamespace(app=False, dry_run="dry" in args, rolls=stop_after or len(rolls), no_auto_pause=True,
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
+        b.cfg["button_at"] = [0.505, 0.505]
         b.cfg["board_y"], b.cfg["board_tol"] = 0.28, 0.03         # where the pretend game has its boards
         b.inp.focus_check = lambda: True
         post = b.inp._post
@@ -445,6 +446,25 @@ def test_beside_the_button_it_steps_back_first(play):
     w.text = lambda: [box("Roll!", 0.475 - 0.75 * w.x / 14 - w.yaw, 0.545) if t.text == "Roll!" else t for t in real()]
     run()
     assert w.got == ["Titan"]
+
+
+def test_started_at_a_stand_with_the_button_behind(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    b, w = run(0)
+    w.troops = ["Dawnstar", "Titan", "Gold Tesla Tank"]           # what was up there already (live, 2026-12-31)
+    w.z, w.solid = 4.6, (0.0, 2.2, 1.6)
+    run()
+    assert w.got == ["Titan", "Titan"] and w.wasted == 0
+
+
+@pytest.mark.parametrize("said", ["Buy!", "Buya", "BUYa", "Duy!", "Duy?", "Buyd", "EBuy!", "E Buy!", "9 Doy."])
+def test_the_buy_prompt_as_it_was_read_live(said):
+    assert R.read([box(said, 0.54, 0.54)]).buy
+
+
+@pytest.mark.parametrize("said", ["Build", "Body", "Buy Robux", "Buying", "99x luck", "Roll!"])
+def test_what_is_not_the_buy_prompt(said):
+    assert R.read([box(said, 0.54, 0.54)]).buy is None
 
 
 def test_the_buttons_words_half_covered():
@@ -872,7 +892,7 @@ def test_atlas_under_banner_then_medevac_from_roll(play, rival):
         return lines
 
     def attempt(want):
-        assert w.near_button() and not b.game.aside(b.game.look())
+        assert w.near_button()
         starts.append((want.troop, want.stand))
         return buy(want)
 
@@ -910,7 +930,7 @@ def test_roll_at_the_side_is_not_the_start_for_the_next_walk(play):
         if want.troop == "titan":
             w.x = -2.3       # missed the first stand, Roll! still in reach
             return None
-        assert w.near_button() and not b.game.aside(b.game.look())
+        assert w.near_button()
         return buy(want)
 
     b.game.buy = attempt
