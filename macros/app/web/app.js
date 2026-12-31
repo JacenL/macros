@@ -368,10 +368,10 @@
     const [a, b] = path.split(".");
     SW.post("settings", { patch: b ? { [a]: { [b]: v } } : { [a]: v } });
   }
-  const THEMES = { lagoon: "Lagoon", dusk: "Dusk", forest: "Forest", ember: "Ember", midnight: "Midnight", clear: "Clear" };
+  const THEMES = { ocean: "Ocean", beach: "Beach", blossom: "Cherry blossom", forest: "Forest", midnight: "Midnight", graphite: "Graphite", kanji: "Kanji", samurai: "Samurai", china: "China", korea: "Korea", sashiko: "Sashiko", frieren: "Frieren" };
   function renderSettings() {
     if (!S.settings) return;
-    const theme = S.settings.theme || "lagoon";
+    const theme = S.settings.theme || "ocean";
     document.body.dataset.theme = theme;
     html($("#themes"), Object.entries(THEMES).map(([k, name]) => `<button class="theme" role="radio" data-theme="${k}"><i></i>${name}</button>`).join(""));
     $$(".theme").forEach((b) => { const on = b.dataset.theme === theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
@@ -386,7 +386,6 @@
     $$("[data-hk]").forEach((k) => set(k, hk(k.dataset.hk)));
     set($("#data-dir"), S.dataDir || "");
     set($("#g-data-dir"), S.dataDir || "your Library folder.");
-    set($("#side-version"), `Macros ${S.version || ""}${S.dev ? ", from source" : ""}`);
     set($("#g-version"), S.version || "");
     $("#sample").hidden = !S.sample;
   }

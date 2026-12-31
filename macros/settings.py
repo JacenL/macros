@@ -26,7 +26,7 @@ DEFAULTS: dict = {
     "rescue": {"enabled": False, "api_key": ""},
     "auto_restart": True,             # restart the bot if it ever quits unexpectedly
     "verbose": False,
-    "theme": "lagoon",                # the colour of the window's glass (THEMES)
+    "theme": "ocean",                # the colour of the window's glass (THEMES)
     "macro": "sandwicher",            # the one chosen in the sidebar
     "macros": {                       # each macro's own; server_link: a private server's share link
         "sandwicher": {"server_link": "",
@@ -35,7 +35,8 @@ DEFAULTS: dict = {
     },
 }
 
-THEMES = ("lagoon", "dusk", "forest", "ember", "midnight", "clear")   # drawn in app/web/themes.css
+THEMES = ("ocean", "beach", "blossom", "forest", "midnight",
+          "graphite", "kanji", "samurai", "china", "korea", "sashiko", "frieren")   # drawn in app/web/themes.css
 COLLECT_CHOICES = (0.0, 1e12, 1e15, 1e18, 1e300)   # never, 1 T, 1 Qa, 1 Qi, always (JSON has no inf)
 
 

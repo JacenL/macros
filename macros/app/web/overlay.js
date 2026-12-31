@@ -14,7 +14,7 @@
   function render() {
     const b = S.bot, ph = b.phase, st = S.status || {}, m = SW.macro();
     document.body.dataset.macro = m.key;
-    document.body.dataset.theme = (S.settings && S.settings.theme) || "lagoon";
+    document.body.dataset.theme = (S.settings && S.settings.theme) || "ocean";
     $("#ov").dataset.phase = ph;
     const live = ph === "running" || ph === "starting";
     let a, d = "";

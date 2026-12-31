@@ -510,8 +510,8 @@ def test_the_exit_always_comes_after_the_bots_last_status(monkeypatch):
 
 
 def test_the_theme_is_kept_and_a_wrong_one_is_not(ctl):
-    ctl.update_settings({"theme": "ember"})
-    assert S.load()["theme"] == "ember"
+    ctl.update_settings({"theme": "samurai"})
+    assert S.load()["theme"] == "samurai"
     ctl.update_settings({"theme": "plaid"})
     assert S.load()["theme"] == S.DEFAULTS["theme"]
     css = open(os.path.join(os.path.dirname(S.__file__), "app", "web", "themes.css")).read()
