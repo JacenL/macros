@@ -11,35 +11,37 @@
   <aside class="sidebar">
     <div class="macros" role="radiogroup" aria-label="Macro"><div class="tab-slab" id="slab"></div><div id="macros"></div></div>
     <nav class="nav">
-      <button data-page="dashboard" class="active">Now</button>
-      <button data-page="activity">Activity <b id="act-badge"></b></button>
-      <button data-page="settings">Settings <b id="set-badge"></b></button>
-      <button data-page="guide">Guide</button>
+      <button data-page="dashboard" class="active"><svg viewBox="0 0 20 20"><path d="M3 11.500a7 7 0 1 1 14 0"/><path d="M10 11.500 13 8"/><path d="M5 15.500h10"/></svg>Now</button>
+      <button data-page="activity"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h8"/></svg>Activity <b id="act-badge"></b></button>
+      <button data-page="settings"><svg viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>Settings <b id="set-badge"></b></button>
+      <button data-page="guide"><svg viewBox="0 0 20 20"><path d="M10 5.500C8.500 4.300 6 4 3.500 4v11c2.500 0 5 .3 6.500 1.500 1.500-1.200 4-1.500 6.500-1.500V4C14 4 11.500 4.300 10 5.500zM10 5.500v11"/></svg>Guide</button>
     </nav>
     <div class="side-foot" id="side-version"></div>
   </aside>
 
   <main class="main">
-    <!-- the colour field: what is happening, and the keys. The same on every page. -->
-    <header class="band" id="hero">
+    <!-- what is happening, and the controls. The same on every page. -->
+    <header class="top" id="hero">
       <div class="say"><h1 id="hero-title"></h1><p class="sub" id="hero-sub"></p></div>
       <div class="go" id="go">
-        <button class="key" id="stop-btn" data-action="stop" hidden>Stop <kbd data-hk="stop"></kbd></button>
-        <button class="key main" id="big-btn"><span class="drain" id="drain"></span><span id="big-t">Start</span><kbd data-hk="toggle"></kbd></button>
+        <button class="key" id="stop-btn" data-action="stop" hidden><svg viewBox="0 0 12 12"><rect x="1.500" y="1.500" width="9" height="9" rx="2"/></svg><span>Stop</span><kbd data-hk="stop"></kbd></button>
+        <button class="key main" id="big-btn"><span class="drain" id="drain"></span><svg viewBox="0 0 12 12"><path id="big-i" d=""/></svg><span id="big-t">Start</span><kbd data-hk="toggle"></kbd></button>
       </div>
-      <p class="figs" id="figs"></p>
     </header>
 
     <div class="pages">
       <section class="page active" id="page-dashboard">
         <div id="notices"></div>
-        <div class="board" id="board" data-for="sandwicher"></div>
-        <p class="below" id="below" data-for="sandwicher"></p>
-        <div class="lately"><header><h2>Lately</h2><a data-goto="activity" href="#">Everything it did</a></header><div id="dash-tl"></div></div>
+        <div class="figs" id="figs" data-for="sandwicher"></div>
+        <div data-for="sandwicher"><div class="head"><h2>Machines</h2><p id="below"></p></div><div id="board"></div></div>
+        <div class="two">
+          <div data-for="sandwicher"><div class="head"><h2>Next to finish</h2></div><div id="next"></div></div>
+          <div><div class="head"><h2>Lately</h2><a data-goto="activity" href="#">Show all</a></div><div id="dash-tl"></div></div>
+        </div>
       </section>
 
       <section class="page" id="page-soon">
-        <div class="soon" data-for="platooner">
+        <div class="soon-pg" data-for="platooner">
           <h2>What it will do</h2>
           <p>Stand at the Roll button in <i>Build an Army!</i>, roll, read the three names that come up, and buy these. Any version counts: gold, rainbow, frozen, inverted.</p>
           <ul><li>Medevac</li><li>Titan</li><li>Atlas Walker</li></ul>
@@ -148,7 +150,7 @@
             <h2>The panel in the game</h2>
             <p>While a macro runs, a small panel sits at the right edge of Roblox. It covers the paid buttons, which the macro never clicks. The macro can't see the panel either.</p>
             <p>Drag it by the top edge. The minus shrinks it to one line.</p>
-            <p data-for="sandwicher">Its strips are the same as the ones on the Now page: longer means more time left.</p>
+            <p data-for="sandwicher">Each square is a machine with its time left, in the same order as on the Now page. The one it's walking to is outlined.</p>
           </section>
 
           <section id="g-play" data-title="How it plays" data-for="sandwicher">

@@ -69,8 +69,9 @@
   SW.clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   SW.money = (v) => {
     if (v == null || !isFinite(v)) return "—";
+    const short = (x, u) => `$${+x.toFixed(x >= 100 ? 0 : x >= 10 ? 1 : 2)}${u}`;
     const units = [["Qi", 1e18], ["Qa", 1e15], ["T", 1e12], ["B", 1e9], ["M", 1e6], ["K", 1e3]];
-    for (const [u, n] of units) if (v >= n) return `$${(v / n).toFixed(v / n >= 100 ? 0 : v / n >= 10 ? 1 : 2)}${u}`;
+    for (const [u, n] of units) if (v >= n) return short(v / n, u);
     return `$${Math.round(v)}`;
   };
   SW.esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -158,7 +159,7 @@
     <g fill="#fff1cf"><ellipse cx="22" cy="20" rx="2" ry="1.200" transform="rotate(-25 22 20)"/><ellipse cx="32" cy="16.500" rx="2" ry="1.200"/><ellipse cx="42" cy="20.500" rx="2" ry="1.200" transform="rotate(25 42 20.500)"/><ellipse cx="30" cy="25" rx="2" ry="1.200"/></g>
     <path d="M6 32h52v3.500c-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-2.500 3.300-5 3.500-7 1.200z" fill="#5f9a34"/>
     <path d="M9 39.500h46v5H9z" fill="#5b2c17"/><path d="M9 38h46l-9 6.500L37 38z" fill="#f8d147"/><path d="M9 46.500h46c0 5-3 7.500-7 7.500H16c-4 0-7-2.500-7-7.500z" fill="#cd7f22"/></svg>`;
-  const STRIPES = `<svg viewBox="0 0 64 64"><path d="M11 6h42v35L32 58 11 41z" fill="#2b341b"/><g fill="none" stroke="#f0b429" stroke-width="6"><path d="M18.500 25.500 32 15.500l13.500 10"/><path d="M18.500 36 32 26l13.500 10"/><path d="M18.500 46.500 32 36.500l13.500 10"/></g></svg>`;
+  const STRIPES = `<svg viewBox="0 0 64 64"><path d="M11 6h42v35L32 58 11 41z" fill="#56683a"/><g fill="none" stroke="#f0b429" stroke-width="6"><path d="M18.500 25.500 32 15.500l13.500 10"/><path d="M18.500 36 32 26l13.500 10"/><path d="M18.500 46.500 32 36.500l13.500 10"/></g></svg>`;
   // the app: one key, pressed by nobody
   SW.LOGO = `<svg viewBox="0 0 64 64"><path d="M14 8h36a7 7 0 0 1 7 7v34a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8V15a7 7 0 0 1 7-7z" fill="#861c0b"/><rect x="7" y="7" width="50" height="42" rx="7" fill="#cf321b"/><path d="M17.500 40.500V16h6.200L32 28.200 40.300 16h6.200v24.500h-6.300V26.400L32 38.200l-8.200-11.800v14.100z" fill="#fff7e6"/></svg>`;
   SW.MACRO_ART = { sandwicher: BURGER, platooner: STRIPES };

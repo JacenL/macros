@@ -181,8 +181,8 @@ Paths below are in `macros/` (the shared core) unless they are Sandwicher's own:
   - `hotkeys.py`: a listen-only event tap for hotkeys and the user's real pointer.
   - `perms.py`: the three permissions.
   - The sidebar chooses the macro (`Controller.select_macro`, remembered in `settings.json`). While one runs, the page asks first; the switch follows once the bot has really ended. Each macro keeps its own timeline, log and session.
-  - Page parts of one macro carry `data-for="<key>"`; `body[data-macro]` hides the others and sets the colours (`--band`, `--main` in both CSS files). Logos: `SW.MACRO_ART`, the app's own `SW.LOGO`.
-  - Read `docs/DESIGN.md` before any UI or text change: no cards, gradients or glow, keys that press down, plain words.
+  - Page parts of one macro carry `data-for="<key>"`; `body[data-macro]` hides the others and sets the one tint (`--tint`). Logos: `SW.MACRO_ART`, the app's own `SW.LOGO`.
+  - Read `docs/DESIGN.md` before any UI or text change: glass, quiet colours, exact numbers, plenty of detail, plain words.
   - The app's name must be in `roblox._NEVER_BLOCKERS`, or its own windows count as a dialog over the game.
   - `web/`: the pages (`index.html` with the guide and setup, `overlay.html`, shared `common.js`).
     - `SW.now` is the Mac's clock, uncorrected. A skew taken from each message made every countdown run behind the game when a hidden window delivered messages late.

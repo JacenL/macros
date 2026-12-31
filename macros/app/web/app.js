@@ -77,7 +77,7 @@
       const what = { running: "Running", starting: "Starting", countdown: "Starting", paused: "Paused", stopping: "Stopping" }[ph];
       set($("small", b), on && what ? (ses && ph === "running" ? `Running, ${SW.hms(ses.run)}` : what) : m.ready ? m.game : "Can't run yet");
     });
-    $("#slab").style.transform = `translateY(${Math.max(0, all.findIndex((m) => m.key === cur.key)) * 52}px)`;
+    $("#slab").style.transform = `translateY(${Math.max(0, all.findIndex((m) => m.key === cur.key)) * 54}px)`;
     requestAnimationFrame(() => { $("#slab").style.transition = ""; });
     $$("[data-macro-game]").forEach((el) => set(el, cur.game));
   }
@@ -89,7 +89,7 @@
       `Stop and open ${to.name}`, () => SW.post("macro", { key, stop: true }));
   }
 
-  // ================================================================ the band
+  // ====================================================== status and controls
   let cdShown = null;
   function board() {                      // the 15 machines in one line
     const ms = SW.machines(), c = SW.counts([].concat(...SW.MACHINES.map((m) => ms[m.key])));
@@ -135,9 +135,11 @@
     big.classList.toggle("main", ["idle", "countdown", "paused"].includes(ph));
     $("kbd", big).hidden = !!cd || key === "Set up" || ph === "stopping";
     if (!cd) set($("#big-t"), key);
+    $("#big-i").setAttribute("d", { Start: "M2.500 1.200v9.600L11 6z", Resume: "M2.500 1.200v9.600L11 6z", Pause: "M2 1.500h2.800v9H2zM7.200 1.500H10v9H7.200z" }[cd ? "" : key] || "");
+    $("#big-i").parentNode.toggleAttribute("hidden", !$("#big-i").getAttribute("d"));
     $$('[data-action^="test-"]').forEach((t) => { t.disabled = ph !== "idle"; });
     $("#stop-btn").hidden = !["starting", "running", "paused"].includes(ph);
-    // the Start key empties while it counts down
+    // the Start button empties while it counts down
     const d = $("#drain");
     if (cd && cdShown !== b.countdown.end) {
       cdShown = b.countdown.end;
@@ -153,63 +155,78 @@
     if (b.phase === "countdown" && b.countdown) set($("#big-t"), `Cancel (${Math.max(0, Math.ceil(b.countdown.end - SW.now()))})`);
   }
   let shown = {};
-  function fig(key, value) {              // a figure that went up ticks over
-    const up = shown[key] !== undefined && shown[key] !== value;
-    shown[key] = value;
-    return `<b class="${up ? "tick" : ""}">${value}</b>`;
+  function fig(label, value, more, key) {  // a figure that changed slides in
+    const up = key && shown[key] !== undefined && shown[key] !== value;
+    if (key) shown[key] = value;
+    return `<div${key === "h" ? ' class="words"' : ""}><span>${label}</span><b${key ? "" : ' id="fig-run"'} class="${up ? "tick" : ""}">${value}</b><small>${more}</small></div>`;
   }
   function renderFigures() {
-    const ses = SW.session(), all = allStats(), el = $("#figs");
-    if (SW.macro().key !== "sandwicher") { html(el, ""); return; }
-    const parts = [];
+    const el = $("#figs");
+    if (SW.macro().key !== "sandwicher") return;
+    const ses = SW.session(), all = allStats(), total = totalDelivered(all), pulls = all.pulls || 0, k = board();
+    const num = (v) => v.toLocaleString(), per = (p, d) => (d ? `${(p / d).toFixed(1)} per food` : "");
+    const out = [];
     if (ses) {
-      const run = SW.hms(ses.run), bal = S.status && S.status.balance, held = SW.live() && SW.FOOD_NAME[S.status.holding];
-      const sig = [S.bot.phase, ses.delivered, ses.pulls, bal, held].join();
-      if (el._sig === sig && $("#fig-run")) { set($("#fig-run"), run); return; }
-      el._sig = sig;
-      parts.push(`<span>${{ idle: "Last run", running: "Running" }[S.bot.phase] || "This run"} <b id="fig-run">${run}</b></span>`, `<span>${fig("d", ses.delivered)} delivered</span>`,
-        `<span>${fig("p", ses.pulls)} lever pulls</span>`);
-      if (bal != null) parts.push(`<span>${fig("b", SW.money(bal))} in the bank</span>`);
-      if (held) parts.push(`<span>Holding <b>${held}</b></span>`);
+      const run = SW.hms(ses.run), bal = S.status && S.status.balance, held = SW.live() && SW.FOOD_NAME[S.status.holding], cb = SW.mine().collect_below;
+      out.push([S.bot.phase === "idle" ? "Last run" : "Running", run, `since ${SW.clock(ses.started)}`],
+        ["Delivered", num(ses.delivered), `${num(total)} in all`, "d"], ["Lever pulls", num(ses.pulls), per(ses.pulls, ses.delivered) || `${num(pulls)} in all`, "p"],
+        ["Balance", SW.money(bal), bal == null ? "not read yet" : cb > 0 && cb < 1e100 ? `collects under ${SW.money(cb)}` : "", "b"],
+        held ? ["Holding", held, k.open ? `${k.open} empty` : k.next ? `next done in ${SW.mins(k.next.left)}` : "", "h"] : nextFig(k));
     } else {
-      el._sig = null; shown = {};
-      const t = totalDelivered(all);
-      if (t) parts.push(`<span><b>${t.toLocaleString()}</b> foods delivered so far, in <b>${(all.pulls || 0).toLocaleString()}</b> lever pulls</span>`);
+      shown = {};
+      out.push(["Cooking", k.unknown === 15 ? "—" : `${k.cooking}<i> of 15</i>`, k.open ? `${k.open} empty` : k.unknown ? `${k.unknown} not read yet` : "none empty", "c"],
+        ["Delivered", num(total), "in all", "d"], ["Lever pulls", num(pulls), "in all", "p"],
+        ["Pulls per food", total ? (pulls / total).toFixed(1) : "—", "on average", "a"], nextFig(k));
     }
-    html(el, parts.join(""));
+    const sig = JSON.stringify(out.map((o) => (o[3] ? o : o[0])));
+    if (el._sig === sig) { set($("#fig-run"), out[0][1]); }
+    else { el._sig = sig; el.innerHTML = out.map((o) => fig(...o)).join(""); }
+    if (k.next && $("#fig-next")) set($("#fig-next"), SW.hms(k.next.left));
   }
+  const who = (o) => (o.mk === "board" && !(SW.live() ? S.status : S.state).boards_positional ? "a board" : `${o.one.toLowerCase()} ${o.k + 1}`);
+  const nextFig = (k) => (k.next ? ["Next one done", `<span id="fig-next" style="all:unset"></span>`, `${who(k.next)}, ${SW.clock(k.next.ready_at)}`, "n"] : ["Next one done", "—", "nothing is cooking", "n"]);
 
-  // =============================================================== the board
-  const SPAN = 120 * 60;                  // the longest cook time fills the scale
-  const WIDE = 74;                        // % of the row; the rest is for the words after a strip
+  // ============================================================ the machines
   function buildBoard() {
-    const ticks = [[0, "now"], [30, "30 min"], [60, "1 h"], [90, "1 h 30"], [120, "2 h"]];
-    $("#board").innerHTML = `<div class="axis">${ticks.map(([t, l]) => `<span style="left:${WIDE * t * 60 / SPAN}%">${l}</span>`).join("")}</div>` +
-      SW.MACHINES.map((m, g) => `<div class="grp" data-m="${m.key}"><div><h3>${m.name}</h3><p class="what">${SW.FOOD_NAME[m.food]}, ${SW.mins(SW.COOK[m.key])}</p>${SW.FOOD_ART[m.food]}</div>
-        <div>${[0, 1, 2, 3, 4].map((k) => `<div class="row" data-k="${k}"><span class="k">${k + 1}</span><div class="track"><span class="strip" style="--i:${g * 5 + k}"></span><span class="t"></span></div></div>`).join("")}</div></div>`).join("");
+    $("#board").innerHTML = SW.MACHINES.map((m) => `<div class="grp" data-m="${m.key}"><div class="gl">${SW.FOOD_ART[m.food]}<h3>${m.name}</h3><p>${SW.FOOD_NAME[m.food]}</p><p class="n"></p></div>
+        <div class="tiles">${[0, 1, 2, 3, 4].map((k) => `<div class="tile" data-k="${k}"><div class="k"><span>${k + 1}</span><i></i></div><b class="v"></b><div class="d"></div><div class="bar"><i></i></div></div>`).join("")}</div></div>`).join("");
   }
-  let laid = false;
   function renderBoard() {
     if (SW.macro().key !== "sandwicher") return;
-    const { ms, cooking, unknown } = board();
-    if (cooking && !laid) { laid = true; const el = $("#board"); el.classList.add("enter"); setTimeout(() => el.classList.remove("enter"), 1100); }
+    const { ms, cooking, unknown } = board(), all = [];
     let routes = 0;
-    for (const m of SW.MACHINES) { const same = ["open", "unknown"].find((s) => ms[m.key].every((o) => o.state === s && !o.target));
-    $(`#board .grp[data-m="${m.key}"]`).classList.toggle("same", !!same);
-    ms[m.key].forEach((o, i) => {
-      const r = $(`#board [data-m="${m.key}"] [data-k="${i}"]`);
-      const cls = `row ${o.state}${o.target ? " target" : ""}`;
-      if (r.className !== cls) r.className = cls;
-      $(".strip", r).style.width = o.state === "cooking" ? `${Math.max(.6, WIDE * Math.min(1, o.left / SPAN))}%` : "0";
-      html($(".t", r), { open: same ? "All 5 are empty" : "Empty", loaded: "Has food, not started", unknown: same ? "None read yet" : "Not read yet" }[o.state] ||
-        `${SW.mins(o.left)} <i>${SW.clock(o.ready_at)}</i>`);
-      if (o.route) routes += 1;
-    }); }
+    for (const m of SW.MACHINES) {
+      const done = ((allStats().delivered || {})[m.food] || 0);
+      set($(`#board [data-m="${m.key}"] .n`), done ? `${done.toLocaleString()} delivered` : "");
+      ms[m.key].forEach((o, i) => {
+        const r = $(`#board [data-m="${m.key}"] [data-k="${i}"]`), cook = o.state === "cooking";
+        const was = r._s; r._s = o.state;
+        const cls = `tile ${o.state}${o.target ? " target" : ""}${cook && o.left < 300 ? " soon" : ""}${cook && was && was !== "cooking" ? " fresh" : r.classList.contains("fresh") && cook ? " fresh" : ""}`;
+        if (r.className !== cls) r.className = cls;
+        set($(".k i", r), cook ? `${Math.floor(o.progress * 100)}%` : "");
+        set($(".v", r), cook ? SW.hms(o.left) : { open: "Empty", loaded: "Not started", unknown: "Not read" }[o.state]);
+        html($(".d", r), o.target ? "on its way" : cook ? `<em>done </em>${SW.clock(o.ready_at)}` : { open: "ready for food", loaded: "has food in it", unknown: "" }[o.state]);
+        $(".bar i", r).style.transform = `scaleX(${cook ? o.progress.toFixed(3) : 0})`;
+        r.title = cook ? `${m.one} ${i + 1}: started ${SW.clock(o.ready_at - SW.COOK[m.key])}, done ${SW.clock(o.ready_at)}${o.route ? ". Walk learned." : ""}` : "";
+        if (o.route) routes += 1;
+        if (cook) all.push(Object.assign({ one: m.one, mk: m.key, food: m.food }, o));
+      });
+    }
     const at = S.state && S.state.saved_at, parts = [];
-    if (unknown === 15) parts.push("Sandwicher reads the timers when it starts.");
-    else if (!SW.live() && at) parts.push(`Timers from ${SW.clock(at)}.`);
-    if (routes && routes < 15) parts.push(`It knows the walk to ${routes} of 15 machines.`);
-    set($("#below"), parts.join(" "));
+    if (unknown === 15) parts.push("Sandwicher reads the timers when it starts");
+    else {
+      parts.push(`${cooking} of 15 cooking`);
+      if (!SW.live() && at) parts.push(`last read ${SW.clock(at)}`);
+      if (routes) parts.push(`${routes} walks learned`);
+    }
+    set($("#below"), parts.join(", "));
+    all.sort((a, b) => a.left - b.left);
+    const nx = all.slice(0, 6), box = $("#next"), sig = nx.map((o) => o.mk + o.k + Math.round(o.ready_at)).join();
+    if (box._sig !== sig) {
+      box._sig = sig;
+      box.innerHTML = nx.map((o) => { const w = who(o); return `<div class="nx">${SW.FOOD_ART[o.food]}<span>${w[0].toUpperCase() + w.slice(1)}</span><b></b><time>${SW.clock(o.ready_at)}</time></div>`; }).join("") || `<p class="empty">Nothing is cooking.</p>`;
+    }
+    $$(".nx b", box).forEach((el, i) => set(el, SW.hms(nx[i].left)));
   }
 
   // ================================================================ activity
@@ -230,10 +247,12 @@
       default: return [why || e.kind, ""];
     }
   }
+  const GLYPH = { session: "M6 4v10l8-5z", resumed: "M6 4v10l8-5z", paused: "M6 4.500v9M12 4.500v9", collected: "M9 3v12M12 5.500C9.500 3.800 6 5 6.200 7c.3 2.400 5.800 1.700 5.800 4.300 0 2-3.500 2.800-6 1",
+    recover: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", rejoin: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", error: "M9 4v6M9 13.500v.1", crash: "M9 4v6M9 13.500v.1", other: "M5 9h8" };
   function eventRow(e, fresh) {
     const [text, more, cls] = eventText(e);
     const day = new Date(e.t * 1000), today = day.toDateString() === new Date().toDateString();
-    return `<div class="ev ${cls || ""}${fresh ? " new" : ""}"><time title="${SW.esc(day.toLocaleString())}">${today ? SW.clock(e.t) : day.toLocaleDateString([], { month: "short", day: "numeric" })}</time><span>${SW.esc(text)}${more ? `<i>, ${SW.esc(more)}</i>` : ""}</span></div>`;
+    return `<div class="ev ${cls || ""}${fresh ? " new" : ""}">${SW.FOOD_ART[e.food] || `<svg class="gy" viewBox="0 0 18 18"><path d="${GLYPH[e.kind] || GLYPH.other}"/></svg>`}<span>${SW.esc(text)}${more ? `<i>, ${SW.esc(more)}</i>` : ""}</span><time title="${SW.esc(day.toLocaleString())}">${today ? SW.clock(e.t) : day.toLocaleDateString([], { month: "short", day: "numeric" })}</time></div>`;
   }
   const LISTS = [["#dash-tl", 6], ["#full-tl", 300]];
   function renderTimeline() {
@@ -462,7 +481,7 @@
   // ================================================================ messages
   function render() { renderMacros(); renderHero(); renderBoard(); }
   SW.on("init", () => {
-    cdShown = null; shown = {}; $("#figs")._sig = null;
+    cdShown = null; shown = {}; $("#figs")._sig = null; $("#next")._sig = null;
     render(); renderSettings(); renderChecks(); renderHealth(); renderTimeline(); renderLogs();
     seenErrors = 0; set($("#act-badge"), "");
     go(page);

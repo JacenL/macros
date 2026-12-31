@@ -8,7 +8,7 @@
   function set(el, t) { if (el && el.textContent !== t) el.textContent = t; }
   function hk(slot) { return (S.hotkeys && S.hotkeys[slot]) || (slot === "toggle" ? "⌃⌥P" : "⌃⌥Q"); }
 
-  $("#rows").innerHTML = SW.MACHINES.map((m) => `<div class="mrow" data-m="${m.key}">${[0, 1, 2, 3, 4].map((k) => `<div class="t" data-k="${k}"><i></i></div>`).join("")}</div>`).join("");
+  $("#rows").innerHTML = SW.MACHINES.map((m) => `<div class="mrow" data-m="${m.key}">${SW.FOOD_ART[m.food]}${[0, 1, 2, 3, 4].map((k) => `<div class="t" data-k="${k}"><span></span><i></i></div>`).join("")}</div>`).join("");
 
   // ----------------------------------------------------------- render
   function render() {
@@ -38,6 +38,7 @@
     }
     set($("#act-d"), d);
     const ses = SW.session(), time = ses ? SW.hms(ses.run) : "";
+    if (!$("#art")._k || $("#art")._k !== m.key) { $("#art")._k = m.key; $("#art").innerHTML = SW.MACRO_ART[m.key] || SW.LOGO; }
     set($("#name"), m.name);
     set($("#run"), time); set($("#slim-time"), time);
     set($("#slim-t"), { idle: "Stopped", countdown: "Starting", starting: "Starting", paused: "Paused", stopping: "Stopping" }[ph] || (st.blocked ? "Waiting for you" : m.name));
@@ -49,14 +50,17 @@
         const t = document.querySelector(`.mrow[data-m="${g.key}"] [data-k="${i}"]`);
         const cls = `t ${o.state}${o.target ? " target" : ""}`;
         if (t.className !== cls) t.className = cls;
-        t.firstElementChild.style.width = o.state === "cooking" ? `${Math.max(4, Math.round(100 * Math.min(1, o.left / 7200)))}%` : "0";
+        t.lastElementChild.style.transform = `scaleX(${o.state === "cooking" ? o.progress.toFixed(3) : 0})`;
+        set(t.firstElementChild, { open: "Empty", loaded: "Start", unknown: "?" }[o.state] || SW.tiny(o.left));
         if (o.state === "open") open += 1;
       });
+      const bal = st.balance, figs = !ses ? [] : [["Delivered", ses.delivered], ["Pulls", ses.pulls], ["Balance", bal == null ? "—" : SW.money(bal)]];
+      const h = figs.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
+      if ($("#figs")._h !== h) { $("#figs")._h = h; $("#figs").innerHTML = h; }
       const nf = SW.nextFree(ms), parts = [], held = SW.live() && SW.FOOD_NAME[S.status.holding];
       if (held) parts.push(`Holding ${held}`);
       if (open) parts.push(`${open} empty`);
       else if (nf) parts.push(`${nf.mk === "board" && !(SW.live() ? S.status : S.state).boards_positional ? "A board" : `${nf.one} ${nf.k + 1}`} done in ${SW.hms(nf.left)}`);
-      if (ses && !held) parts.push(`${ses.delivered} delivered`);
       set($("#facts"), parts.join(", "));
     }
     // the keys

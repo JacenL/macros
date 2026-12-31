@@ -1,62 +1,54 @@
 # How Macros looks and sounds
 
-The user asked on 2026-12-31 for a window that doesn't look or read as if an AI made it.
-Read this before changing a screen or a sentence.
+Read this before changing a screen or a sentence. It comes from what the user said on 2026-12-31:
+
+- The first window (glows, gradients, boxes in boxes, slogans) looked made by an AI.
+- The second (a band of solid colour, keys with edges, time shown as strips) was worse: colours far too strong,
+  strips hard to read as numbers, too little detail, old-fashioned.
+- So: modern, see-through, quiet colours, exact numbers, plenty of detail, plain words.
 
 ## The idea
 
-A macro presses keys, so the controls are keys. They have an edge, go down when pressed and come
-back up. In a choice between a few options the chosen key stays down. The Start key empties
-while it counts down.
+It looks like a current macOS app. The window is glass, and what is behind it shows through. Surfaces are thin tints of white
+or black, never a solid colour. The page puts numbers first: a time is shown as a time, and any bar beside it only supports it.
 
-Each macro has one field of flat colour across the top of the window: what is happening, the keys and
-this run's figures. It is on every page, so Stop is always in reach. The macro's tab in the sidebar runs
-into it. It goes grey when paused.
+## Colour
 
-| | Field | Main key |
-| --- | --- | --- |
-| Sandwicher | mustard | tomato |
-| Platooner | olive | yellow |
-
-Under it, a macro shows its own work in its own material. Sandwicher's 15 timers are strips of the food that is
-cooking, on one time scale: longer means more time left. Platooner gets its own picture, not a copy of this one.
-
-## Never
-
-- Cards, boxes in boxes, or a page of equal tiles. Subjects are set apart by space and a hairline.
-- Gradients, glow, blur, glass, soft coloured shadows.
-- Icons in tinted squares, an icon beside every label, status pills, pulsing dots.
-- Small capitals above a heading. A coloured stripe down the side of something.
-- A figure that is always zero or says what another one says.
-- A page that repeats another page. (Machines was one; its content is on Now.)
-
-## Type, colour, shape
-
-- Futura Bold for headlines, names and the big keys. The system font for everything else. Both come with macOS.
+- Text and surfaces are neutral. The Start button is plain black or white.
+- Each macro has one soft tint, for the chosen page's icon and links. Each food has one, for its progress line and the machine
+  the macro is walking to. The pictures of the food are the only strong colours.
+- No gradients, no glow, no coloured shadows. Red only for something wrong.
 - Light and dark follow the Mac. The panel in the game is always dark.
-- Corners are 2 to 7 points. Only switches are round, as on the Mac.
-- The main colour is for one key at a time.
+
+## Layout
+
+- The status and the buttons are at the top of every page, so Stop is always in reach.
+- Now, from top to bottom: five figures in one strip, the 15 machines, what finishes next, what happened lately.
+- A machine's tile has its number, time left to the second, finish time, percentage and progress line.
+- Tiles are for the machines, because there really are 15 separate ones. Figures share one strip, settings one panel per group.
+  Don't put a box inside a box.
+- The type is the system font. Numbers have fixed-width digits.
+- Nothing may be cut off at 920 x 640.
 
 ## Motion
 
 - It answers a touch or shows a change. Nothing moves by itself.
-- A key goes down in 30 ms and up in 160. Most other things take 160 to 260, ease-out. Never over 700.
-- The strips are laid out once, when the window opens. A food that lands grows its strip.
-- Use transitions, which can turn round halfway, not keyframes, for anything the user can reverse.
-- Reduce Motion shows the end state.
+- Buttons shrink a little when pressed and spring back. The selection slides between macros. New events drop in. Food that lands
+  tints its tile for a moment.
+- 150 to 450 ms, transitions where the user can reverse them. Reduce Motion shows the end state.
 
 ## Words
 
 - Say what happened or what to do. Then stop.
 - Write "Pause when I touch the mouse or keyboard", not "You stay in control".
-- Name the macro, or say "it". The page never says "the bot" to the user.
-- No slogans, no welcome, no "You're all set", no cheering.
-- No semicolons, no dashes to join thoughts, no lists of three for the rhythm.
+- Name the macro, or say "it". Never "the bot" to the user.
+- No slogans, no welcome, no cheering.
+- No semicolons, no dashes to join thoughts, no small capitals above a heading, no status pills.
 - One explanation per setting, and none where the name is enough.
 - A button says what it does: "Forget them", not "OK".
-- Say when something is unknown: "Not read yet".
+- Say when something is unknown: "Not read".
 
 ## Checking
 
-Take pictures of the app's own page in light, dark, paused, counting down, empty and at 920 x 640.
-Look at the keys and the strips moving in the real window as well. A still picture hides most faults.
+Take pictures of the app's own page in light, dark, paused, counting down, empty and at 920 x 640, with something colourful
+behind it. Look at the real window as well: a picture of the page leaves out the glass.

@@ -326,7 +326,7 @@ class MacrosApp:
         fx.setMaterial_(13)                             # HUD window
         fx.setBlendingMode_(0)
         fx.setState_(1)
-        fx.setMaskImage_(_rounded_mask(7))
+        fx.setMaskImage_(_rounded_mask(16))
         fx.setAutoresizingMask_(2 | 16)
         panel.setContentView_(fx)
         web = self._web("overlay", fx.bounds(), cls=FirstMouseWebView)
