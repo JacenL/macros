@@ -13,8 +13,12 @@ def selftest() -> int:
     import cv2
     import numpy as np
 
-    for mod in ("macros.sandwich.bot", "macros.sandwich.game", "macros.app.main"):
-        importlib.import_module(mod)            # the imports are part of the test
+    from macros.registry import MACROS
+
+    importlib.import_module("macros.app.main")
+    for macro in MACROS.values():
+        if macro.module:
+            importlib.import_module(macro.module)
     from macros.sandwich import vision
     from macros.ocr import ocr
     img = np.full((160, 900, 3), 255, np.uint8)
