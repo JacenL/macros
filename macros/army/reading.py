@@ -162,6 +162,20 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
     return cols
 
 
+def stand_names(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[str]:
+    """The names over the stands, left to right, by the size of their letters: the players on the boards
+    behind are written half as big (measured on this Mac: 0.018-0.035 of the height, the boards 0.007-0.016)."""
+    got = [b for b in boxes if 0.28 < b.cx / W < 0.76 and 0.10 < b.cy / H < 0.36 and 0.0175 < (b.y1 - b.y0) / H < 0.045
+           and _kind(b.text) == "name"]
+    return [b.text.strip() for b in sorted(got, key=lambda b: b.cx)]
+
+
+def same_roll(a: list[str], b: list[str]) -> bool:
+    """Are these the same troops, a few letters misread or a name missing?"""
+    few, many = sorted((a, b), key=len)
+    return sum(any(distance(x.lower(), y.lower()) <= max(2, len(x) // 3) for y in many) for x in few) * 2 >= max(1, len(few))
+
+
 @dataclass
 class Look:
     """Everything one frame says."""

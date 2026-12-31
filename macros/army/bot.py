@@ -23,7 +23,7 @@ from ..registry import MACROS
 from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
 from . import config
 from .game import Game, Stuck, stands
-from .reading import TROOPS
+from .reading import TROOPS, same_roll, stand_names
 from .tally import Tally
 
 log = logging.getLogger("bot")
@@ -196,7 +196,7 @@ class Bot(BaseBot):
     def dry_run(self):
         """Press nothing. Say what is read, and what would be bought, while the user rolls."""
         self.status.set(state="running", activity="Watching. It presses nothing")
-        seen, shots, last, since = None, 0, "", time.monotonic()
+        seen, shots, last, since, again = [], 0, "", time.monotonic(), 0.0
         try:
             while not self.ctl.stopped.is_set() and time.monotonic() - since < WATCH_S:
                 if self.ctl.paused.is_set():
@@ -207,22 +207,27 @@ class Bot(BaseBot):
                 except (NotFocused, ScreenBlocked):
                     time.sleep(1.0)
                     continue
-                names = tuple(c.names[0] for c in lk.columns if c.whole)
+                names = stand_names(lk.frame.text, lk.frame.W, lk.frame.H)
                 want = [full_name(w.troop, w.variant) for w in lk.wanted]
                 line = (f"roll {_at(lk.roll)} buy {_at(lk.buy)} button {_at(lk.button)} board {_at(lk.board)} "
-                        f"names {[(c.names[:1], _at((c.x, c.y))) for c in lk.columns]} wanted {want} bought {lk.bought}"
+                        f"names {names} labels {[(c.names[:1], _at((c.x, c.y))) for c in lk.columns if c.whole]} "
+                        f"wanted {want} bought {lk.bought}"
                         f"{' ALERT ' + lk.alert if lk.alert else ''}{'' if lk.hud else ' (not the game)'}")
                 if line != last:
                     last = line
                     log.info("%.2f %s", lk.t % 1000, line)
-                if names and names != seen:
-                    seen, shots, since = names, shots + 1, time.monotonic()
-                    self.sched.last = [{"name": c["name"], "want": c["want"]} for c in stands(lk)]
-                    self.status.activity(f"Would buy {want[0]}" if want else "Nothing to buy in this roll")
-                    if shots <= 30:
-                        self.game.save_debug(lk, "names")
+                if again and time.monotonic() >= again:      # once more, with every name there
+                    again = 0.0
+                    self.game.save_debug(lk, "names", full=True)
                     if self.args.rolls and shots >= self.args.rolls:
                         break
+                if len(names) >= 2 and not (seen and same_roll(names, seen)):
+                    seen, shots, since = names, shots + 1, time.monotonic()
+                    again = since + 1.0
+                    log.info("--- roll %d: %s", shots, names)
+                    self.sched.last = [{"name": c["name"], "want": c["want"]} for c in stands(lk)]
+                    self.status.activity(f"Would buy {want[0]}" if want else "Nothing to buy in this roll")
+                    self.game.save_debug(lk, "names", full=True)
         except (Stopped, Paused):
             pass
         self.status.set(state="stopped", activity="Stopped")

@@ -140,14 +140,15 @@ class Game:
                     return
         raise Stuck("a Robux purchase window is open and couldn't be closed. Close it yourself with the X, never Buy")
 
-    def save_debug(self, lk, tag: str) -> None:
-        """A half-size picture of the game (only when the game's own screen shows)."""
+    def save_debug(self, lk, tag: str, full: bool = False) -> None:
+        """A picture of the game, half size unless ``full`` (only when the game's own screen shows)."""
         if not self.debug_dir or not lk.frame.roblox or not (lk.hud or lk.alert):
             return
         os.makedirs(self.debug_dir, exist_ok=True)
         fr = lk.frame
         p = os.path.join(self.debug_dir, f"{time.strftime('%Y%m%d-%H%M%S')}_{tag}.jpg")
-        cv2.imwrite(p, cv2.resize(fr.img, (fr.W // 2, fr.H // 2)), [cv2.IMWRITE_JPEG_QUALITY, 70])
+        img = fr.img if full else cv2.resize(fr.img, (fr.W // 2, fr.H // 2))
+        cv2.imwrite(p, img, [cv2.IMWRITE_JPEG_QUALITY, 92 if full else 70])
         mine = sorted(n for n in os.listdir(self.debug_dir) if n.endswith(".jpg"))
         for n in mine[:-self.cfg["debug_keep"]]:
             os.remove(os.path.join(self.debug_dir, n))

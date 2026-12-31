@@ -219,7 +219,7 @@ def play(tmp_path, monkeypatch):
             clock.sleep(0.1)
             return types.SimpleNamespace(text=w.text(), W=1, H=1, ts=clock.now, img=None, roblox=True)
         monkeypatch.setattr(G, "snap", snap)
-        monkeypatch.setattr(G.Game, "save_debug", lambda *a: None)
+        monkeypatch.setattr(G.Game, "save_debug", lambda *a, **k: None)
         monkeypatch.setattr(G, "notify", lambda *a, **k: None)
         monkeypatch.setattr(B, "notify", lambda text, **k: w.said.append(text))
         w.said = []
@@ -502,6 +502,13 @@ def test_a_dry_run_presses_nothing(play):
     b.dry_run()
     assert not b.inp.posted and b.sched.last == [{"name": "Gold Titan", "want": "titan"}, {"name": "Tesla Tank", "want": ""},
                                                    {"name": "Dawnstar", "want": ""}]
+
+
+def test_the_boards_behind_the_stands_are_not_a_roll():
+    big = lambda t, x: TextBox(t, 1.0, x - .04, .225, x + .04, .255)                                           # noqa: E731
+    board = [TextBox(f"player{i}", 1.0, .5, .20 + i * .02, .54, .212 + i * .02) for i in range(5)]
+    assert R.stand_names(board + [big("Dawnstar", .53), big("Seraph", .41)]) == ["Seraph", "Dawnstar"]
+    assert R.same_roll(["Seraph", "Dawnstar"], ["Serach", "Dawnstar", "Warden"]) and not R.same_roll(["Seraph", "Dawnstar"], ["Sovereign", "Stealth Bomber"])
 
 
 def test_a_dry_run_ends_by_itself_when_nobody_rolls(play):
