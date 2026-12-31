@@ -167,11 +167,20 @@ def blocking_dialog(screen_w: float | None = None, screen_h: float | None = None
 
 
 def on_top() -> bool:
-    """Is Roblox's own window really the one on the screen? For about a second after a swipe to
-    another Space, ``frontmost_is_roblox`` still says yes (seen live, 2026-12-31)."""
+    """Is Roblox's own window really the one on the screen, and does it fill it? For about a second
+    after a swipe to another Space, ``frontmost_is_roblox`` still says yes (seen live, 2026-12-31)."""
     with objc.autorelease_pool():
-        app = front_app()
-        return app is not None and str(app.bundleIdentifier() or "") == ROBLOX_BUNDLE
+        screen = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID()).size
+        wins = Quartz.CGWindowListCopyWindowInfo(
+            Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID) or []
+        for w in wins:                                   # front to back
+            if w.get("kCGWindowLayer", 1) != 0 or float(w.get("kCGWindowAlpha", 1.0) or 0.0) < 0.1:
+                continue
+            b = w.get("kCGWindowBounds") or {}
+            # (below the notch it is 949 of 982 points high)
+            return int(w.get("kCGWindowOwnerPID") or 0) == _pid() \
+                and float(b.get("Width", 0)) >= 0.98 * screen.width and float(b.get("Height", 0)) >= 0.9 * screen.height
+        return False
 
 
 def front_app():

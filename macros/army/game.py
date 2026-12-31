@@ -14,7 +14,6 @@ from ..capture import Frame, snap
 from ..errors import NeedRecovery, ScreenBlocked
 from ..inputs import NotFocused
 from ..notify import notify
-from ..ocr import TextBox
 from . import reading as R
 
 log = logging.getLogger("bot.game")
@@ -104,7 +103,7 @@ class Game:
         shows the game's own screen."""
         self._no_dialog()
         if self.seen is None or not self.seen.hud or time.time() - self.seen.t > FRESH_S:
-            if self._until(lambda k: k.hud, 1.0) is None:
+            if self._until(lambda k: k.hud and time.time() - k.t <= FRESH_S, 1.5) is None:
                 raise NeedRecovery("the game's own screen is gone")
 
     def picture(self, tag: str) -> None:
@@ -384,12 +383,13 @@ class Game:
     def _is_at(lk, troop: str) -> bool:
         """Is the "Buy!" prompt the wanted troop's? Its name must be the closest one to it,
         whatever other name is there, with or without its price."""
-        mine = [abs(w.x - lk.buy[0]) for w in lk.wanted if w.troop == troop]
-        others = [abs(x - lk.buy[0]) for c in lk.columns for text, x in zip(c.names, c.xs)
-                  if not any(n.troop == troop for n in R.wanted_in(TextBox(text, 1.0, 0.0, 0.0, 1.0, 1.0)))]
-        others += [abs(x - lk.buy[0]) for x in lk.rivals]
-        # (the lines of one label are centred on each other: 0.012 is the reader's own spread)
-        return bool(mine) and min(mine) < 0.08 and not any(o < min(mine) - 0.012 for o in others)
+        mine = min((w for w in lk.wanted if w.troop == troop), key=lambda w: abs(w.x - lk.buy[0]), default=None)
+        if mine is None or abs(mine.x - lk.buy[0]) >= 0.08:
+            return False
+        # A badly read line right over or under the name is its own label's (its price, its odds).
+        others = [x for x, y, clear in lk.rivals if clear or not (abs(x - mine.x) < 0.02 and abs(y - mine.y) < 0.07)]
+        # clearly the closest: 0.012 is the reader's own spread
+        return all(abs(mine.x - lk.buy[0]) + 0.012 <= abs(x - lk.buy[0]) for x in others)
 
     def _bought(self, troop: str, told: bool, before) -> str | None:
         """Did the purchase go through? The version its message names ("" for none), or None."""
@@ -496,6 +496,8 @@ class Game:
             if moved < least:                            # it doesn't go any further
                 break
             per = moved
+        if abs(want - lk.board[1]) > self.cfg["board_far"]:          # a tall name would stay hidden: say so, don't miss it
+            raise NeedRecovery("the camera can't be set high enough to see the names")
         self.home = None                                 # (the button is somewhere else on the screen now)
 
     def _look_round(self, test) -> bool:

@@ -191,23 +191,44 @@ def same_roll(a: list[str], b: list[str]) -> bool:
     return sum(any(distance(x.lower(), y.lower()) <= max(2, len(x) // 3) for y in many) for x in few) * 2 >= max(1, len(few))
 
 
-def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[float]:
+def _beside(box: TextBox) -> list[float]:
+    """Where the rest of a line is that has a wanted name in it ("Tesla Tank Titan"): x of each piece."""
+    words, i, pieces, piece = _words(box.text), 0, [], []
+    while i < len(words):
+        got = _is_troop(words, i)
+        if got:
+            if piece and variant_of(piece[-1][0]):       # (its version)
+                piece.pop()
+            pieces, piece, i = pieces + [piece], [], i + got[1]
+        else:
+            piece.append(words[i])
+            i += 1
+    n = max(1, len(box.text))
+    return [box.x0 + (p[0][1] + p[-1][2]) / 2 / n * (box.x1 - box.x0) for p in pieces + [piece]
+            if p and sum(len(w) for w, _a, _b in p) >= 4]
+
+
+def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
     """Where any other troop's name could be, however badly it was read: for whose "Buy!" it is, a doubtful
-    name counts. (``columns`` leaves those out, since there they must not count as read.)"""
+    name counts. (``columns`` leaves those out, since there they must not count as read.) As (x, y, clear):
+    ``clear`` when it reads like a name, and not like a badly read line of some label."""
     x0, y0, x1, y1 = LABEL_ZONE
     zone = [b for b in boxes if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 and b.y1 - b.y0 >= 0.0145 * H and b.x1 - b.x0 <= NAME_W * W]
     of_a_label = [b for b in zone if _PRICE.match(b.text.strip()) or _ODDS.search(b.text) or _kind(b.text) == "rarity"]
     out = []
     for b in zone:
         t = b.text.strip()
-        if b in of_a_label or _NOT_A_LABEL.search(t) or _ROLL.match(t) or _BUY.match(t) or wanted_in(b, W, H):
+        if b in of_a_label or _NOT_A_LABEL.search(t) or _ROLL.match(t) or _BUY.match(t):
+            continue
+        if wanted_in(b, W, H):
+            out += [(x / W, b.cy / H, True) for x in _beside(b)]
             continue
         left = re.sub(r"^\W*t\S?p\b|\bspent\b|\bdistance\b|\S*\s?pl[ao]yed|\bt[il1]me\b", " ", t, flags=re.I)
         if sum(len(w) for w, _a, _b in _words(left)) < 4:
             continue
         whole = left == t and b.y1 - b.y0 >= NAME_H * H and not re.search(r"\d", t)
         if whole or any(abs(o.cx - b.cx) < 0.045 * W and abs(o.cy - b.cy) < 0.09 * H for o in of_a_label):
-            out.append(b.cx / W)
+            out.append((b.cx / W, b.cy / H, whole))
     return out
 
 
@@ -221,7 +242,7 @@ class Look:
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
-    rivals: list = field(default_factory=list)       # x of whatever could be another troop's name
+    rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong

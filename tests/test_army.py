@@ -337,13 +337,63 @@ def test_a_doubtful_name_nearer_to_the_prompt_is_not_bought_past():
     assert at("Top Spent") and at("Top Time Played")         # only a board's title
 
 
+def test_whose_buy_prompt_it_is_must_be_clear():
+    buy = box("Buy!", 0.50, 0.52)
+    is_at = lambda *b: G.Game._is_at(R.read([buy, *b]), "titan")                                                # noqa: E731
+    assert not is_at(box("Tesla Tank Titan", 0.52, 0.30, w=0.13))                # two names read as one line
+    assert not is_at(box("Tesla Tank", 0.545, 0.30), box("Titan", 0.555, 0.33))  # nearly the same distance
+    assert is_at(box("Titan", 0.51, 0.30), box("Tesla Tank", 0.63, 0.30))
+    assert is_at(box("Gold Titan", 0.51, 0.30), box("Tes1a 4SB", 0.512, 0.35), box("$9T", 0.51, 0.36))          # its own price, badly read
+    assert G.Game._is_at(R.read([buy, box("Cosmic Atlas Walker", 0.50, 0.30, w=0.15)]), "atlas")                # a version not known yet
+
+
+def test_a_slow_look_is_not_a_fresh_one(play):
+    b, w = play([FILLER[:3]])(0)
+    real = G.snap
+    old = lambda: types.SimpleNamespace(**{**vars(real()), "ts": w.clock.now - 0.8})                            # noqa: E731
+    G.snap = old
+    try:
+        with pytest.raises(G.NeedRecovery):
+            b.game._drag(100, 0)
+    finally:
+        G.snap = real
+    assert not b.inp.posted
+
+
+@pytest.mark.parametrize("wins, ok", [
+    ([(26, 1.0, 9, 1512, 33), (0, 0.0, 7, 1512, 32), (0, 1.0, 7, 1512, 949), (0, 1.0, 8, 1512, 949)], True),     # as seen live
+    ([(0, 1.0, 8, 1512, 949), (0, 1.0, 7, 1512, 949)], False),                   # another window in front
+    ([(0, 1.0, 7, 1200, 800), (0, 1.0, 8, 1512, 949)], False),                   # Roblox in a window
+    ([], False)])
+def test_roblox_on_top_means_its_window_fills_the_screen(monkeypatch, wins, ok):
+    q = roblox.Quartz
+    fake = types.SimpleNamespace(
+        CGDisplayBounds=lambda d: types.SimpleNamespace(size=types.SimpleNamespace(width=1512.0, height=982.0)), CGMainDisplayID=lambda: 1,
+        CGWindowListCopyWindowInfo=lambda *a: [{"kCGWindowLayer": la, "kCGWindowAlpha": al, "kCGWindowOwnerPID": p,
+                                                "kCGWindowBounds": {"Width": bw, "Height": bh}} for la, al, p, bw, bh in wins],
+        kCGWindowListOptionOnScreenOnly=q.kCGWindowListOptionOnScreenOnly, kCGNullWindowID=q.kCGNullWindowID,
+        kCGWindowListExcludeDesktopElements=q.kCGWindowListExcludeDesktopElements)
+    monkeypatch.setattr(roblox, "Quartz", fake)
+    monkeypatch.setattr(roblox, "_pid", lambda: 7)
+    assert roblox.on_top() is ok
+
+
 def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
     run = play([FILLER[:3]])
     b, w = run(0)
     real = w.post
     w.post = lambda d: real((d[0], d[1], -d[2]) if d[0] == "rdrag" else d)
     run()
-    assert w.tilt == 0
+    assert w.tilt == 0 and w.rolled == 0 and b.exit_code == 4      # and it says so instead of missing tall troops
+
+
+def test_a_camera_that_does_not_move_is_not_good_enough(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    real = w.post
+    w.post = lambda d: real((d[0], d[1], 0) if d[0] == "rdrag" else d)
+    run()
+    assert w.rolled == 0 and b.exit_code == 4 and "names" in b.ctl.reason
 
 
 def test_starting_with_the_camera_turned(play):

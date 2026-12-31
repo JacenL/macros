@@ -24,7 +24,7 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 | 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | Fewer than three after 1.2 s: tilts the camera up once, since a tall troop's name can hide behind the game's buttons. None at all: counts the roll as unread and goes on |
 | 4. Decide | Rarity, name, "1 in ..." and price over each troop | Nothing wanted: rolls at once | |
 | 5. Walk | The wanted name gets closer | Walks to it, checking on the way | Name gone for 1.2 s, or 4 s without "E Buy!": walks back |
-| 6. Buy | "E Buy!", and the nearest name is the wanted one | Presses E once | Another name is nearer: moves on, doesn't press |
+| 6. Buy | "E Buy!", and the wanted name is clearly the nearest | Presses E once | Another name is as near, even a badly read one: moves on, doesn't press |
 | 7. Check | "Purchased Titan!" at the top, or the name is gone | Counts it. A second wanted troop: back to step 5 | No sign of it in 2 s: one more try, then skips it |
 | 8. Return | "E Roll!" again | Back to step 1 | Not there: go to "Lost" |
 

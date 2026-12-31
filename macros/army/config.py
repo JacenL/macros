@@ -45,6 +45,7 @@ DEFAULTS: dict = {
     "square_tol": 0.04,
     "board_y": 0.40,                          # LIVE: the boards this far down, so a Titan's name (0.20 above them) is in the clear
     "board_tol": 0.03,
+    "board_far": 0.08,                        # further off than this and it doesn't start
     "y_per_pt": 0.0005,                       # LIVE: how far a point of drag moves the boards; measured again each time
     # ---------------------------------------------------------------- limits
     "max_unread": 10,                         # rolls in a row
