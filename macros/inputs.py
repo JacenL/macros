@@ -156,6 +156,8 @@ class Inputs:
             raise ValueError(f"refusing to send forbidden key code {code}")
         if down and code not in self._key_codes and not (code == KEY["e"] and self._e_granted):
             raise ValueError(f"refusing key code {code}: not on this macro's allow list")
+        if down:
+            self._ensure_focus()
         ev = Quartz.CGEventCreateKeyboardEvent(self._src, code, down)
         self._post(ev, ("key", code, down))
         (self._held.add if down else self._held.discard)(code)
@@ -288,6 +290,7 @@ class Inputs:
         self.move(cx, cy)
         self._sleep(0.03)
         down = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventRightMouseDown, (cx, cy), Quartz.kCGMouseButtonRight)
+        self._ensure_focus()
         self._post(down, ("rdown", round(cx), round(cy)))
         sent_x = sent_y = 0
         try:

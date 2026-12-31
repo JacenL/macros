@@ -60,6 +60,8 @@ def bring_over(old: str | None = None, home: str | None = None) -> list[str]:
         return []                                    # not the first launch
     for src, dst in pairs:
         s, d = os.path.join(old, src), os.path.join(home, dst)
+        if os.path.exists(d) or not os.path.exists(s):
+            continue
         try:
             if src != ".env":
                 with open(s) as f:

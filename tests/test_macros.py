@@ -38,6 +38,20 @@ def test_old_data_is_copied_once_and_left_alone(tmp_path):
     assert (home / "sandwicher" / "state.json").read_text() == "{}"
 
 
+def test_nothing_in_the_new_place_is_written_over(tmp_path):
+    old, home = tmp_path / "old", tmp_path / "home"
+    old.mkdir()
+    home.mkdir()
+    (old / "settings.json").write_text("{}")
+    assert paths.bring_over(str(old), str(home)) == ["settings.json"]
+    assert sorted(os.listdir(home)) == ["settings.json"]              # nothing left over for missing files
+    (home / "settings.json").unlink()
+    (home / ".env").write_text("mine")
+    (old / ".env").write_text("old")
+    assert ".env" not in paths.bring_over(str(old), str(home))
+    assert (home / ".env").read_text() == "mine"
+
+
 def test_a_damaged_old_file_is_not_brought_over(tmp_path):
     old, home = tmp_path / "old", tmp_path / "home"
     old.mkdir()

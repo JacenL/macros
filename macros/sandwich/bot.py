@@ -478,6 +478,10 @@ class Bot(BaseBot):
             self._nap(10)
 
     def _apply_rescue(self, action: str):
+        if action == "stop_and_alert":
+            self.ctl.stop("rescue advisor asked for a human")
+            notify("STOPPED: the bot could not recover by itself. Please check Roblox.")
+            return
         g = self.game
         # Claude looked at an older picture: a purchase window open now comes first
         fr = g.snap()
@@ -502,9 +506,6 @@ class Bot(BaseBot):
             g.rejoin()
         elif action == "wait":
             time.sleep(8)
-        elif action == "stop_and_alert":
-            self.ctl.stop("rescue advisor asked for a human")
-            notify("STOPPED: the bot could not recover by itself. Please check Roblox.")
 
 
 def _hm(t: float) -> str:

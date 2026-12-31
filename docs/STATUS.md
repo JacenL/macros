@@ -6,7 +6,7 @@ Updated 2026-12-31.
 
 | Phase | State |
 | --- | --- |
-| 1. Shared core, nothing visible changes | Code done; reviews running; live check still to do |
+| 1. Shared core, nothing visible changes | Code done and reviewed (307 tests, none skipped); live check still to do |
 | 2. The Macros window: rename, macro switch, a page per macro | Not started |
 | 3. The Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Designed from the demo video, not built |
 | 4. Release: `Macros.app`, disk image, README, repo rename | Not started |
@@ -17,9 +17,9 @@ The owner says OK after each phase, and before each live session, push, merge in
 
 | Agent | Doing | Where |
 | --- | --- | --- |
-| Claude (lead) | Phase 1 | branch `JacenL/macros-app` |
-| Codex | Review: input safety and purchase protection | read-only checkout |
-| Gemini | Review: data move, settings, app, packaging | read-only checkout |
+| Claude (lead) | Waiting for the phase 1 OK | branch `JacenL/macros-app` |
+
+No others. Reviews of phase 1 are finished: Codex (input safety, two rounds) and Gemini (data move, settings, app).
 
 ## Decisions
 

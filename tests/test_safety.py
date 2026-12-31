@@ -482,6 +482,31 @@ def test_focus_is_asked_before_every_press(monkeypatch):
     assert not [p for p in inp.posted if p[0] == "key"]
 
 
+@pytest.mark.parametrize("send,looks", [(lambda i: i.right_drag(100, 0), 2), (lambda i: i.hold(["w", "d"], 0.0), 2)])
+def test_losing_focus_part_way_sends_no_more_presses(monkeypatch, send, looks):
+    import Quartz
+
+    from macros.inputs import NotFocused
+    monkeypatch.setattr(Quartz, "CGEventPost", lambda *a: None)
+    inp = Inputs(Controller(), SCREEN, [], allow=ALLOW)
+    front = [True] * looks
+    inp.focus_check = lambda: front.pop(0) if front else False
+    with pytest.raises(NotFocused):
+        send(inp)
+    assert not [p for p in inp.posted if p[0] in ("rdown", "rdrag") or p == ("key", KEY["d"], True)]
+    assert not inp._held
+
+
+def test_a_call_for_a_human_stops_even_with_a_purchase_window_open(monkeypatch):
+    import types
+
+    from macros.sandwich import bot as B
+    monkeypatch.setattr(B, "notify", lambda *a, **k: None)
+    ctl = Controller()
+    B.Bot._apply_rescue(types.SimpleNamespace(ctl=ctl), "stop_and_alert")    # (never even looks)
+    assert ctl.stopped.is_set()
+
+
 def test_a_purchase_window_that_only_became_unreadable_stops_everything(g, frame, monkeypatch):
     from macros.sandwich import vision as V
     pw = V.PurchaseWindow(None, None, (1500.0, 800.0), 1.0)
