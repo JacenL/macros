@@ -2,148 +2,77 @@
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
-  const S = SW.state, ICON = SW.ICON;
-  const COLORS = { toaster: "var(--toaster)", pan: "var(--pan)", board: "var(--board)" };
-  let collapsed = false, bannerTimer = null;
-  const waitSeen = {};
+  const S = SW.state;
+  let collapsed = false, bannerTimer = null, cdShown = null;
 
   function set(el, t) { if (el && el.textContent !== t) el.textContent = t; }
   function hk(slot) { return (S.hotkeys && S.hotkeys[slot]) || (slot === "toggle" ? "⌃⌥P" : "⌃⌥Q"); }
 
-  // ------------------------------------------------------------ build
-  document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ICON[el.dataset.ic] || ""; });
-  function face() {                       // the chosen macro's name, icon and colours
-    const m = SW.macro();
-    document.body.dataset.macro = m.key;
-    set($("#name"), m.name);
-    document.querySelectorAll("[data-logo]").forEach((el) => {
-      if (el.dataset.m !== m.key) { el.dataset.m = m.key; el.innerHTML = SW.MACRO_ART[m.key] || SW.LOGO; }
-    });
-  }
-  face();
-  $("#rows").innerHTML = SW.MACHINES.map((m) => `
-    <div class="mrow" data-m="${m.key}" style="--mc:${COLORS[m.key]}">
-      <div class="row-l"><span>${m.name}</span><span class="c"></span></div>
-      <div class="tiles">${[0, 1, 2, 3, 4].map((k) => `<div class="t" data-k="${k}"><span class="f"></span><span class="v"></span></div>`).join("")}</div>
-    </div>`).join("");
-  $("#strip").innerHTML = SW.MACHINES.map((m) => [0, 1, 2, 3, 4].map((k) => `<i data-m="${m.key}" data-k="${k}" style="--mc:${COLORS[m.key]}"></i>`).join("")).join("");
+  $("#rows").innerHTML = SW.MACHINES.map((m) => `<div class="mrow" data-m="${m.key}">${[0, 1, 2, 3, 4].map((k) => `<div class="t" data-k="${k}"><i></i></div>`).join("")}</div>`).join("");
 
   // ----------------------------------------------------------- render
-  function activityIcon(a) {
-    a = (a || "").toLowerCase();
-    if (/lever/.test(a)) return "lever";
-    if (/buying|collect/.test(a)) return "coins";
-    if (/taking|learning/.test(a)) return "route";
-    if (/starting (the|toaster|pan|a )/.test(a)) return "play";
-    if (/checking|camera/.test(a)) return "eye";
-    if (/holding|waiting|every machine/.test(a)) return "clock";
-    if (/back|rejoin|joining|opening|switching/.test(a)) return "refresh";
-    if (/throw/.test(a)) return "trash";
-    return "robot";
-  }
   function render() {
-    const b = S.bot, ph = b.phase, st = S.status || {};
-    const ov = $("#ov");
-    ov.dataset.phase = ph;
-    const blocked = (ph === "running" || ph === "starting") && st.blocked;
-    const pillT = blocked ? "Waiting" : { idle: "Stopped", countdown: (b.countdown && b.countdown.action === "resume") ? "Resuming" : "Starting",
-      starting: "Starting", running: "Running", paused: "Paused", stopping: "Stopping" }[ph] || "";
-    ov.dataset.blocked = blocked ? "1" : "";
-    set($("#pill-t"), pillT);
-    set($("#slim-t"), pillT);
-    $("#pill .dot").classList.toggle("pulse", ph === "running");
-    $("#slim-dot").classList.toggle("pulse", ph === "running");
-    // activity
-    let a, d = "", ic = "robot", busy = false;
-    if (ph === "paused") {
+    const b = S.bot, ph = b.phase, st = S.status || {}, m = SW.macro();
+    document.body.dataset.macro = m.key;
+    $("#ov").dataset.phase = ph;
+    const live = ph === "running" || ph === "starting";
+    let a, d = "";
+    if (live && st.blocked) { a = "macOS is asking you something"; d = "Answer the dialog. It carries on once it's gone."; }
+    else if (live) {
+      a = st.activity || "Switching to Roblox";
+      d = st.detail || "";
+      if (st.wait_until && st.wait_until > SW.now()) d = `${d ? d + " " : ""}Next step in ${SW.hms(st.wait_until - SW.now())}.`;
+    } else if (ph === "countdown") { a = "Hands off the mouse"; }
+    else if (ph === "paused") {
       a = "Paused";
       const r = b.pause_reason || "";
-      d = /mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard." : /from the app|hotkey/i.test(r) ? "You paused it." : r;
-      ic = "pause";
-    } else if (ph === "stopping") { a = "Stopping…"; d = "Letting go of every key and saving."; ic = "stop"; }
-    else if (ph === "idle") { a = b.stop_reason ? "Stopped by itself" : "Stopped"; d = b.stop_reason || ""; ic = "stop"; }
-    else { a = st.activity || "Switching to Roblox"; d = st.detail || ""; ic = activityIcon(a); busy = true; }
-    const icEl = $("#act-ic");
-    if (icEl.dataset.ic !== ic) { icEl.dataset.ic = ic; icEl.innerHTML = ICON[ic]; }
-    icEl.classList.toggle("busy", busy);
+      d = /mouse|keyboard|touch/i.test(r) ? "You touched the mouse or keyboard." : /from the app|hotkey/i.test(r) ? "" : r;
+    } else if (ph === "stopping") a = "Stopping";
+    else { a = "Stopped"; d = b.stop_reason || ""; }
     const aEl = $("#act-a");
-    if (aEl.textContent !== a) {
+    if (aEl.dataset.a !== a) {
+      aEl.dataset.a = a;
       aEl.classList.add("out");
       clearTimeout(aEl._t);
-      aEl._t = setTimeout(() => { aEl.textContent = a; aEl.classList.remove("out"); post(); }, 150);
+      aEl._t = setTimeout(() => { aEl.textContent = a; aEl.classList.remove("out"); post(); }, 90);
     }
-    const wu = (ph === "running" || ph === "starting") ? st.wait_until : null;
-    const w = $("#wait");
-    if (wu && wu > SW.now()) {
-      if (!waitSeen[wu]) waitSeen[wu] = SW.now();
-      w.classList.add("on");
-      w.firstElementChild.style.width = `${Math.min(100, 100 * (SW.now() - waitSeen[wu]) / Math.max(1, wu - waitSeen[wu]))}%`;
-      d = (d ? d + " · " : "") + `next step in ${SW.hms(wu - SW.now())}`;
-    } else w.classList.remove("on");
     set($("#act-d"), d);
-    const held = SW.live() ? st.holding : null;
-    const hEl = $("#held");
-    if (held && SW.FOOD_NAME[held]) {
-      const html = `<span class="art">${SW.FOOD_ART[held]}</span>Holding <b>${SW.FOOD_NAME[held]}</b>`;
-      if (hEl.innerHTML !== html) hEl.innerHTML = html;
-      hEl.classList.add("on");
-    } else hEl.classList.remove("on");
-    // time
-    const ses = SW.session();
-    set($("#run"), ses ? SW.hms(ses.run) : "0:00");
-    set($("#slim-time"), ses ? SW.hms(ses.run) : "0:00");
-    set($("#run-l"), ph === "paused" ? "paused" : ph === "idle" ? "this session" : "running");
+    const ses = SW.session(), time = ses ? SW.hms(ses.run) : "";
+    set($("#name"), m.name);
+    set($("#run"), time); set($("#slim-time"), time);
+    set($("#slim-t"), { idle: "Stopped", countdown: "Starting", starting: "Starting", paused: "Paused", stopping: "Stopping" }[ph] || (st.blocked ? "Waiting for you" : m.name));
     // machines
-    const ms = SW.machines();
-    for (const m of SW.MACHINES) {
-      const row = document.querySelector(`.mrow[data-m="${m.key}"]`);
-      const list = ms[m.key];
-      const c = SW.counts(list);
-      set(row.querySelector(".c"), c.open ? `${c.open} open` : c.cooking === 5 ? "all cooking" : "");
-      list.forEach((o, i) => {
-        const t = row.querySelector(`.t[data-k="${i}"]`);
+    if (m.key === "sandwicher") {
+      const ms = SW.machines();
+      let open = 0;
+      for (const g of SW.MACHINES) ms[g.key].forEach((o, i) => {
+        const t = document.querySelector(`.mrow[data-m="${g.key}"] [data-k="${i}"]`);
         const cls = `t ${o.state}${o.target ? " target" : ""}`;
         if (t.className !== cls) t.className = cls;
-        set(t.querySelector(".v"), SW.tileText(o));
-        t.querySelector(".f").style.width = o.state === "cooking" ? `${Math.round(o.progress * 100)}%` : "0%";
-        const s = document.querySelector(`.strip i[data-m="${m.key}"][data-k="${i}"]`);
-        if (s && s.className !== o.state) s.className = o.state;
+        t.firstElementChild.style.width = o.state === "cooking" ? `${Math.max(4, Math.round(100 * Math.min(1, o.left / 7200)))}%` : "0";
+        if (o.state === "open") open += 1;
       });
+      const nf = SW.nextFree(ms), parts = [], held = SW.live() && SW.FOOD_NAME[S.status.holding];
+      if (held) parts.push(`Holding ${held}`);
+      if (open) parts.push(`${open} empty`);
+      else if (nf) parts.push(`${nf.mk === "board" && !(SW.live() ? S.status : S.state).boards_positional ? "A board" : `${nf.one} ${nf.k + 1}`} done in ${SW.hms(nf.left)}`);
+      if (ses && !held) parts.push(`${ses.delivered} delivered`);
+      set($("#facts"), parts.join(", "));
     }
-    const nf = SW.nextFree(ms);
-    let open = 0;
-    for (const m of SW.MACHINES) open += ms[m.key].filter((o) => o.state === "open").length;
-    set($("#f-next"), open ? `${open} open now` : nf ? `${nf.mk === "board" ? "Board" : nf.one + " " + (nf.k + 1)} · ${SW.hms(nf.left)}` : "—");
-    set($("#f-del"), ses ? `${ses.delivered} this run` : "0");
-    // buttons
-    const bp = $("#b-pause");
-    const paused = ph === "paused", cd = ph === "countdown";
-    bp.className = `b${paused ? " primary" : ""}`;
-    const label = paused ? "Resume" : cd ? "Cancel" : "Pause";
-    const icn = paused ? "play" : cd ? "x" : "pause";
-    if (bp.dataset.l !== label) { bp.dataset.l = label; bp.innerHTML = `${ICON[icn]}<span>${label}</span>`; }
-    bp.disabled = ph === "stopping" || ph === "idle";
-    $("#b-stop").disabled = ph === "stopping" || ph === "idle";
-    set($("#k-toggle-l"), paused ? "resume" : "pause");
+    // the keys
+    const bp = $("#b-pause"), cd = ph === "countdown" && b.countdown;
+    bp.classList.toggle("main", ph === "paused" || !!cd);
+    set($("#b-pause-t"), ph === "paused" ? "Resume" : cd ? `Cancel (${Math.max(0, Math.ceil(cd.end - SW.now()))})` : "Pause");
+    bp.querySelector("kbd").style.display = cd ? "none" : "";
+    bp.disabled = $("#b-stop").disabled = ph === "stopping" || ph === "idle";
     document.querySelectorAll("[data-hk]").forEach((k) => set(k, hk(k.dataset.hk)));
-    // countdown
-    if (cd && b.countdown) {
-      const n = Math.max(0, Math.ceil(b.countdown.end - SW.now()));
-      const el = $("#cnum");
-      if (el.textContent !== String(n)) { el.textContent = String(n); el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
-      set($("#ctitle"), { start: "Starting", resume: "Resuming", restart: "Restarting" }[b.countdown.action] || "Starting");
-      const bar = $("#cbar");
-      if (bar.dataset.k !== String(b.countdown.end)) {
-        bar.dataset.k = String(b.countdown.end);
-        const left = Math.max(0.05, b.countdown.end - SW.now()), total = b.countdown.total || left;
-        bar.style.transition = "none";
-        bar.style.strokeDashoffset = String(213.6 * (1 - left / total));
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          bar.style.transition = `stroke-dashoffset ${left}s linear`;
-          bar.style.strokeDashoffset = "213.6";
-        }));
-      }
-    }
+    const dr = $("#drain");
+    if (cd && cdShown !== cd.end) {
+      cdShown = cd.end;
+      const left = Math.max(0.05, cd.end - SW.now()), total = cd.total || left;
+      dr.style.transition = "none"; dr.style.transform = `scaleX(${1 - left / total})`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { dr.style.transition = `transform ${left}s linear`; dr.style.transform = "scaleX(1)"; }));
+    } else if (!cd && cdShown) { cdShown = null; dr.style.transition = "none"; dr.style.transform = "scaleX(0)"; }
   }
   function banner(text, kind) {
     const el = $("#banner");
@@ -159,7 +88,7 @@
   function post() {
     // (no requestAnimationFrame: it never fires while the panel is hidden)
     setTimeout(() => {
-      const h = $("#ov").offsetHeight;       // (the real height: the entry animation scales it)
+      const h = $("#ov").offsetHeight;       // (whole points: the window takes this height)
       if (h && h !== lastH) { lastH = h; SW.post("overlaySize", { h }); }
     }, 0);
   }
@@ -211,7 +140,7 @@
   $("#slim").addEventListener("dblclick", () => setCollapsed(false, true));
 
   // ------------------------------------------------------- messages
-  SW.on("init", () => { face(); setCollapsed(!!(S.settings && S.settings.overlay && S.settings.overlay.collapsed), false); render(); post(); });
+  SW.on("init", () => { setCollapsed(!!(S.settings && S.settings.overlay && S.settings.overlay.collapsed), false); render(); post(); });
   SW.on("any", (kind, data) => {
     if (kind === "toast") { if (data.kind === "warn" || data.kind === "error") banner(data.text, data.kind); return; }
     if (kind === "hover") { $("#ov").classList.toggle("hover", !!data.on); return; }

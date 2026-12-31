@@ -4,541 +4,348 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const S = SW.state;
-  const ICON = SW.ICON;
   const PERM = {
-    screen: { name: "Screen Recording", why: "To see the game. Screenshots stay in memory.", ic: "monitor" },
-    accessibility: { name: "Accessibility", why: "To press keys and click inside Roblox.", ic: "cursor" },
-    input: { name: "Input Monitoring", why: "To pause when you touch the mouse or keyboard, and for hotkeys.", ic: "hand" },
+    screen: { name: "Screen Recording", why: "To see the game." },
+    accessibility: { name: "Accessibility", why: "To press keys and click in Roblox." },
+    input: { name: "Input Monitoring", why: "To notice when you touch the mouse, and for the keys." },
   };
+  const LIVE = ["starting", "running", "paused", "stopping"];
   let page = "dashboard";
   let askedPerm = false, greeted = false;
   let seenErrors = 0;
-  const waitSeen = {};
 
   // ================================================================ helpers
-  function icons(root) {
-    $$("[data-ic]", root).forEach((el) => {
-      if (el.tagName === "I" || el.tagName === "SPAN") el.outerHTML = ICON[el.dataset.ic] || "";
-    });
-    $$("[data-logo]", root).forEach((el) => { el.innerHTML = SW.LOGO; });
-  }
-  function swap(el, html) {               // fade between two texts
-    if (!el || el.innerHTML === html) return;
-    el.classList.add("out");
-    clearTimeout(el._t);
-    el._t = setTimeout(() => { el.innerHTML = html; el.classList.remove("out"); }, 170);
-  }
   function set(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function html(el, h) { if (el && el._h !== h) { el._h = h; el.innerHTML = h; return true; } return false; }
+  function say(el, h, now) {             // the headline changes: the old one leaves, the new one arrives
+    if (el._h === h) return;
+    const first = el._h === undefined;
+    el._h = h;
+    clearTimeout(el._t);
+    if (first || now) { el.classList.remove("out"); el.innerHTML = h; return; }
+    el.classList.add("out");
+    el._t = setTimeout(() => { el.innerHTML = el._h; el.classList.remove("out"); }, 90);
+  }
   function hk(slot) { return (S.hotkeys && S.hotkeys[slot]) || (slot === "toggle" ? "⌃⌥P" : "⌃⌥Q"); }
+  const n = (k, one, many) => `${k.toLocaleString()} ${k === 1 ? one : many || one + "s"}`;
   function machineName(m, k) {
-    const one = { toaster: "Toaster", pan: "Pan", board: "Cutting board" }[m] || m;
-    return k == null || m === "board" ? `a ${one.toLowerCase()}` : `${one} ${k + 1}`;
+    const one = { toaster: "toaster", pan: "pan", board: "cutting board" }[m] || m;
+    return k == null ? `a ${one}` : `${one} ${k + 1}`;
   }
-  function totalDelivered(stats) { return Object.values((stats && stats.delivered) || {}).reduce((a, b) => a + b, 0); }
-  function allStats() { return (SW.live() ? S.status.stats : S.state.stats) || {}; }
-  function missingPerms() { return Object.keys(PERM).filter((k) => !S.perms[k]); }
+  const totalDelivered = (stats) => Object.values((stats && stats.delivered) || {}).reduce((a, b) => a + b, 0);
+  const allStats = () => (SW.live() ? S.status.stats : S.state.stats) || {};
+  const missingPerms = () => Object.keys(PERM).filter((k) => !S.perms[k]);
+  const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 
-  // ================================================================= toasts
   function toast(text, kind) {
-    kind = kind || "info";
-    const ic = { ok: "check", info: "info", warn: "alert", error: "alert" }[kind] || "info";
     const el = document.createElement("div");
-    el.className = `toast ${kind}`;
-    el.innerHTML = `<span class="ti">${ICON[ic]}</span><div class="tx">${SW.esc(text)}</div>`;
+    el.className = `toast ${kind || ""}`;
+    el.textContent = text;
     $("#toasts").appendChild(el);
-    const kill = () => { el.classList.add("out"); setTimeout(() => el.remove(), 380); };
+    const kill = () => { el.classList.add("out"); setTimeout(() => el.remove(), 200); };
     el.addEventListener("click", kill);
-    setTimeout(kill, kind === "error" ? 9000 : 5500);
-    while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove();
+    setTimeout(kill, kind === "error" ? 9000 : kind === "warn" ? 6500 : 3200);
+    while ($("#toasts").children.length > 3) $("#toasts").firstChild.remove();
   }
-
-  // ================================================================ confirm
   let cfYes = null;
-  function confirmBox(title, text, yes, fn) {
-    set($("#cf-title"), title); set($("#cf-text"), text); set($("#cf-yes"), yes || "OK");
+  function ask(title, text, yes, fn) {
+    set($("#cf-title"), title); set($("#cf-text"), text); set($("#cf-yes"), yes);
     cfYes = fn; $("#confirm").classList.add("open");
   }
 
-  // ============================================================ navigation
-  const TITLES = { dashboard: "Dashboard", machines: "Machines", activity: "Activity", settings: "Settings" };
-  function go(p) {
-    const m = SW.macro();
-    if (!TITLES[p] || (p === "machines" && m.key !== "sandwicher")) return;
+  // ================================================================== pages
+  function go(p, section) {
+    if (!["dashboard", "activity", "settings", "guide"].includes(p)) return;
     page = p;
-    $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
-    const shown = p === "dashboard" && !m.ready ? "soon" : p;      // not built yet: says so, no controls
+    $$(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
+    const shown = p === "dashboard" && !SW.macro().ready ? "soon" : p;      // not built yet: says so, no controls
     $$(".page").forEach((s) => s.classList.toggle("active", s.id === `page-${shown}`));
-    set($("#page-title"), TITLES[p]);
-    if (p === "activity") { seenErrors = 0; $("#act-badge").classList.remove("on"); scrollLogEnd(true); }
+    if (p === "activity") { seenErrors = 0; set($("#act-badge"), ""); scrollLogEnd(true); }
+    if (section) { const el = document.getElementById(section); if (el) el.scrollIntoView(); }
   }
 
-  // ================================================================ macros
+  // ================================================================= macros
   function renderMacros() {
-    const cur = SW.macro(), live = S.bot.phase !== "idle";
-    if (document.body.dataset.macro !== cur.key) document.body.dataset.macro = cur.key;
-    const html = (S.macros || []).map((m) => `<button class="macro${m.key === cur.key ? " on" : ""}${m.key === cur.key && live ? " live" : ""}" role="radio" aria-checked="${m.key === cur.key}" data-macro-key="${m.key}">
-      <span class="ma">${SW.MACRO_ART[m.key] || SW.LOGO}</span><span class="mt"><span class="mn">${SW.esc(m.name)}</span><span class="mg">${SW.esc(m.ready ? m.game : "Not set up yet")}</span></span><span class="dot pulse"></span></button>`).join("");
-    const box = $("#macros");
-    if (box._html !== html) { box._html = html; box.innerHTML = html; }
-    $$("[data-macro-name]").forEach((el) => set(el, cur.name));
+    const cur = SW.macro(), ph = S.bot.phase, ses = SW.session();
+    document.body.dataset.macro = cur.key;
+    document.body.dataset.phase = ph;
+    const all = S.macros || [];
+    if (html($("#macros"), all.map((m) => `<button class="macro" role="radio" data-macro-key="${m.key}">${SW.MACRO_ART[m.key] || SW.LOGO}<span><b>${SW.esc(m.name)}</b><small></small></span></button>`).join(""))) $("#slab").style.transition = "none";
+    $$(".macro").forEach((b) => {
+      const m = all.find((x) => x.key === b.dataset.macroKey), on = m.key === cur.key;
+      b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+      const what = { running: "Running", starting: "Starting", countdown: "Starting", paused: "Paused", stopping: "Stopping" }[ph];
+      set($("small", b), on && what ? (ses && ph === "running" ? `Running, ${SW.hms(ses.run)}` : what) : m.ready ? m.game : "Can't run yet");
+    });
+    $("#slab").style.transform = `translateY(${Math.max(0, all.findIndex((m) => m.key === cur.key)) * 52}px)`;
+    requestAnimationFrame(() => { $("#slab").style.transition = ""; });
     $$("[data-macro-game]").forEach((el) => set(el, cur.game));
-    const art = $("#soon-art");
-    if (art.dataset.m !== cur.key) { art.dataset.m = cur.key; art.innerHTML = SW.MACRO_ART[cur.key] || SW.LOGO; }
   }
   function chooseMacro(key) {
     const cur = SW.macro(), to = (S.macros || []).find((m) => m.key === key);
     if (!to || key === cur.key) return;
     if (S.bot.phase === "idle") { SW.post("macro", { key }); return; }
-    confirmBox(`Stop ${cur.name}?`, `Only one macro can run at a time. ${cur.name} lets go of every key and saves its progress, then ${to.name} opens.`,
-      "Stop and switch", () => SW.post("macro", { key, stop: true }));
+    ask(`Stop ${cur.name}?`, `Only one macro can run at a time. ${cur.name} saves its timers before it stops.`,
+      `Stop and open ${to.name}`, () => SW.post("macro", { key, stop: true }));
   }
 
-  // ================================================================== hero
-  let lastPhase = null, cdShown = null;
+  // ================================================================ the band
+  let cdShown = null;
+  function board() {                      // the 15 machines in one line
+    const ms = SW.machines(), c = SW.counts([].concat(...SW.MACHINES.map((m) => ms[m.key])));
+    return { ms, open: c.open || 0, cooking: c.cooking || 0, loaded: c.loaded || 0, unknown: c.unknown || 0, next: SW.nextFree(ms) };
+  }
   function renderHero() {
-    const b = S.bot, ph = b.phase, hero = $("#hero");
-    const status = S.status || {};
-    hero.dataset.phase = ph;
-    const playing = ph === "running" || ph === "starting";
-    $("#ic-play").classList.toggle("off", playing || ph === "stopping");
-    $("#ic-pause").classList.toggle("off", !playing);
-    const chip = $("#hero-chip");
-    chip.className = `chip ${(ph === "starting" || ph === "running") && status.blocked ? "paused" : ph}`;
-    chip.querySelector(".dot").classList.toggle("pulse", ph === "running");
-    let chipT, title, sub, acts = [];
-    const missing = missingPerms();
-    if (ph === "idle") {
-      const err = b.exit && (b.exit.error || (b.exit.code && b.exit.code !== 0 && !b.stop_reason));
-      chipT = missing.length ? "Setup needed" : "Ready";
-      title = missing.length ? "Finish setting up" : (err ? "The bot stopped" : "Ready to start");
-      if (missing.length) sub = `Macros still needs ${missing.map((k) => PERM[k].name).join(" and ")}.`;
-      else if (b.exit && b.exit.text) sub = SW.esc(b.exit.text);
-      else if (b.stop_reason) sub = `Stopped: ${SW.esc(b.stop_reason)}`;
-      else if (!S.roblox.running) sub = "Open Roblox and join <i>My Giant Sandwich</i>, then press Start.";
-      else sub = `Roblox is open. Press Start or <kbd>${hk("toggle")}</kbd>; the bot takes over after a short countdown.`;
-      if (missing.length) acts.push(`<button class="btn primary" data-action="setup"><i>${ICON.sparkle}</i>Continue setup</button>`);
+    const b = S.bot, ph = b.phase, st = S.status || {}, m = SW.macro(), miss = missingPerms(), sand = m.key === "sandwicher";
+    const err = b.exit && (b.exit.error || (b.exit.code && !b.stop_reason));
+    let title, sub = "", key = "Start";
+    if (!m.ready && ph === "idle") {
+      title = `${SW.esc(m.name)} can't run yet`; sub = `It's for <i>${SW.esc(m.game)}</i>, and it's still being made.`;
+    } else if (ph === "idle") {
+      const k = sand ? board() : {};
+      if (miss.length) { title = "macOS needs your OK first"; sub = `${list(miss.map((p) => PERM[p].name))} ${miss.length > 1 ? "are" : "is"} still off.`; key = "Set up"; }
+      else if (err || b.stop_reason) { title = `${SW.esc(m.name)} stopped`; sub = SW.esc((b.exit && b.exit.text) || b.stop_reason || ""); }
       else {
-        if (!S.roblox.running) acts.push(`<button class="btn" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">${ICON.gamepad}${S.robloxInstalled === false ? "Get Roblox" : (SW.mine().server_link ? "Join my server" : "Open Roblox")}</button>`);
-        acts.push(`<button class="btn" data-action="test-once">${ICON.flask}Test run</button>`);
+        title = k.open ? `${n(k.open, "machine")} ${k.open > 1 ? "are" : "is"} empty` : k.next && !k.unknown && !k.loaded ? `All cooking until ${SW.clock(k.next.ready_at)}` : "Ready to start";
+        sub = S.robloxInstalled === false ? `Roblox isn't installed. <a href="#" data-action="open-roblox" style="color:inherit">Get it</a>`
+          : !S.roblox.running ? `Roblox isn't open. <a href="#" data-action="${SW.mine().server_link ? "join" : "open-roblox"}" style="color:inherit">${SW.mine().server_link ? "Join your server" : "Open it"}</a>`
+            : "Stand on your own plot, then press Start.";
       }
     } else if (ph === "countdown") {
-      const what = (b.countdown && b.countdown.action) || "start";
-      chipT = { start: "Starting", resume: "Resuming", restart: "Restarting" }[what];
-      title = `${chipT} in <span class="num" id="hero-cd">${Math.max(0, Math.ceil(b.countdown.end - SW.now()))}</span>…`;
-      sub = what === "restart" ? "The bot quit unexpectedly; it starts again in a moment." : "Let go of the mouse and keyboard. Roblox comes to the front.";
-      acts.push(`<button class="btn" data-action="cancel">${ICON.x}Cancel</button>`);
-    } else if ((ph === "starting" || ph === "running") && status.blocked) {
-      chipT = "Waiting";
-      title = "A macOS dialog is in the way";
-      sub = "A system dialog is covering Roblox. Answer it yourself (the bot never does). Clicking it does not pause the bot: it carries on by itself.";
-      acts.push(`<button class="btn danger" data-action="stop">${ICON.stop}Stop</button>`);
+      title = "Hands off the mouse"; key = "";
+      sub = b.countdown.action === "restart" ? "It crashed, and starts again by itself." : "Roblox is about to come to the front.";
+    } else if (ph !== "paused" && ph !== "stopping" && st.blocked) {
+      title = "macOS is asking you something"; key = "Pause";
+      sub = `Answer the dialog over Roblox. ${SW.esc(m.name)} won't touch it, and carries on once it's gone.`;
     } else if (ph === "starting" || ph === "running") {
-      chipT = ph === "starting" ? "Starting" : "Running";
-      title = ph === "starting" ? "Getting ready" : "Keeping your machines cooking";
-      sub = SW.esc(status.activity || "Switching to Roblox");
-      acts.push(`<button class="btn" data-action="pause">${ICON.pause}Pause</button>`, `<button class="btn danger" data-action="stop">${ICON.stop}Stop</button>`);
+      title = SW.esc(st.activity || "Switching to Roblox"); key = "Pause";
+      const w = st.wait_until && st.wait_until > SW.now() ? `Next step in ${SW.hms(st.wait_until - SW.now())}.` : "";
+      sub = [SW.esc(st.detail || ""), w].filter(Boolean).join(" ");
     } else if (ph === "paused") {
-      chipT = "Paused"; title = "Paused";
       const r = b.pause_reason || "";
-      sub = (/mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard. " : /from the app|hotkey/i.test(r) ? "You paused it. " :
-        r ? `${SW.esc(r)}. ` : "") + `Resume with <kbd>${hk("toggle")}</kbd> or the button.`;
-      acts.push(`<button class="btn primary" data-action="resume">${ICON.play}Resume</button>`, `<button class="btn danger" data-action="stop">${ICON.stop}Stop</button>`);
-    } else if (ph === "stopping") {
-      chipT = "Stopping"; title = "Stopping…"; sub = "Letting go of every key and saving progress.";
-    }
-    set($("#hero-chip-t"), chipT);
-    if (ph !== lastPhase) { swap($("#hero-title"), title); lastPhase = ph; }
-    else if (ph !== "countdown") { if ($("#hero-title").innerHTML !== title) $("#hero-title").innerHTML = title; }
-    if ($("#hero-sub").innerHTML !== sub) swap($("#hero-sub"), sub);
-    const ah = acts.join("");
-    if ($("#hero-actions").innerHTML !== ah) $("#hero-actions").innerHTML = ah;
-    $("#big-btn").title = { idle: "Start", countdown: "Cancel", starting: "Pause", running: "Pause", paused: "Resume", stopping: "" }[ph];
-    // countdown ring
-    const bar = $("#cd-bar");
-    if (ph === "countdown" && b.countdown) {
-      const key = b.countdown.end;
-      if (cdShown !== key) {
-        cdShown = key;
-        const left = Math.max(0.05, b.countdown.end - SW.now()), total = b.countdown.total || left;
-        bar.style.transition = "none";
-        bar.style.strokeDashoffset = String(439.8 * (1 - left / total));
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          bar.style.transition = `stroke-dashoffset ${left}s linear`;
-          bar.style.strokeDashoffset = "439.8";
-        }));
-      }
-    } else cdShown = null;
-    // sidebar status
-    const col = { running: "var(--good)", starting: "var(--accent)", countdown: "var(--accent)", paused: "var(--warn)", stopping: "var(--bad)" }[ph] || "var(--faint)";
-    $("#side-dot").style.color = col;
-    $("#side-dot").classList.toggle("pulse", ph === "running");
-    set($("#side-status"), SW.macro().ready || ph !== "idle" ? chipT : "Not set up yet");
+      title = "Paused"; key = "Resume";
+      sub = /mouse|keyboard|touch/i.test(r) ? "You touched the mouse or keyboard." : /from the app|hotkey/i.test(r) ? "" : SW.esc(r);
+    } else { title = "Stopping"; sub = "Letting go of the keys and saving."; key = "Stopping"; }
+    say($("#hero-title"), title);
+    say($("#hero-sub"), sub, ph === "running" || ph === "starting");
+    // the keys
+    const big = $("#big-btn"), cd = ph === "countdown" && b.countdown;
+    big.hidden = !m.ready && ph === "idle";
+    big.disabled = ph === "stopping";
+    big.classList.toggle("main", ["idle", "countdown", "paused"].includes(ph));
+    $("kbd", big).hidden = !!cd || key === "Set up" || ph === "stopping";
+    if (!cd) set($("#big-t"), key);
+    $$('[data-action^="test-"]').forEach((t) => { t.disabled = ph !== "idle"; });
+    $("#stop-btn").hidden = !["starting", "running", "paused"].includes(ph);
+    // the Start key empties while it counts down
+    const d = $("#drain");
+    if (cd && cdShown !== b.countdown.end) {
+      cdShown = b.countdown.end;
+      const left = Math.max(0.05, cd.end - SW.now()), total = cd.total || left;
+      d.style.transition = "none"; d.style.transform = `scaleX(${1 - left / total})`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { d.style.transition = `transform ${left}s linear`; d.style.transform = "scaleX(1)"; }));
+    } else if (!cd && cdShown) { cdShown = null; d.style.transition = "none"; d.style.transform = "scaleX(0)"; }
+    tickCountdown();
+    renderFigures();
   }
-  let lastCd = null;
   function tickCountdown() {
     const b = S.bot;
-    if (b.phase !== "countdown" || !b.countdown) { lastCd = null; return; }
-    const n = Math.max(0, Math.ceil(b.countdown.end - SW.now()));
-    const el = $("#cd-num");
-    if (n !== lastCd) {
-      lastCd = n;
-      el.textContent = String(n || "");
-      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
-      const h = $("#hero-cd"); if (h) h.textContent = String(n);
-    }
+    if (b.phase === "countdown" && b.countdown) set($("#big-t"), `Cancel (${Math.max(0, Math.ceil(b.countdown.end - SW.now()))})`);
   }
-
-  // ================================================================ status
-  function activityIcon(a) {
-    a = (a || "").toLowerCase();
-    if (/lever/.test(a)) return "lever";
-    if (/buying|collect/.test(a)) return "coins";
-    if (/taking|learning/.test(a)) return "route";
-    if (/starting the|starting (toaster|pan|a )/.test(a)) return "play";
-    if (/checking|camera/.test(a)) return "eye";
-    if (/holding|waiting|every machine|cooking/.test(a)) return "clock";
-    if (/back|rejoin|recover|joining|opening|switching/.test(a)) return "refresh";
-    if (/throw/.test(a)) return "trash";
-    if (/purchase/.test(a)) return "shield";
-    return "robot";
+  let shown = {};
+  function fig(key, value) {              // a figure that went up ticks over
+    const up = shown[key] !== undefined && shown[key] !== value;
+    shown[key] = value;
+    return `<b class="${up ? "tick" : ""}">${value}</b>`;
   }
-  function renderNow() {
-    const ph = S.bot.phase, st = S.status || {};
-    const live = ["starting", "running", "paused", "stopping"].includes(ph);
-    let a, d, ic = "robot", busy = false;
-    if (live) {
-      a = ph === "paused" ? "Paused" : (st.activity || "Starting up");
-      d = ph === "paused" ? (S.bot.pause_reason || "") : (st.detail || "");
-      ic = ph === "paused" ? "pause" : activityIcon(st.activity);
-      busy = ph !== "paused";
-      if (!d && st.wait_until) d = `Next look ${SW.clock(st.wait_until)}`;
-    } else if (ph === "countdown") {
-      a = "Counting down"; d = "Hands off the mouse and keyboard."; ic = "clock"; busy = true;
+  function renderFigures() {
+    const ses = SW.session(), all = allStats(), el = $("#figs");
+    if (SW.macro().key !== "sandwicher") { html(el, ""); return; }
+    const parts = [];
+    if (ses) {
+      const run = SW.hms(ses.run), bal = S.status && S.status.balance, held = SW.live() && SW.FOOD_NAME[S.status.holding];
+      const sig = [S.bot.phase, ses.delivered, ses.pulls, bal, held].join();
+      if (el._sig === sig && $("#fig-run")) { set($("#fig-run"), run); return; }
+      el._sig = sig;
+      parts.push(`<span>${{ idle: "Last run", running: "Running" }[S.bot.phase] || "This run"} <b id="fig-run">${run}</b></span>`, `<span>${fig("d", ses.delivered)} delivered</span>`,
+        `<span>${fig("p", ses.pulls)} lever pulls</span>`);
+      if (bal != null) parts.push(`<span>${fig("b", SW.money(bal))} in the bank</span>`);
+      if (held) parts.push(`<span>Holding <b>${held}</b></span>`);
     } else {
-      a = "Waiting for you to press Start";
-      d = "Sandwicher keeps all 15 machines cooking: 5 toasters, 5 pans and 5 cutting boards.";
+      el._sig = null; shown = {};
+      const t = totalDelivered(all);
+      if (t) parts.push(`<span><b>${t.toLocaleString()}</b> foods delivered so far, in <b>${(all.pulls || 0).toLocaleString()}</b> lever pulls</span>`);
     }
-    const icEl = $("#now-icon");
-    if (icEl.dataset.ic !== ic) { icEl.dataset.ic = ic; icEl.innerHTML = ICON[ic]; }
-    icEl.classList.toggle("busy", busy);
-    if ($("#now-a").textContent !== a) { swap($("#now-a"), SW.esc(a)); }
-    set($("#now-d"), d);
-    const wb = $("#now-wait");
-    const wu = live && ph !== "paused" ? st.wait_until : null;
-    if (wu && wu > SW.now()) {
-      if (!waitSeen[wu]) waitSeen[wu] = SW.now();
-      const span = Math.max(1, wu - waitSeen[wu]);
-      wb.classList.add("on");
-      wb.firstElementChild.style.width = `${Math.min(100, 100 * (SW.now() - waitSeen[wu]) / span)}%`;
-      set($("#now-d"), `${d && !/^Next look/.test(d) ? d + " · " : ""}next step in ${SW.hms(wu - SW.now())}`);
-    } else wb.classList.remove("on");
-    const held = live ? st.holding : (S.state && S.state.holding);
-    const hEl = $("#holding");
-    if (held && SW.FOOD_NAME[held]) {
-      hEl.style.display = "";
-      const html = `<span class="art">${SW.FOOD_ART[held]}</span>Holding <b>${SW.FOOD_NAME[held]}</b>`;
-      if (hEl.innerHTML !== html) hEl.innerHTML = html;
-    } else hEl.style.display = "none";
+    html(el, parts.join(""));
   }
 
-  function renderStats() {
-    const ses = SW.session(), stats = allStats();
-    const ph = S.bot.phase;
-    set($("#st-run"), ses ? SW.hms(ses.run) : "0:00");
-    set($("#st-run-s"), !ses ? "Not started yet" : ph === "paused" ? "Paused" : ph === "idle" ? "Last session" : `Since ${SW.clock(ses.started)}`);
-    set($("#st-del"), String(ses ? ses.delivered : 0));
-    set($("#st-del-s"), `All time: ${totalDelivered(stats).toLocaleString()}`);
-    set($("#st-pulls"), String(ses ? ses.pulls : 0));
-    set($("#st-pulls-s"), `All time: ${(stats.pulls || 0).toLocaleString()}`);
-    const bal = S.status && S.status.balance;
-    set($("#st-bal"), SW.money(bal));
-    set($("#sess-since"), ses && ph !== "idle" ? `started ${SW.clock(ses.started)}` : "");
-    // next machine to free up
-    const ms = SW.machines();
-    let open = 0;
-    for (const m of SW.MACHINES) open += ms[m.key].filter((o) => o.state === "open").length;
-    const nf = SW.nextFree(ms);
-    let html;
-    const onIt = ph === "running" || ph === "starting" ? ": the bot is filling them." : ph === "paused" ? ": waiting while paused." :
-      ph === "idle" ? ": press Start to fill them." : ".";
-    if (open) html = `${ICON.sparkle}<span><b>${open} machine${open > 1 ? "s" : ""} open</b>${onIt}</span>`;
-    else if (nf) html = `<span class="art">${SW.MACHINE_ART[nf.mk]}</span><span>Next free: <b>${nf.mk === "board" ? "a cutting board" : `${nf.one} ${nf.k + 1}`}</b> in <b class="num">${SW.hms(nf.left)}</b> (${SW.clock(nf.ready_at)})</span>`;
-    else html = `${ICON.clock}<span>No timers read yet. The bot reads every machine when it starts.</span>`;
-    const nl = $("#next-line");
-    if (nl.innerHTML !== html) nl.innerHTML = html;
-    $$(".art", nl).forEach((a) => { a.style.color = `var(--${nf ? nf.mk : "toaster"})`; });
+  // =============================================================== the board
+  const SPAN = 120 * 60;                  // the longest cook time fills the scale
+  const WIDE = 74;                        // % of the row; the rest is for the words after a strip
+  function buildBoard() {
+    const ticks = [[0, "now"], [30, "30 min"], [60, "1 h"], [90, "1 h 30"], [120, "2 h"]];
+    $("#board").innerHTML = `<div class="axis">${ticks.map(([t, l]) => `<span style="left:${WIDE * t * 60 / SPAN}%">${l}</span>`).join("")}</div>` +
+      SW.MACHINES.map((m, g) => `<div class="grp" data-m="${m.key}"><div><h3>${m.name}</h3><p class="what">${SW.FOOD_NAME[m.food]}, ${SW.mins(SW.COOK[m.key])}</p>${SW.FOOD_ART[m.food]}</div>
+        <div>${[0, 1, 2, 3, 4].map((k) => `<div class="row" data-k="${k}"><span class="k">${k + 1}</span><div class="track"><span class="strip" style="--i:${g * 5 + k}"></span><span class="t"></span></div></div>`).join("")}</div></div>`).join("");
+  }
+  let laid = false;
+  function renderBoard() {
+    if (SW.macro().key !== "sandwicher") return;
+    const { ms, cooking, unknown } = board();
+    if (cooking && !laid) { laid = true; const el = $("#board"); el.classList.add("enter"); setTimeout(() => el.classList.remove("enter"), 1100); }
+    let routes = 0;
+    for (const m of SW.MACHINES) { const same = ["open", "unknown"].find((s) => ms[m.key].every((o) => o.state === s && !o.target));
+    $(`#board .grp[data-m="${m.key}"]`).classList.toggle("same", !!same);
+    ms[m.key].forEach((o, i) => {
+      const r = $(`#board [data-m="${m.key}"] [data-k="${i}"]`);
+      const cls = `row ${o.state}${o.target ? " target" : ""}`;
+      if (r.className !== cls) r.className = cls;
+      $(".strip", r).style.width = o.state === "cooking" ? `${Math.max(.6, WIDE * Math.min(1, o.left / SPAN))}%` : "0";
+      html($(".t", r), { open: same ? "All 5 are empty" : "Empty", loaded: "Has food, not started", unknown: same ? "None read yet" : "Not read yet" }[o.state] ||
+        `${SW.mins(o.left)} <i>${SW.clock(o.ready_at)}</i>`);
+      if (o.route) routes += 1;
+    }); }
+    const at = S.state && S.state.saved_at, parts = [];
+    if (unknown === 15) parts.push("Sandwicher reads the timers when it starts.");
+    else if (!SW.live() && at) parts.push(`Timers from ${SW.clock(at)}.`);
+    if (routes && routes < 15) parts.push(`It knows the walk to ${routes} of 15 machines.`);
+    set($("#below"), parts.join(" "));
   }
 
-  // =============================================================== machines
-  const COLORS = { toaster: "var(--toaster)", pan: "var(--pan)", board: "var(--board)" };
-  function buildMachines() {
-    const g = $("#mgroups");
-    g.innerHTML = SW.MACHINES.map((m) => `
-      <div class="mgroup" data-m="${m.key}" style="--mc:${COLORS[m.key]}">
-        <div class="mgroup-head"><span class="art" style="color:${COLORS[m.key]}">${SW.MACHINE_ART[m.key]}</span>
-          <div><div class="n">${m.name}</div><div class="c" data-count></div></div></div>
-        <div class="tiles">${[0, 1, 2, 3, 4].map((k) => `<div class="tile" data-k="${k}"><span class="fill"></span><span class="k">${m.key === "board" ? "" : k + 1}</span><span class="tv"></span><span class="tl"></span></div>`).join("")}</div>
-      </div>`).join("");
-    const sec = $("#m-sections");
-    sec.innerHTML = SW.MACHINES.map((m) => `
-      <div class="section" data-m="${m.key}" style="--mc:${COLORS[m.key]}">
-        <div class="section-head"><span class="art" style="color:${COLORS[m.key]}">${SW.MACHINE_ART[m.key]}</span>
-          <h3>${m.name}</h3><span class="meta">take ${SW.FOOD_NAME[m.food]} · ${SW.COOK[m.key] / 60} min</span>
-          <span class="right" data-count></span></div>
-        <div class="mcards">${[0, 1, 2, 3, 4].map((k) => `
-          <div class="mcard" data-k="${k}"><span class="k">${m.key === "board" ? "" : "#" + (k + 1)}</span>
-            ${m.key === "board" ? "" : `<span class="rt" title="Route learned">${ICON.route}</span>`}
-            <div class="ringbox"><svg viewBox="0 0 84 84"><circle class="track" cx="42" cy="42" r="36"/><circle class="bar" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="226.2"/></svg><div class="mid"></div></div>
-            <div class="st"></div><div class="when"></div></div>`).join("")}</div>
-      </div>`).join("");
-  }
-  function countText(list) {
-    const c = SW.counts(list), parts = [];
-    if (c.open) parts.push(`${c.open} open`);
-    if (c.cooking) parts.push(`${c.cooking} cooking`);
-    if (c.loaded) parts.push(`${c.loaded} to start`);
-    if (c.unknown) parts.push(`${c.unknown} not read`);
-    return parts.join(" · ");
-  }
-  function renderMachines() {
-    const ms = SW.machines();
-    for (const m of SW.MACHINES) {
-      const list = ms[m.key];
-      const grp = $(`.mgroup[data-m="${m.key}"]`);
-      set($("[data-count]", grp), countText(list));
-      list.forEach((o, i) => {
-        const t = grp.querySelector(`.tile[data-k="${i}"]`);
-        const cls = `tile ${o.state}${o.target ? " target" : ""}`;
-        if (t.className !== cls) t.className = cls;
-        set(t.querySelector(".tv"), SW.tileText(o));
-        set(t.querySelector(".tl"), { open: "empty", loaded: "loaded", unknown: "not read", cooking: "left" }[o.state]);
-        t.querySelector(".fill").style.height = o.state === "cooking" ? `${Math.round(o.progress * 100)}%` : o.state === "open" ? "100%" : "0%";
-        t.title = tileTitle(m, o);
-      });
-      const sec = $(`.section[data-m="${m.key}"]`);
-      set($("[data-count]", sec), countText(list));
-      list.forEach((o, i) => {
-        const c = sec.querySelector(`.mcard[data-k="${i}"]`);
-        const cls = `mcard ${o.state}${o.target ? " target" : ""}`;
-        if (c.className !== cls) c.className = cls;
-        const bar = c.querySelector(".bar");
-        const frac = o.state === "cooking" ? o.progress : o.state === "open" ? 1 : 0;
-        bar.style.strokeDashoffset = String(226.2 * (1 - frac));
-        bar.style.stroke = o.state === "open" ? "var(--good)" : o.state === "loaded" ? "var(--warn)" : "var(--mc)";
-        const mid = c.querySelector(".mid");
-        const midHtml = o.state === "cooking" ? `<span class="num">${SW.tiny(o.left)}</span>` :
-          o.state === "open" ? `<span style="color:var(--good)">OPEN</span>` : o.state === "loaded" ? `<span style="color:var(--warn)">START</span>` :
-          `<span style="color:var(--faint)">?</span>`;
-        if (mid.innerHTML !== midHtml) mid.innerHTML = midHtml;
-        set(c.querySelector(".st"), { open: "Open", cooking: "Cooking", loaded: "Loaded", unknown: "Not read yet" }[o.state]);
-        set(c.querySelector(".when"), o.state === "cooking" ? `ready ${SW.clock(o.ready_at)}` : o.state === "open" ? "ready for food" :
-          o.state === "loaded" ? "starts next" : "read when needed");
-        const rt = c.querySelector(".rt");
-        if (rt) { rt.classList.toggle("on", o.route); rt.title = o.route ? "Route learned" : "Route not learned yet"; }
-      });
-    }
-    const live = SW.live();
-    const chip = $("#m-chip");
-    chip.className = `chip ${live ? "running" : ""}`;
-    chip.querySelector(".dot").classList.toggle("pulse", !!live);
-    const saved = S.state && S.state.saved_at;
-    set(chip.lastElementChild, live ? "Live" : saved ? `Last known · ${SW.clock(saved)}` : "Nothing read yet");
-  }
-  function tileTitle(m, o) {
-    const n = m.key === "board" ? "Cutting board" : `${m.one} ${o.k + 1}`;
-    return { open: `${n}: open`, loaded: `${n}: loaded, needs starting`, unknown: `${n}: not read yet`,
-      cooking: `${n}: ${SW.hms(o.left || 0)} left (ready ${o.ready_at ? SW.clock(o.ready_at) : ""})` }[o.state];
-  }
-
-  // =============================================================== timeline
-  function tlInfo(e) {
-    const art = (f) => `<span class="art">${SW.FOOD_ART[f] || ""}</span>`;
+  // ================================================================ activity
+  function eventText(e) {
+    const food = SW.FOOD_NAME[e.food] || "Food", why = e.text || "";
     switch (e.kind) {
-      case "delivered": return { ic: art(e.food), cls: "good", text: `${SW.FOOD_NAME[e.food] || "Food"} into ${machineName(e.machine, e.k)}`, sub: e.ready_at ? `ready at ${SW.clock(e.ready_at)}` : "" };
-      case "rolled": return { ic: ICON.lever, cls: "info", text: `Rolled ${SW.FOOD_NAME[e.food] || e.food}`, sub: `${e.pulls} lever pull${e.pulls === 1 ? "" : "s"}` };
-      case "started": return { ic: ICON.play, cls: "good", text: `Started ${machineName(e.machine, e.k)}`, sub: "it was loaded" };
-      case "collected": return { ic: ICON.coins, cls: "good", text: "Collected money", sub: `${SW.money(e.before)} → ${SW.money(e.after)}` };
-      case "trashed": return { ic: ICON.trash, cls: "warn", text: "Threw away the food in hand", sub: e.text || "" };
-      case "recover": return { ic: ICON.refresh, cls: "warn", text: "Getting back on track", sub: e.text || "" };
-      case "rejoin": return { ic: ICON.door, cls: "warn", text: `Rejoining ${e.public ? "a public server" : "your private server"}`, sub: "" };
-      case "notify": return { ic: ICON.bell, cls: "warn", text: e.text || "", sub: "" };
-      case "error": return { ic: ICON.alert, cls: "bad", text: e.text || "Error", sub: "" };
-      case "crash": return { ic: ICON.alert, cls: "bad", text: "The bot quit unexpectedly", sub: e.text || "" };
-      case "paused": return { ic: ICON.pause, cls: "warn", text: "Paused", sub: /mouse|keyboard/i.test(e.text || "") ? "you used the mouse or keyboard" : /from the app|hotkey/i.test(e.text || "") ? "by you" : (e.text || "") };
-      case "resumed": return { ic: ICON.play, cls: "good", text: "Resumed", sub: "" };
-      case "session": return { ic: /stop|finish/i.test(e.text) ? ICON.stop : ICON.play, cls: "info", text: e.text, sub: "" };
-      default: return { ic: ICON.info, cls: "", text: e.text || e.kind, sub: "" };
+      case "delivered": return [`${food} into ${machineName(e.machine, e.k)}`, e.ready_at ? `done at ${SW.clock(e.ready_at)}` : ""];
+      case "rolled": return [`Got ${food}`, `after ${n(e.pulls, "pull")}`];
+      case "started": return [`Started ${machineName(e.machine, e.k)}`, "it already had food in it"];
+      case "collected": return ["Collected money", `${SW.money(e.before)} to ${SW.money(e.after)}`];
+      case "trashed": return ["Threw the food away", why];
+      case "recover": return ["Lost its place, starting over from home", why];
+      case "rejoin": return [`Rejoined ${e.public ? "a public server" : "your private server"}`, ""];
+      case "crash": return ["Quit by itself", why, "bad"];
+      case "error": return [why || "Error", "", "bad"];
+      case "paused": return ["Paused", /mouse|keyboard/i.test(why) ? "you touched the mouse or keyboard" : /from the app|hotkey/i.test(why) ? "" : why];
+      case "resumed": return ["Resumed", ""];
+      default: return [why || e.kind, ""];
     }
   }
-  function tlRow(e) {
-    const i = tlInfo(e);
-    return `<div class="tl-item"><span class="tl-ic ${i.cls}">${i.ic}</span><div class="tl-body"><div class="tl-text">${SW.esc(i.text)}</div>${i.sub ? `<div class="tl-sub">${SW.esc(i.sub)}</div>` : ""}</div><span class="tl-time" data-t="${e.t}">${SW.ago(e.t)}</span></div>`;
+  function eventRow(e, fresh) {
+    const [text, more, cls] = eventText(e);
+    const day = new Date(e.t * 1000), today = day.toDateString() === new Date().toDateString();
+    return `<div class="ev ${cls || ""}${fresh ? " new" : ""}"><time title="${SW.esc(day.toLocaleString())}">${today ? SW.clock(e.t) : day.toLocaleDateString([], { month: "short", day: "numeric" })}</time><span>${SW.esc(text)}${more ? `<i>, ${SW.esc(more)}</i>` : ""}</span></div>`;
   }
-  const EMPTY_TL = `<div class="empty">${ICON.activity}<div>Nothing yet. What the macro does shows up here.</div></div>`;
+  const LISTS = [["#dash-tl", 6], ["#full-tl", 300]];
   function renderTimeline() {
     const items = S.timeline.slice().reverse();
-    $("#dash-tl").innerHTML = items.length ? items.slice(0, 6).map(tlRow).join("") : EMPTY_TL;
-    $("#full-tl").innerHTML = items.length ? items.slice(0, 300).map(tlRow).join("") : EMPTY_TL;
+    for (const [id, max] of LISTS) $(id).innerHTML = items.length ? items.slice(0, max).map((e) => eventRow(e)).join("") : `<p class="empty">Nothing since Macros was opened.</p>`;
   }
   function addTimeline(e) {
-    for (const id of ["#dash-tl", "#full-tl"]) {
+    for (const [id, max] of LISTS) {
       const box = $(id);
-      if (box.querySelector(".empty")) box.innerHTML = "";
-      box.insertAdjacentHTML("afterbegin", tlRow(e));
-      const max = id === "#dash-tl" ? 6 : 300;
+      if ($(".empty", box)) box.innerHTML = "";
+      box.insertAdjacentHTML("afterbegin", eventRow(e, true));
       while (box.children.length > max) box.lastElementChild.remove();
     }
-    if ((e.kind === "error" || e.kind === "crash") && page !== "activity") {
-      seenErrors += 1;
-      const b = $("#act-badge"); b.textContent = String(seenErrors); b.classList.add("on");
-    }
+    if ((e.kind === "error" || e.kind === "crash") && page !== "activity") { seenErrors += 1; set($("#act-badge"), String(seenErrors)); }
   }
-  function refreshAgo() { $$(".tl-time[data-t]").forEach((el) => set(el, SW.ago(Number(el.dataset.t)))); }
 
-  // =================================================================== logs
   let logLvl = "all", logQ = "";
   function logMatch(e) {
     if (logLvl === "problems" && !["warning", "error"].includes(e.lvl)) return false;
     if (logLvl === "important" && (e.lvl === "debug" || e.lvl === "plain")) return false;
-    if (logQ && !(`${e.msg} ${e.src}`.toLowerCase().includes(logQ))) return false;
-    return true;
+    return !logQ || `${e.msg} ${e.src}`.toLowerCase().includes(logQ);
   }
-  function logRow(e) {
-    return `<div class="logline ${e.lvl}"><span class="lt">${SW.esc(e.t || "")}</span><span class="ls">${SW.esc(e.src || "")}</span><span class="lm">${SW.esc(e.msg)}</span></div>`;
-  }
-  function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 60; }
+  const logRow = (e) => `<div class="logline ${e.lvl}"><span class="lt">${SW.esc(e.t || "")}</span><span class="ls">${SW.esc(e.src || "")}</span><span class="lm">${SW.esc(e.msg)}</span></div>`;
+  const nearBottom = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   function scrollLogEnd(force) { const el = $("#logbox"); if (force || nearBottom(el)) el.scrollTop = el.scrollHeight; }
   function renderLogs() {
-    const box = $("#logbox");
     const rows = S.logs.filter(logMatch).slice(-1500);
-    box.innerHTML = rows.length ? rows.map(logRow).join("") : `<div class="empty">${ICON.list}<div>The bot's log appears here while it runs.</div></div>`;
+    $("#logbox").innerHTML = rows.length ? rows.map(logRow).join("") : `<p class="empty">${logQ || logLvl !== "all" ? "No lines match." : "Empty until a macro runs."}</p>`;
     scrollLogEnd(true);
   }
-  function addLogs(list) {
-    const box = $("#logbox");
-    const stick = nearBottom(box);
-    if (box.querySelector(".empty")) box.innerHTML = "";
-    box.insertAdjacentHTML("beforeend", list.filter(logMatch).map(logRow).join(""));
+  function addLogs(lines) {
+    const box = $("#logbox"), stick = nearBottom(box), rows = lines.filter(logMatch);
+    if (!rows.length) return;
+    if ($(".empty", box)) box.innerHTML = "";
+    box.insertAdjacentHTML("beforeend", rows.map(logRow).join(""));
     while (box.children.length > 1500) box.firstElementChild.remove();
     if (stick) box.scrollTop = box.scrollHeight;
   }
 
-  // ================================================================= checks
-  function checkRow(ok, title, sub, action) {
-    const cls = ok === true ? "ok" : ok === "bad" ? "bad" : "no";
-    const ic = ok === true ? ICON.check : ok === "bad" ? ICON.x : ICON.alert;
-    return `<div class="check ${cls}"><span class="ci">${ic}</span><div class="cb"><div class="ct">${title}</div>${sub ? `<div class="cs">${sub}</div>` : ""}</div>${action || ""}</div>`;
+  // ========================================================= what needs doing
+  function notice(title, text, btn) { return `<div class="notice"><div><b>${title}</b><p>${text}</p></div>${btn || ""}</div>`; }
+  function renderNotices() {
+    const out = [], b = S.bot, sand = SW.macro().key === "sandwicher";
+    if (SW.macro().ready && b.phase === "idle" && !missingPerms().length) {
+      if (b.exit && b.exit.error) out.push(notice("Not sure why it stopped?", "The last lines of the log usually say.", `<button class="key" data-action="see-log">Show the log</button>`));
+      if (!S.tapOk) out.push(notice("The keys don't work yet", "macOS hasn't given Macros Input Monitoring. Relaunching usually does it.", `<button class="key" data-action="relaunch">Relaunch</button>`));
+      if (sand && !SW.mine().server_link) out.push(notice("No private server link", "After a disconnect, Sandwicher would join a public server.", `<button class="key" data-goto="settings">Add it</button>`));
+      if (sand && S.screen && S.screen.ok === false) out.push(notice("This screen has a different shape", "Sandwicher was measured on a 14-inch MacBook Pro. It may miss things here, so try a test run first.", `<button class="key" data-action="test-once">Test run</button>`));
+    }
+    html($("#notices"), out[0] || "");        // one at a time, the most pressing first
   }
   function renderChecks() {
-    const miss = missingPerms(), rows = [];
-    rows.push(miss.length ? checkRow(false, `${3 - miss.length} of 3 permissions allowed`, `Missing: ${miss.map((k) => PERM[k].name).join(", ")}`,
-      `<button class="btn sm" data-action="setup">Fix</button>`) : checkRow(true, "Permissions allowed", "Screen Recording, Accessibility, Input Monitoring"));
-    if (S.robloxInstalled === false) rows.push(checkRow("bad", "Roblox is not installed", "", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`));
-    else if (!S.roblox.running) rows.push(checkRow(false, "Roblox is not open", SW.mine().server_link ? "Start opens your private server if needed." : "Open it and join your plot.",
-      `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open</button>`));
-    else rows.push(checkRow(true, "Roblox is open", S.roblox.fullscreen === false ? "In a window: it is switched to full screen when the bot starts." : S.roblox.fullscreen ? "In full screen." : ""));
-    rows.push(SW.mine().server_link ? checkRow(true, "Private server link saved", "Used to rejoin after a disconnect.")
-      : checkRow(false, "No private server link", "After a disconnect it would join a public server.", `<button class="btn sm" data-goto="settings">Add</button>`));
-    rows.push(S.tapOk ? checkRow(true, "Hotkeys ready", `<kbd>${hk("toggle")}</kbd> start / pause · <kbd>${hk("stop")}</kbd> stop`)
-      : checkRow(false, "Hotkeys need Input Monitoring", "Allow it in the setup window."));
-    if (S.screen && S.screen.ok === false) rows.push(checkRow(false, "Different screen shape", "Sandwicher was tuned on a 14-inch MacBook Pro screen; it may miss things on this one."));
-    const html = rows.join("");
-    if ($("#checks").innerHTML !== html) $("#checks").innerHTML = html;
-    // permissions card in settings + setup step
-    const prow = (k, withBtn) => {
-      const ok = S.perms[k];
-      const btn = ok ? `<span class="chip running" style="height:26px"><span class="dot"></span>Allowed</span>`
-        : `<button class="btn sm primary" data-perm="${k}">Allow</button>`;
-      return `<div class="check ${ok ? "ok" : "no"} perm-row"><span class="ci">${ICON[PERM[k].ic]}</span><div class="cb"><div class="ct">${PERM[k].name}</div><div class="cs">${PERM[k].why}</div></div>${withBtn ? btn : (ok ? "" : `<button class="btn sm" data-perm-open="${k}">Open settings</button>`)}</div>`;
-    };
-    const ph = Object.keys(PERM).map((k) => prow(k, false)).join("");
-    if ($("#perm-checks").innerHTML !== ph) $("#perm-checks").innerHTML = ph;
-    const sp = Object.keys(PERM).map((k) => prow(k, true)).join("");
-    if ($("#setup-perms").innerHTML !== sp) $("#setup-perms").innerHTML = sp;
-    $("#relaunch-note").style.display = askedPerm && miss.length ? "" : "none";
-    const sb = $("#set-badge");
-    sb.textContent = String(miss.length); sb.classList.toggle("on", miss.length > 0);
-    // setup: roblox step
-    const rr = [];
-    rr.push(S.robloxInstalled === false ? checkRow("bad", "Roblox is not installed", "Install it from roblox.com first.", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`)
-      : checkRow(true, "Roblox is installed", ""));
-    rr.push(S.roblox.running ? checkRow(true, "Roblox is open", SW.macro().ready ? `Join ${SW.macro().game} and stand on your own plot.` : `${SW.macro().name} isn't set up yet, so there is nothing to join for it.`)
-      : checkRow(false, "Roblox is not open", `Open it and join ${SW.macro().game}.`, `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
-    if (SW.macro().ready) rr.push(checkRow(true, "Full screen: automatic", "If Roblox is in a window, the bot switches it to full screen."));
-    if (SW.macro().ready) rr.push(checkRow(true, "Camera: Classic", "Roblox Settings → Camera Mode → Classic. The bot sets the zoom and angle itself."));
-    const rh = rr.join("");
-    if ($("#setup-roblox").innerHTML !== rh) $("#setup-roblox").innerHTML = rh;
-  }
-
-  function renderBanner() {
-    const slot = $("#banner-slot");
     const miss = missingPerms();
-    const b = S.bot;
-    let html = "";
-    if (b.exit && b.exit.error && b.phase === "idle") {
-      const e = b.exit.error;
-      const setupErr = e === "input_monitoring" || e === "screen_recording";
-      const title = setupErr ? "The bot could not start" : e === "stuck" ? "Stopped to be safe" :
-        e === "memory" ? "Stopped: memory" : "The bot stopped";
-      const btn = setupErr ? `<button class="btn sm" data-action="setup">Open setup</button>`
-        : `<button class="btn sm" data-goto="activity">See what happened</button>`;
-      html = `<div class="banner err"><span class="bi">${ICON.alert}</span><div><div class="bt">${title}</div><div class="bs">${SW.esc(b.exit.text || "")}</div></div>${btn}</div>`;
-    } else if (miss.length) {
-      html = `<div class="banner"><span class="bi">${ICON.lock}</span><div><div class="bt">Finish setting up Macros</div><div class="bs">${3 - miss.length} of 3 permissions allowed. Each one takes a few seconds.</div></div><button class="btn sm primary" data-action="setup">Continue setup</button></div>`;
-    }
-    if (slot.innerHTML !== html) slot.innerHTML = html;
+    const row = (k) => `<div class="need"><b>${PERM[k].name}</b><p>${PERM[k].why}</p>${S.perms[k] ? `<span class="yes">On</span>` : `<button class="key${k === miss[0] ? " main" : ""}" data-perm="${k}">Allow</button>`}</div>`;
+    html($("#setup-perms"), Object.keys(PERM).map(row).join(""));
+    html($("#perm-checks"), Object.keys(PERM).map((k) => `<div class="opt"><div><b>${PERM[k].name}</b><p>${PERM[k].why}</p></div>${S.perms[k] ? `<span class="muted">On</span>` : `<button class="key" data-perm-open="${k}">Open System Settings</button>`}</div>`).join(""));
+    $("#relaunch-note").hidden = !(askedPerm && miss.length);
+    set($("#set-badge"), miss.length ? String(miss.length) : "");
+    html($("#setup-roblox"), S.robloxInstalled === false ? `<div class="need"><b>Roblox isn't installed</b><p></p><button class="key" data-action="open-roblox">Get it</button></div>`
+      : S.roblox.running ? `<div class="need"><b>Roblox is open</b><p></p><span class="yes">Yes</span></div>`
+        : `<div class="need"><b>Roblox isn't open</b><p></p><button class="key" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open it</button></div>`);
+    renderNotices();
   }
-
   function renderHealth() {
-    const h = S.health || {};
-    const parts = [];
-    if (h.bot_mb != null) parts.push(`bot ${h.bot_mb} MB`);
-    if (h.free_pct != null) parts.push(`Mac ${h.free_pct}% free`);
-    if (h.swap_mb) parts.push(`swap ${(h.swap_mb / 1024).toFixed(1)} GB`);
-    set($("#mem-line"), parts.length ? parts.join(" · ") : "—");
+    const h = S.health || {}, parts = [];
+    if (h.bot_mb != null) parts.push(`${h.bot_mb} MB used`);
+    if (h.free_pct != null) parts.push(`${h.free_pct}% of the Mac free`);
+    $("#mem-opt").hidden = !parts.length;
+    set($("#mem-line"), parts.join(", "));
   }
 
   // ================================================================ settings
-  function getSetting(path) { return path.split(".").reduce((o, k) => (o ? o[k] : undefined), S.settings); }
-  function patchFor(path, v) {
-    const parts = path.split(".");
-    return parts.length === 1 ? { [parts[0]]: v } : { [parts[0]]: { [parts[1]]: v } };
+  const getSetting = (path) => path.split(".").reduce((o, k) => (o ? o[k] : undefined), S.settings);
+  function saveSetting(path, v) {
+    const [a, b] = path.split(".");
+    SW.post("settings", { patch: b ? { [a]: { [b]: v } } : { [a]: v } });
   }
   function renderSettings() {
     if (!S.settings) return;
-    $$("[data-set]").forEach((b) => b.classList.toggle("on", !!getSetting(b.dataset.set)));
+    $$("[data-set]").forEach((b) => { const on = !!getSetting(b.dataset.set); b.classList.toggle("on", on); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); });
     $("#cd-range").value = S.settings.countdown_s;
     set($("#cd-val"), `${S.settings.countdown_s} s`);
-    if (document.activeElement !== $("#server-link")) $("#server-link").value = SW.mine().server_link || "";
-    if (document.activeElement !== $("#setup-link")) $("#setup-link").value = SW.mine().server_link || "";
-    const cb = SW.mine().collect_below;
-    $$("#collect-seg button").forEach((b) => b.classList.toggle("active", Number(b.dataset.v) === cb));
-    set($("#key-state"), S.settings.rescue.has_key ? "A key is saved (hidden)." : "No key saved: Claude help stays off.");
+    $$("[data-link]").forEach((i) => { if (document.activeElement !== i) i.value = SW.mine().server_link || ""; });
+    $$("#collect-seg button").forEach((b) => b.classList.toggle("active", Number(b.dataset.v) === SW.mine().collect_below));
+    set($("#key-state"), S.settings.rescue.has_key ? "Your key is saved." : "");
+    $("#clear-key").hidden = !S.settings.rescue.has_key;
     $$("[data-hk-rec]").forEach((b) => { if (!b.classList.contains("rec")) set(b, hk(b.dataset.hkRec)); });
     $$("[data-hk]").forEach((k) => set(k, hk(k.dataset.hk)));
-    set($("#data-dir"), S.dataDir ? `Timers, settings, logs and debug images: ${S.dataDir}` : "");
-    set($("#g-data-dir"), S.dataDir || "");
-    set($("#about-line"), `Macros ${S.version || ""}${S.dev ? " (developer mode)" : ""}`);
-    set($("#side-version"), `v${S.version || "1.0"}`);
-    set($("#g-version"), S.version ? `${S.version}` : "");
+    set($("#data-dir"), S.dataDir || "");
+    set($("#g-data-dir"), S.dataDir || "your Library folder.");
+    set($("#side-version"), `Macros ${S.version || ""}${S.dev ? ", from source" : ""}`);
+    set($("#g-version"), S.version || "");
   }
-  function saveSetting(path, v) { SW.post("settings", { patch: patchFor(path, v) }); }
-
-  // hotkey recording
-  let rec = null;
+  function saveLink(v) {
+    v = (v || "").trim();
+    if (v && !/^https:\/\/(www\.)?roblox\.com\/share\?/.test(v)) { toast("That isn't a Roblox share link. It should start with https://www.roblox.com/share", "warn"); return false; }
+    SW.post("settings", { patch: SW.minePatch({ server_link: v }) });
+    toast(v ? "Link saved" : "Link removed");
+    return true;
+  }
+  let rec = null;                         // the hotkey being recorded
   function startRec(btn) {
     stopRec();
     rec = btn.dataset.hkRec;
-    btn.classList.add("rec");
-    btn.textContent = "Press keys…";
+    btn.classList.add("rec"); btn.textContent = "Press keys";
     set($(`#hk-err-${rec}`), "");
     SW.post("recording", { on: true });
   }
   function stopRec() {
     if (!rec) return;
     const b = $(`[data-hk-rec="${rec}"]`);
-    b.classList.remove("rec");
-    b.textContent = hk(rec);
+    b.classList.remove("rec"); b.textContent = hk(rec);
     rec = null;
     SW.post("recording", { on: false });
   }
@@ -552,211 +359,130 @@
       SW.post("hotkey", { slot: rec, code: e.code, mods });
       return;
     }
-    if (e.key === "Escape") {
-      if ($("#confirm").classList.contains("open")) $("#confirm").classList.remove("open");
-      else if ($("#guide").classList.contains("open")) closeGuide();
-    }
+    if (e.key === "Escape") $("#confirm").classList.remove("open");
   }, true);
 
-  // ================================================================== guide
+  // =================================================================== guide
   function buildGuide() {
-    const toc = $("#g-toc");
-    $$(".g-sec").forEach((s) => {
-      const a = document.createElement("a");
-      a.href = `#${s.id}`; a.dataset.target = s.id;
-      if (s.dataset.for) a.dataset.for = s.dataset.for;
-      a.innerHTML = `${ICON[s.dataset.ic] || ""}<span>${s.dataset.title}</span>`;
-      toc.appendChild(a);
-    });
-    const main = $("#g-main");
-    const io = new IntersectionObserver((ents) => {
-      ents.forEach((en) => {
-        if (en.isIntersecting) $$("#g-toc a").forEach((a) => a.classList.toggle("active", a.dataset.target === en.target.id));
-      });
-    }, { root: main, rootMargin: "-10% 0px -75% 0px" });
-    $$(".g-sec").forEach((s) => io.observe(s));
-    // figures: a mini overlay and the tile legend
-    $("#g-tiles-fig").innerHTML = `<div class="tiles" style="max-width:420px;margin:0 auto;--mc:var(--toaster)">
-      <div class="tile open"><span class="fill" style="height:100%"></span><span class="k">1</span><span class="tv">OPEN</span><span class="tl">ready</span></div>
-      <div class="tile cooking"><span class="fill" style="height:30%"></span><span class="k">2</span><span class="tv">1h03</span><span class="tl">left</span></div>
-      <div class="tile cooking target"><span class="fill" style="height:80%"></span><span class="k">3</span><span class="tv">18m</span><span class="tl">left</span></div>
-      <div class="tile loaded"><span class="fill"></span><span class="k">4</span><span class="tv">START</span><span class="tl">loaded</span></div>
-      <div class="tile unknown"><span class="fill"></span><span class="k">5</span><span class="tv">?</span><span class="tl">not read</span></div></div>
-      <div class="cap">Open · cooking · the machine it is heading to · loaded · not read yet</div>`;
-    $("#g-overlay-fig").innerHTML = `<div style="display:flex;gap:18px;align-items:center;justify-content:center">
-      <div style="width:250px;height:150px;border-radius:12px;background:linear-gradient(160deg,#4b3426,#2a1d16);position:relative;overflow:hidden;border:1px solid var(--line)">
-        <div style="position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(180deg,#a2653a,#7c4a28)"></div>
-        <div style="position:absolute;top:10px;left:50%;transform:translateX(-50%);width:58px;height:12px;border-radius:4px;background:#ff8f3a"></div>
-        <div style="position:absolute;right:8px;top:34px;width:58px;height:96px;border-radius:9px;background:rgba(22,19,28,.88);border:1px solid rgba(255,255,255,.15);box-shadow:0 6px 18px rgba(0,0,0,.5)">
-          <div style="display:flex;gap:4px;align-items:center;padding:6px 6px 4px"><span class="dot pulse" style="color:var(--good);width:5px;height:5px"></span><span style="height:4px;width:24px;border-radius:3px;background:rgba(255,255,255,.4)"></span></div>
-          ${[0, 1, 2].map((r) => `<div style="display:flex;gap:2px;padding:3px 6px">${[0, 1, 2, 3, 4].map((i) => `<span style="flex:1;height:9px;border-radius:2px;background:${(r + i) % 3 === 0 ? "var(--good)" : ["var(--toaster)", "var(--pan)", "var(--board)"][r]};opacity:${(r + i) % 3 === 0 ? 0.9 : 0.45}"></span>`).join("")}</div>`).join("")}
-          <div style="display:flex;gap:3px;padding:8px 6px 0"><span style="flex:1;height:10px;border-radius:3px;background:rgba(255,255,255,.18)"></span><span style="flex:1;height:10px;border-radius:3px;background:rgba(255,93,115,.45)"></span></div>
-        </div>
-      </div>
-      <div style="font-size:12px;color:var(--muted);max-width:260px">The overlay sits at the right edge of the game, over the paid buttons, out of the way of everything the bot does.</div></div>`;
+    $("#toc").innerHTML = $$(".text section").map((s) => `<a href="#" data-sec="${s.id}"${s.dataset.for ? ` data-for="${s.dataset.for}"` : ""}>${s.dataset.title}</a>`).join("");
+    const pg = $("#page-guide");
+    const mark = () => {
+      let on = null;
+      for (const s of $$(".text section")) if (s.offsetParent && (!on || s.offsetTop - pg.scrollTop < 120)) on = s.id;
+      $$("#toc a").forEach((a) => a.classList.toggle("active", a.dataset.sec === on));
+    };
+    pg.addEventListener("scroll", mark, { passive: true });
+    mark();
   }
-  function openGuide(id) {
-    $("#guide").classList.add("open");
-    if (id) setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 260);
-  }
-  function closeGuide() { $("#guide").classList.remove("open"); }
 
-  // ================================================================== setup
+  // =================================================================== setup
   let step = 0;
-  const STEPS = 5;
-  function openSetup(at) {
-    step = at || 0;
-    $("#setup").classList.add("open");
-    showStep(step, false);
-  }
-  function closeSetup() { $("#setup").classList.remove("open"); }
-  function showStep(n, back) {
-    $$(".slide").forEach((s) => {
-      const on = Number(s.dataset.step) === n;
-      s.classList.toggle("active", on);
-      s.classList.toggle("back", on && !!back);
-    });
-    $$("#stepper i").forEach((d, i) => { d.className = i === n ? "on" : i < n ? "done" : ""; });
-    $("#setup-back").style.visibility = n === 0 ? "hidden" : "visible";
-    const next = $("#setup-next");
-    if (n === 0) next.textContent = "Get started";
-    else if (n === 1) next.textContent = missingPerms().length ? "Continue anyway" : "Continue";
-    else if (n === STEPS - 1) next.textContent = "Done";
-    else next.textContent = "Continue";
+  const STEPS = 3;
+  function openSetup(at) { $("#setup").classList.add("open"); showStep(at || 0); }
+  function showStep(k) {
+    step = k;
+    $$(".step").forEach((s) => s.classList.toggle("active", Number(s.dataset.step) === k));
+    set($("#setup-n"), `${k + 1} of ${STEPS}`);
+    $("#setup-back").hidden = k === 0;
+    $("#setup-next").classList.toggle("main", k > 0 || !missingPerms().length);
+    set($("#setup-next"), k === STEPS - 1 ? "Done" : k === 0 && missingPerms().length ? "Later" : "Next");
   }
 
-  // ================================================================ actions
-  function act(a, el) {
-    switch (a) {
-      case "guide": openGuide(); break;
-      case "guide-close": closeGuide(); break;
-      case "setup": closeGuide(); openSetup(missingPerms().length ? 1 : 0); break;
-      case "start": SW.post("start", { mode: "normal" }); break;
-      case "test-once": SW.post("start", { mode: "once" }); go("dashboard"); break;
-      case "test-dry": SW.post("start", { mode: "dry" }); go("dashboard"); break;
-      case "pause": SW.post("pause"); break;
-      case "resume": SW.post("resume"); break;
-      case "stop": SW.post("stop"); break;
-      case "cancel": SW.post("cancel"); break;
-      case "open-roblox": SW.post("roblox", { action: "open" }); break;
-      case "join": SW.post("roblox", { action: "join" }); break;
-      case "open-data": SW.post("open", { what: "data" }); break;
-      case "open-log": SW.post("open", { what: "log" }); break;
-      case "copy-log": SW.post("copy", { text: S.logs.filter(logMatch).map((e) => `${e.t} ${e.lvl} ${e.src}: ${e.msg}`).join("\n") }); toast("Log copied.", "ok"); break;
-      case "clear-log": S.logs = []; renderLogs(); break;
-      case "overlay-reset": SW.post("overlayReset"); toast("The overlay is back in its usual spot.", "ok"); break;
-      case "save-link": saveLink($("#server-link").value); break;
-      case "setup-save-link": saveLink($("#setup-link").value); break;
-      case "save-key": {
-        const v = $("#api-key").value.trim();
-        if (!v) { toast("Paste your Anthropic API key first.", "warn"); break; }
-        SW.post("settings", { patch: { rescue: { api_key: v } } });
-        $("#api-key").value = ""; toast("API key saved.", "ok"); break;
-      }
-      case "clear-key": SW.post("settings", { patch: { rescue: { api_key: "", enabled: false } } }); toast("API key removed.", "ok"); break;
-      case "reset-routes": confirmBox("Forget learned routes?", "Sandwicher forgets the walk to each machine and its camera calibration, and learns them again as it plays.", "Forget", () => SW.post("reset", { what: "routes" })); break;
-      case "reset-timers": confirmBox("Forget machine timers?", "Every machine shows \"?\" until the bot reads it again at the next start.", "Forget", () => SW.post("reset", { what: "timers" })); break;
-      case "relaunch": SW.post("relaunch"); break;
-      case "confirm-yes": $("#confirm").classList.remove("open"); if (cfYes) cfYes(); cfYes = null; break;
-      case "confirm-no": $("#confirm").classList.remove("open"); cfYes = null; break;
-    }
+  // ================================================================= actions
+  const ACT = {
+    setup: () => openSetup(0),
+    "test-once": () => { SW.post("start", { mode: "once" }); go("dashboard"); },
+    "test-dry": () => { SW.post("start", { mode: "dry" }); go("dashboard"); },
+    stop: () => SW.post("stop"),
+    "open-roblox": () => SW.post("roblox", { action: "open" }),
+    join: () => SW.post("roblox", { action: "join" }),
+    "open-data": () => SW.post("open", { what: "data" }),
+    "open-log": () => SW.post("open", { what: "log" }),
+    "see-log": () => { go("activity"); showTab("log"); },
+    "copy-log": () => { SW.post("copy", { text: S.logs.filter(logMatch).map((e) => `${e.t} ${e.lvl} ${e.src}: ${e.msg}`).join("\n") }); toast("Copied"); },
+    "clear-log": () => { S.logs = []; renderLogs(); },
+    "overlay-reset": () => { SW.post("overlayReset"); toast("It's back at the right edge"); },
+    "save-key": () => {
+      const v = $("#api-key").value.trim();
+      if (!v) { toast("Paste your Anthropic key first", "warn"); return; }
+      SW.post("settings", { patch: { rescue: { api_key: v } } });
+      $("#api-key").value = ""; toast("Key saved");
+    },
+    "clear-key": () => { SW.post("settings", { patch: { rescue: { api_key: "", enabled: false } } }); toast("Key removed"); },
+    "reset-routes": () => ask("Forget the learned walks?", "Sandwicher also forgets its camera settings. It takes a while to learn them all again.", "Forget them", () => SW.post("reset", { what: "routes" })),
+    "reset-timers": () => ask("Forget the timers?", "Sandwicher reads all 15 machines again at the next start.", "Forget them", () => SW.post("reset", { what: "timers" })),
+    relaunch: () => SW.post("relaunch"),
+    "confirm-yes": () => { $("#confirm").classList.remove("open"); const f = cfYes; cfYes = null; if (f) f(); },
+    "confirm-no": () => { $("#confirm").classList.remove("open"); cfYes = null; },
+  };
+  function showTab(t) {
+    $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+    $("#tab-timeline").hidden = t !== "timeline"; $("#tab-log").hidden = t !== "log";
+    if (t === "log") scrollLogEnd(true);
   }
-  function saveLink(v) {
-    v = (v || "").trim();
-    if (v && !/^https:\/\/(www\.)?roblox\.com\/share\?/.test(v)) { toast("That doesn't look like a Roblox share link (https://www.roblox.com/share?code=…).", "warn"); return; }
-    SW.post("settings", { patch: SW.minePatch({ server_link: v }) });
-    toast(v ? "Private server link saved." : "Private server link removed.", "ok");
-  }
-
   function wire() {
+    const on = (sel, fn) => ({ sel, fn });
+    const CLICKS = [
+      on(".nav button", (b) => go(b.dataset.page)),
+      on("[data-macro-key]", (b) => chooseMacro(b.dataset.macroKey)),
+      on("[data-goto]", (b) => go(b.dataset.goto)),
+      on("[data-sec]", (b) => document.getElementById(b.dataset.sec).scrollIntoView({ behavior: "smooth" })),
+      on("[data-save-link]", (b) => saveLink($(`#${b.dataset.saveLink}`).value)),
+      on("[data-set]", (b) => {
+        const path = b.dataset.set, v = !getSetting(path);
+        b.classList.toggle("on", v);
+        if (path === "rescue.enabled" && v && !S.settings.rescue.has_key) toast("It needs your Anthropic key, below", "warn");
+        saveSetting(path, v);
+      }),
+      on("[data-hk-rec]", (b) => (rec === b.dataset.hkRec ? stopRec() : startRec(b))),
+      on("[data-perm]", (b) => { askedPerm = true; SW.post("perm", { action: "request", which: b.dataset.perm }); renderChecks(); }),
+      on("[data-perm-open]", (b) => SW.post("perm", { action: "open", which: b.dataset.permOpen })),
+      on("#collect-seg button", (b) => { SW.post("settings", { patch: SW.minePatch({ collect_below: Number(b.dataset.v) }) }); $$("#collect-seg button").forEach((x) => x.classList.toggle("active", x === b)); }),
+      on("#log-lvl button", (b) => { logLvl = b.dataset.l; $$("#log-lvl button").forEach((x) => x.classList.toggle("active", x === b)); renderLogs(); }),
+      on("#tabs button", (b) => showTab(b.dataset.tab)),
+      on("[data-action]", (b) => ACT[b.dataset.action]()),
+    ];
     document.addEventListener("click", (e) => {
-      const nav = e.target.closest(".nav-item");
-      if (nav) { go(nav.dataset.page); return; }
-      const mk = e.target.closest("[data-macro-key]");
-      if (mk) { chooseMacro(mk.dataset.macroKey); return; }
-      const gt = e.target.closest("[data-goto]");
-      if (gt) { e.preventDefault(); go(gt.dataset.goto); return; }
-      const anchor = e.target.closest("a[href]");
-      if (anchor) {
-        e.preventDefault();
-        const href = anchor.getAttribute("href");
-        if (href.startsWith("#")) openGuide(href.slice(1));
-        else if (/^https?:/.test(href)) SW.post("open", { what: "url", url: href });
-        return;
-      }
-      const sw = e.target.closest("[data-set]");
-      if (sw) {
-        const path = sw.dataset.set, v = !getSetting(path);
-        sw.classList.toggle("on", v);
-        if (path === "rescue.enabled" && v && !S.settings.rescue.has_key) toast("Add your Anthropic API key below for Claude help to work.", "info");
-        saveSetting(path, v); return;
-      }
-      const hb = e.target.closest("[data-hk-rec]");
-      if (hb) { if (rec === hb.dataset.hkRec) stopRec(); else startRec(hb); return; }
-      const pb = e.target.closest("[data-perm]");
-      if (pb) { askedPerm = true; SW.post("perm", { action: "request", which: pb.dataset.perm }); renderChecks(); return; }
-      const po = e.target.closest("[data-perm-open]");
-      if (po) { SW.post("perm", { action: "open", which: po.dataset.permOpen }); return; }
-      const sg = e.target.closest("#collect-seg button");
-      if (sg) { SW.post("settings", { patch: SW.minePatch({ collect_below: Number(sg.dataset.v) }) }); $$("#collect-seg button").forEach((b) => b.classList.toggle("active", b === sg)); return; }
-      const lv = e.target.closest("#log-lvl button");
-      if (lv) { logLvl = lv.dataset.l; $$("#log-lvl button").forEach((b) => b.classList.toggle("active", b === lv)); renderLogs(); return; }
-      const tab = e.target.closest(".tab");
-      if (tab) {
-        $$(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-        $("#tab-timeline").style.display = tab.dataset.tab === "timeline" ? "" : "none";
-        $("#tab-log").style.display = tab.dataset.tab === "log" ? "" : "none";
-        if (tab.dataset.tab === "log") scrollLogEnd(true);
-        return;
-      }
-      const a = e.target.closest("[data-action]");
-      if (a) { e.preventDefault(); act(a.dataset.action, a); }
+      if (e.target.closest("a")) e.preventDefault();
+      for (const c of CLICKS) { const el = e.target.closest(c.sel); if (el) { c.fn(el); return; } }
     });
-    $("#big-btn").addEventListener("click", () => {
-      if (S.bot.phase === "idle" && missingPerms().length) { openSetup(1); return; }
-      SW.post("toggle");
-    });
+    $("#big-btn").addEventListener("click", () => (S.bot.phase === "idle" && missingPerms().length ? openSetup(0) : SW.post("toggle")));
     $("#cd-range").addEventListener("input", (e) => set($("#cd-val"), `${e.target.value} s`));
     $("#cd-range").addEventListener("change", (e) => saveSetting("countdown_s", Number(e.target.value)));
     $("#log-q").addEventListener("input", (e) => { logQ = e.target.value.trim().toLowerCase(); renderLogs(); });
-    $("#server-link").addEventListener("keydown", (e) => { if (e.key === "Enter") saveLink(e.target.value); });
+    $$("[data-link]").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") saveLink(i.value); }));
     $("#setup-next").addEventListener("click", () => {
-      if (step === STEPS - 1) { closeSetup(); SW.post("onboarded"); go("dashboard"); return; }
-      if (step === 2 && $("#setup-link").value.trim() !== (SW.mine().server_link || "")) saveLink($("#setup-link").value);
-      step += 1; showStep(step, false);
+      if (step === 1 && $("#setup-link").value.trim() !== (SW.mine().server_link || "") && !saveLink($("#setup-link").value)) return;
+      if (step < STEPS - 1) { showStep(step + 1); return; }
+      $("#setup").classList.remove("open"); SW.post("onboarded"); go("dashboard");
     });
-    $("#setup-back").addEventListener("click", () => { if (step > 0) { step -= 1; showStep(step, true); } });
+    $("#setup-back").addEventListener("click", () => showStep(Math.max(0, step - 1)));
   }
 
-  // ============================================================= messages
-  function renderAll() {
-    renderMacros(); renderSettings(); renderHero(); renderNow(); renderStats(); renderMachines(); renderChecks(); renderBanner(); renderHealth();
-  }
+  // ================================================================ messages
+  function render() { renderMacros(); renderHero(); renderBoard(); }
   SW.on("init", () => {
-    renderAll(); renderTimeline(); renderLogs();
-    seenErrors = 0; $("#act-badge").classList.remove("on");
-    go(page === "machines" && S.macro !== "sandwicher" ? "dashboard" : page);
+    cdShown = null; shown = {}; $("#figs")._sig = null;
+    render(); renderSettings(); renderChecks(); renderHealth(); renderTimeline(); renderLogs();
+    seenErrors = 0; set($("#act-badge"), "");
+    go(page);
     $("#app").classList.add("ready");
-    if (S.settings && !S.settings.onboarded && !greeted) { greeted = true; setTimeout(() => openSetup(0), 450); }
+    if (S.settings && !S.settings.onboarded && !greeted) { greeted = true; setTimeout(() => openSetup(0), 350); }
   });
-  SW.on("bot", () => { renderMacros(); renderHero(); renderNow(); renderStats(); renderMachines(); renderBanner(); });
-  SW.on("status", () => { renderHero(); renderNow(); renderStats(); renderMachines(); });
-  SW.on("state", () => { renderStats(); renderMachines(); renderNow(); });
-  SW.on("perms", () => { renderChecks(); renderHero(); renderBanner(); if (step === 1) showStep(1); });
+  SW.on("bot", () => { render(); renderNotices(); });
+  SW.on("status", render);
+  SW.on("state", render);
+  SW.on("perms", () => { renderChecks(); renderHero(); if (step === 0) showStep(0); });
   SW.on("roblox", () => { renderChecks(); renderHero(); });
-  SW.on("tap", () => renderChecks());
-  SW.on("health", () => renderHealth());
+  SW.on("tap", renderChecks);
+  SW.on("health", renderHealth);
   SW.on("settings", () => { renderSettings(); renderChecks(); renderHero(); });
-  SW.on("timeline", (e) => addTimeline(e));
-  SW.on("logs", (list) => addLogs(list));
+  SW.on("timeline", addTimeline);
+  SW.on("logs", addLogs);
   SW.on("toast", (d) => toast(d.text, d.kind));
   SW.on("askMacro", (d) => chooseMacro(d.key));
-  SW.on("needSetup", () => openSetup(1));
-  SW.on("show", (d) => {
-    if (d.page === "guide") openGuide();
-    else if (d.page === "about") openGuide("g-about");
-    else { closeGuide(); go(d.page); }
-  });
+  SW.on("needSetup", () => openSetup(0));
+  SW.on("show", (d) => (d.page === "about" ? go("guide", "g-about") : go(d.page)));
   SW.on("hotkeyResult", (d) => {
     const b = $(`[data-hk-rec="${d.slot}"]`);
     if (!b) return;
@@ -770,21 +496,12 @@
     b.classList.remove("rec");
     SW.post("recording", { on: false });
     b.textContent = hk(d.slot);
-    b.classList.add("ok"); setTimeout(() => b.classList.remove("ok"), 1200);
-    toast(`Hotkey set to ${hk(d.slot)}.`, "ok");
   });
 
-  // ================================================================= start
-  icons(document);
-  buildMachines();
+  buildBoard();
   buildGuide();
-  icons($("#g-toc"));
   wire();
-  setInterval(() => { renderStats(); renderMachines(); renderNow(); tickCountdown(); }, 1000);
+  setInterval(render, 1000);
   setInterval(tickCountdown, 200);
-  setInterval(refreshAgo, 30000);
   SW.post("ready");
-  if (!window.webkit) {                              // opened in a plain browser: demo data
-    setTimeout(() => SW.recv({ kind: "init", data: { version: "2.0.0", macro: "sandwicher", macros: [{ key: "sandwicher", name: "Sandwicher", game: "My Giant Sandwich", ready: true }, { key: "rollcall", name: "Rollcall", game: "Build an Army!", ready: false }], settings: { onboarded: true, hotkeys: {}, countdown_s: 3, auto_pause: true, overlay: { enabled: true }, notifications: true, sounds: true, macro: "sandwicher", macros: { sandwicher: { server_link: "", collect_below: 1e15 }, rollcall: { server_link: "" } }, rescue: { enabled: false, has_key: false }, auto_restart: true, verbose: false }, perms: { screen: true, accessibility: true, input: true }, roblox: { running: true, fullscreen: true }, bot: { phase: "idle" }, status: {}, state: {}, logs: [], timeline: [], hotkeys: { toggle: "⌃⌥P", stop: "⌃⌥Q" }, robloxInstalled: true, tapOk: true, screen: { ok: true } } }), 50);
-  }
 })();

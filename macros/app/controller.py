@@ -200,7 +200,7 @@ class Controller:
         flags = bot_flags(self.settings, self.mode, self.macro)
         if not self.proc.start(self.macro, flags):
             self.phase = "idle"
-            self.ui.toast("The bot could not be started. See Activity for details.", "error")
+            self.ui.toast(f"{self.name} couldn't start. The log in Activity says why.", "error")
             self.push_bot()
             return
         now = self.clock()
@@ -310,7 +310,7 @@ class Controller:
         hk[slot] = {"code": code, "mods": mods}
         self.update_settings({"hotkeys": hk})
         if self.proc.running:
-            self.ui.toast("New hotkey saved. The bot picks it up the next time it starts.", "info")
+            self.ui.toast(f"Saved. {self.name} uses it from the next start.", "info")
         return None
 
     def reset(self, what: str):
@@ -318,7 +318,7 @@ class Controller:
         if self.macro != "sandwicher":
             return
         if self.proc.running:
-            self.ui.toast("Stop the bot first.", "error")
+            self.ui.toast(f"Stop {self.name} first.", "error")
             return
         p = self._state_path()
         try:
@@ -342,8 +342,8 @@ class Controller:
         os.replace(tmp, p)
         self._read_state_file()
         self.ui.send("state", self.state_file)
-        self.ui.toast({"routes": "Learned routes and camera calibration cleared.",
-                       "timers": "Machine timers cleared: the bot reads them again at the next start.",
+        self.ui.toast({"routes": "Walks and camera settings forgotten.",
+                       "timers": "Timers forgotten.",
                        "all": "Learned data cleared."}.get(what, "Done."), "ok")
 
     # ============================================================ main tick
@@ -507,7 +507,7 @@ class Controller:
             why = "Stopped" if self.user_stop else (f"Stopped: {self.stop_reason}" if self.stop_reason else "Finished")
             self._event("session", text=why)
             if not self.user_stop and self.mode == "normal":
-                self.ui.mac_notify(f"{self.name} stopped", self.stop_reason or "The bot stopped by itself.")
+                self.ui.mac_notify(f"{self.name} stopped", self.stop_reason or "It stopped by itself.")
             self.ui.play("Bottle")
         elif code == EXIT_STUCK:
             text = f"Stopped to be safe: {self.stop_reason or 'it kept failing'}. Check Roblox, then press Start."
@@ -515,23 +515,23 @@ class Controller:
             self._event("crash", text=text)
             self.ui.mac_notify(f"{self.name} stopped", text)
         elif code == EXIT_SETUP:
-            self._event("crash", text=self.exit_info.get("text") or "The bot could not start.")
+            self._event("crash", text=self.exit_info.get("text") or f"{self.name} couldn't start.")
         elif memory:
             self.memory_restarts = [t for t in self.memory_restarts if now - t < 3600]
             if self.memory_restarts or not self.settings["auto_restart"]:
-                text = ("The bot used too much memory again, so it stays stopped. "
+                text = (f"{self.name} used too much memory again, so it stays stopped. "
                         "Press Start to run it again; if this repeats, send the log to the developer.")
                 self.exit_info.update(error="memory", text=text)
                 self._event("crash", text=text)
                 self.ui.mac_notify(f"{self.name} stopped", text)
             else:
                 self.memory_restarts.append(now)
-                text = "The bot was using too much memory, so it is starting fresh."
+                text = f"{self.name} was using too much memory, so it's starting fresh."
                 self.exit_info.update(error="memory", text=text)
                 self._event("crash", text=text)
                 restart_in = 15
         else:
-            text = self.exit_info.get("text") or f"The bot quit unexpectedly (code {code})."
+            text = self.exit_info.get("text") or f"{self.name} crashed (code {code})."
             self._event("crash", text=text)
             self.restarts = [t for t in self.restarts if now - t < 1800]
             self.quick_crashes = self.quick_crashes + 1 if ran < 90 else 0
@@ -543,7 +543,7 @@ class Controller:
                 why = ("it crashed twice right after starting" if self.quick_crashes >= 2 else
                        "it quit unexpectedly 3 times within 30 minutes" if self.settings["auto_restart"] else
                        "automatic restarts are off")
-                self.exit_info.update(error="crash", text=f"The bot stays stopped: {why}. Press Start to try again.")
+                self.exit_info.update(error="crash", text=f"It stays stopped: {why}. Press Start to try again.")
                 self.ui.mac_notify(f"{self.name} stopped", self.exit_info["text"])
         if restart_in is not None:
             short = sysmon.mac_is_short_of_memory()
@@ -553,7 +553,7 @@ class Controller:
             else:
                 self.phase = "countdown"
                 self.countdown = {"end": now + restart_in, "action": "restart", "total": restart_in}
-                self.ui.toast(f"{self.exit_info.get('text') or 'The bot quit unexpectedly.'} "
+                self.ui.toast(f"{self.exit_info.get('text') or self.name + ' crashed.'} "
                               f"Restarting in {restart_in} s.", "warn")
         self.user_stop = False
         self.killed_for_memory = False

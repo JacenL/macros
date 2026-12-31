@@ -30,7 +30,7 @@ DEFAULTS: dict = {
     "macros": {                       # each macro's own; server_link: a private server's share link
         "sandwicher": {"server_link": "",
                        "collect_below": 1e15},      # walk to the Collect pad only below this balance (1 Qa)
-        "rollcall": {"server_link": ""},
+        "platooner": {"server_link": ""},
     },
 }
 

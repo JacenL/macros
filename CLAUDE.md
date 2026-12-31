@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Macros**: a macOS app that houses macros for Roblox games. One runs at a time (there is one screen, one mouse, one Roblox).
 - `macros/` is the shared core: screen, input, Roblox, settings, status, the bot runner and the app.
-- Each game has its own package. `macros/registry.py` lists them; Sandwicher (`macros/sandwich/`), and Rollcall for *Build an Army!*, which is not built yet: with an empty `module` the app says so and never starts it.
+- Each game has its own package. `macros/registry.py` lists them; Sandwicher (`macros/sandwich/`), and Platooner for *Build an Army!*, which is not built yet: with an empty `module` the app says so and never starts it.
 - See `docs/STATUS.md` for where the work stands.
 
 **Sandwicher** plays *My Giant Sandwich*. It keeps 15 machines cooking:
@@ -181,9 +181,10 @@ Paths below are in `macros/` (the shared core) unless they are Sandwicher's own:
   - `hotkeys.py`: a listen-only event tap for hotkeys and the user's real pointer.
   - `perms.py`: the three permissions.
   - The sidebar chooses the macro (`Controller.select_macro`, remembered in `settings.json`). While one runs, the page asks first; the switch follows once the bot has really ended. Each macro keeps its own timeline, log and session.
-  - Page parts of one macro carry `data-for="<key>"`; `body[data-macro]` hides the others and sets the accent (`--ac*` in both CSS files). Logos: `SW.MACRO_ART`, the app's own `SW.LOGO`.
+  - Page parts of one macro carry `data-for="<key>"`; `body[data-macro]` hides the others and sets the colours (`--band`, `--main` in both CSS files). Logos: `SW.MACRO_ART`, the app's own `SW.LOGO`.
+  - Read `docs/DESIGN.md` before any UI or text change: no cards, gradients or glow, keys that press down, plain words.
   - The app's name must be in `roblox._NEVER_BLOCKERS`, or its own windows count as a dialog over the game.
-  - `web/`: the pages (`index.html` with the user guide and setup flow, `overlay.html`, shared `common.js`).
+  - `web/`: the pages (`index.html` with the guide and setup, `overlay.html`, shared `common.js`).
     - `SW.now` is the Mac's clock, uncorrected. A skew taken from each message made every countdown run behind the game when a hidden window delivered messages late.
 - **Packaging (`packaging/`):**
   - `entry.py`: entry point; `--bot <key>` runs that macro's bot, `--selftest` checks the bundle.

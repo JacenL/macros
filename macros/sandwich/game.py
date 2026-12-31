@@ -453,7 +453,7 @@ class Game:
             if pw.x_point is None:
                 self.ctl.stop("purchase window open but its X could not be located safely -- "
                               "close it yourself (click the X, NOT Buy)")
-                notify("STOPPED: a Robux purchase window is open and the bot could not find its X. "
+                notify("STOPPED: a Robux purchase window is open and its X could not be found. "
                        "Close it yourself with the X (never Buy).")
                 self.ctl.check()
             xp, yp = self.px_to_pts(fr, *pw.x_point)
@@ -2528,7 +2528,7 @@ class Game:
             if tries >= 3:
                 # keep it out of the way (counted busy) and say so once
                 self.pending[machine].discard(k)
-                notify(f"The {machine} {k + 1} is loaded but the bot could not start it: please click its "
+                notify(f"The {machine} {k + 1} is loaded but would not start: please click its "
                        f"{food.start_sign.split()[-1].lower()}.")
                 continue
             self._pending_tries[(machine, k)] = tries + 1

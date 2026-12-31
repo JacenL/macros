@@ -37,8 +37,8 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
                                   "purchase window X", "Reconnect"}),
                 masked={"Trash": (0.42, 0.90, 0.58, 1.00)}),
           ("SANDWICHER_SERVER_LINK", "ROBLOX_SERVER_LINK"), ("SANDWICH",)),
-    Macro("rollcall", "Rollcall", "Build an Army!", 85665362410523, "", {"normal": ((), "Started")},
+    Macro("platooner", "Platooner", "Build an Army!", 85665362410523, "", {"normal": ((), "Started")},
           Allow(keys=frozenset(), prompts=frozenset(), clicks=frozenset()),
-          ("ROLLCALL_SERVER_LINK", "PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
-          ("ROLLCALL", "PLATOON", "ARMY")),
+          ("PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
+          ("PLATOON", "ARMY")),
 )}

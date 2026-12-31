@@ -5,7 +5,7 @@
 
 Two windows, both web pages (``web/``) in WKWebViews:
 
-* the main window -- dashboard, machines, activity, settings, user guide, setup;
+* the main window -- what is happening now, activity, settings, guide, setup;
 * the in-game overlay -- a small panel at the side of the screen that floats over
   full-screen Roblox while the bot runs. It never takes keyboard focus, macOS
   leaves it out of screenshots (the bot never sees it), and it only takes clicks
@@ -146,7 +146,7 @@ class AppDelegate(NSObject):
         _safe(self.app.choose_macro)(list(MACROS)[sender.tag()])
 
     def showPage_(self, sender):
-        page = ["dashboard", "machines", "activity", "settings"][max(0, min(3, sender.tag()))]
+        page = ["dashboard", "activity", "settings"][max(0, min(2, sender.tag()))]
         _safe(self.app.show_page)(page)
 
     def showGuide_(self, sender):
@@ -176,8 +176,6 @@ class AppDelegate(NSObject):
             on = list(MACROS)[item.tag()] == c.macro
             item.setState_(1 if on else 0)
             return c.phase != "stopping"
-        elif a == "showPage:" and item.tag() == 1:
-            return c.macro == "sandwicher"           # the Machines page is its own
         return True
 
 
@@ -228,9 +226,8 @@ class MacrosApp:
             return 1
         NSApp().activateIgnoringOtherApps_(True)
         alert = NSAlert.alloc().init()
-        alert.setMessageText_(f"Stop the bot and quit {TITLE}?")
-        alert.setInformativeText_("The bot is still running. It lets go of every key and saves its "
-                                  f"progress before {TITLE} quits.")
+        alert.setMessageText_(f"Stop {self.ctrl.name} and quit?")
+        alert.setInformativeText_("It lets go of every key and saves its timers first.")
         alert.addButtonWithTitle_("Stop & Quit")
         alert.addButtonWithTitle_("Cancel")
         if alert.runModal() != 1000:
@@ -290,8 +287,6 @@ class MacrosApp:
         win.setToolbarStyle_(3)                         # unified: a tall title bar, traffic lights inset
         win.setTitlebarSeparatorStyle_(1)               # none
         win.setMinSize_(NSMakeSize(920, 640))
-        win.setAppearance_(NSAppearance.appearanceNamed_(DARK))
-        win.setBackgroundColor_(NSColor.colorWithSRGBRed_green_blue_alpha_(0.06, 0.055, 0.075, 1.0))
         win.setReleasedWhenClosed_(False)
         win.setDelegate_(self.delegate)
         fx = NSVisualEffectView.alloc().initWithFrame_(win.contentView().bounds())
@@ -331,7 +326,7 @@ class MacrosApp:
         fx.setMaterial_(13)                             # HUD window
         fx.setBlendingMode_(0)
         fx.setState_(1)
-        fx.setMaskImage_(_rounded_mask(16))
+        fx.setMaskImage_(_rounded_mask(7))
         fx.setAutoresizingMask_(2 | 16)
         panel.setContentView_(fx)
         web = self._web("overlay", fx.bounds(), cls=FirstMouseWebView)
@@ -754,7 +749,7 @@ class MacrosApp:
         for i, m in enumerate(MACROS.values()):
             add(bot, m.name, "chooseMacro:", str(i + 1), cmd | NSEventModifierFlagOption, tag=i)
         view = submenu("View")
-        for i, name in enumerate(("Dashboard", "Machines", "Activity", "Settings")):
+        for i, name in enumerate(("Now", "Activity", "Settings")):
             add(view, name, "showPage:", str(i + 1), tag=i)
         view.addItem_(NSMenuItem.separatorItem())
         add(view, "Show In-Game Overlay", "toggleOverlay:")
@@ -766,7 +761,7 @@ class MacrosApp:
         win.addItem_(NSMenuItem.separatorItem())
         add(win, "Bring All to Front", "arrangeInFront:", target=NSApp())
         hlp = submenu("Help")
-        add(hlp, f"{TITLE} User Guide", "showGuide:", "?")
+        add(hlp, f"{TITLE} Guide", "showGuide:", "?")
         NSApp().setMainMenu_(bar)
         NSApp().setWindowsMenu_(win)
         NSApp().setHelpMenu_(hlp)

@@ -480,7 +480,7 @@ class Bot(BaseBot):
     def _apply_rescue(self, action: str):
         if action == "stop_and_alert":
             self.ctl.stop("rescue advisor asked for a human")
-            notify("STOPPED: the bot could not recover by itself. Please check Roblox.")
+            notify("STOPPED: it couldn't find its way back. Check Roblox.")
             return
         g = self.game
         # Claude looked at an older picture: a purchase window open now comes first

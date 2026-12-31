@@ -32,35 +32,20 @@ def logo_svg() -> str:
 
 ICON_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:transparent;width:512px;height:512px;overflow:hidden}
-.plate{position:absolute;left:50px;top:50px;width:412px;height:412px;border-radius:92px;
-  background:radial-gradient(130% 100% at 28% 12%,#6a4a86 0%,#33233f 42%,#170f20 100%);
-  box-shadow:0 12px 22px rgba(0,0,0,.32),inset 0 2px 0 rgba(255,255,255,.16),inset 0 -14px 34px rgba(0,0,0,.4)}
-.glow{position:absolute;left:96px;top:170px;width:320px;height:240px;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,176,72,.42),rgba(255,176,72,0))}
-.logo{position:absolute;left:96px;top:92px;width:320px;height:320px;filter:drop-shadow(0 14px 16px rgba(0,0,0,.45))}
-.logo svg{width:320px;height:320px}
-.shine{position:absolute;left:50px;top:50px;width:412px;height:206px;border-radius:92px 92px 0 0;
-  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0))}
-</style></head><body><div class="plate"></div><div class="glow"></div><div class="shine"></div>
-<div class="logo">LOGO</div></body></html>"""
+.plate{position:absolute;left:50px;top:50px;width:412px;height:412px;border-radius:92px;background:#f2b632;
+  box-shadow:0 8px 14px rgba(0,0,0,.28)}
+.logo svg{position:absolute;left:106px;top:108px;width:300px;height:300px}
+</style></head><body><div class="plate"></div><div class="logo">LOGO</div></body></html>"""
 
 DMG_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;width:600px;height:400px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-body{background:radial-gradient(120% 90% at 50% 0%,#fffaf2 0%,#fdebd5 60%,#f8dcc0 100%)}
-.top{position:absolute;top:26px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:10px}
-.top svg{width:34px;height:34px}
-.top b{font-size:22px;letter-spacing:-.02em;color:#2b1d14}
-.arrow{position:absolute;left:236px;top:168px;width:128px;height:44px}
-.hint{position:absolute;top:286px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#5a3c28}
-.note{position:absolute;bottom:20px;left:40px;right:40px;text-align:center;font-size:11px;line-height:1.45;color:#8a6a55}
+html,body{margin:0;width:600px;height:400px;overflow:hidden;background:#fff;color:#241a10;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+.top{height:84px;background:#f2b632;display:flex;align-items:center;padding-left:34px;font:700 25px/1 Futura,"Avenir Next",sans-serif}
+.arrow{position:absolute;left:252px;top:172px;width:96px;height:36px}
+.note{position:absolute;bottom:22px;left:34px;right:34px;font-size:12px;line-height:1.45;color:#6d6358}
 </style></head><body>
-<div class="top">LOGO<b>Macros</b></div>
-<svg class="arrow" viewBox="0 0 128 44">
-<path d="M6 22h100" stroke="#ff9a45" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.1 13"/>
-<path d="M98 8l18 14-18 14" fill="none" stroke="#ff6a45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<div class="hint">Drag Macros into Applications</div>
-<div class="note">First time you open it: if macOS says it can't verify the app, go to<br>
-System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</div>
+<div class="top">Drag Macros into Applications</div>
+<svg class="arrow" viewBox="0 0 96 36"><path d="M0 13h62V0l34 18-34 18V23H0z" fill="#cf321b"/></svg>
+<div class="note">If macOS won't open it the first time: System Settings, Privacy &amp; Security, then Open Anyway at the bottom.</div>
 </body></html>"""
 
 

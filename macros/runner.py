@@ -311,7 +311,7 @@ class BaseBot:
         log.warning("a dialog (%s) covers Roblox: waiting until it is answered", owner)
         self.status.set(blocked=owner)
         self.status.activity("Waiting: a macOS dialog is covering Roblox",
-                             detail="Answer it yourself: clicking it does not pause the bot, and it carries on by itself.")
+                             detail="Answer the dialog. Clicking it doesn't pause anything.")
         if time.time() - self._dialog_notified > 600:
             # once in a while only: a notification puts up windows of its own
             self._dialog_notified = time.time()

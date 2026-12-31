@@ -423,18 +423,18 @@ def test_a_flood_of_messages_never_holds_the_window(ctl):
 # ------------------------------------------------------------- choosing a macro
 def test_switching_macros_when_nothing_runs(ctl):
     ctl.timeline.append({"t": 1, "kind": "session", "text": "Started"})
-    ctl.select_macro("rollcall")
-    assert ctl.macro == "rollcall" and "init" in ctl.ui.sent and not ctl.timeline
-    assert S.load()["macro"] == "rollcall"                            # remembered
-    assert ctl.init_payload()["macro"] == "rollcall"
+    ctl.select_macro("platooner")
+    assert ctl.macro == "platooner" and "init" in ctl.ui.sent and not ctl.timeline
+    assert S.load()["macro"] == "platooner"                            # remembered
+    assert ctl.init_payload()["macro"] == "platooner"
     ctl.select_macro("nosuch")
-    assert ctl.macro == "rollcall"
+    assert ctl.macro == "platooner"
     ctl.select_macro("sandwicher")
     assert [e["text"] for e in ctl.timeline] == ["Started"]           # its own timeline is back
 
 
 def test_a_macro_that_is_not_built_never_starts(ctl):
-    ctl.select_macro("rollcall")
+    ctl.select_macro("platooner")
     ctl.start()
     ctl.toggle()                                                      # (the hotkey)
     _advance(ctl, 10)
@@ -446,9 +446,9 @@ def test_switching_asks_to_stop_the_running_macro_first(ctl):
     _advance(ctl, 3.1)
     ctl.proc.on_status({"state": "running"})
     ctl.tick()
-    ctl.select_macro("rollcall")                                      # not agreed to: only told
+    ctl.select_macro("platooner")                                      # not agreed to: only told
     assert ctl.macro == "sandwicher" and ctl.phase == "running" and not ctl.proc.stopped
-    ctl.select_macro("rollcall", stop=True)
+    ctl.select_macro("platooner", stop=True)
     assert ctl.proc.stopped == 1 and ctl.macro == "sandwicher"        # it is still ending
     ctl.tick()
     assert ctl.macro == "sandwicher"
@@ -456,13 +456,13 @@ def test_switching_asks_to_stop_the_running_macro_first(ctl):
     ctl.proc.on_exit(0)
     ctl.tick()
     ctl.tick()
-    assert ctl.phase == "idle" and ctl.macro == "rollcall"
+    assert ctl.phase == "idle" and ctl.macro == "platooner"
 
 
 def test_the_macro_is_not_changed_through_a_settings_patch(ctl):
-    ctl.update_settings({"macro": "rollcall", "macros": {"rollcall": {"server_link": "x"}}})
+    ctl.update_settings({"macro": "platooner", "macros": {"platooner": {"server_link": "x"}}})
     assert ctl.macro == "sandwicher"
-    assert ctl.settings["macros"]["rollcall"]["server_link"] == "x"
+    assert ctl.settings["macros"]["platooner"]["server_link"] == "x"
     assert ctl.settings["macros"]["sandwicher"]["server_link"] == ""
 
 
