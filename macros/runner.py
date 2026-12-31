@@ -110,6 +110,7 @@ class BaseBot:
     name = "The macro"
     wait_errors: tuple = ()         # exceptions of the macro's own, handed to on_wait_error
     guard_args: dict = {}           # RunawayGuard's limits, if its steps are shorter
+    watch_note = ""                 # said when a dry run starts, if it presses nothing
 
     def _on_state(self, msg: str):
         if self.args.app:
@@ -167,7 +168,8 @@ class BaseBot:
         if not self.args.app:
             console.start(self.ctl)
             print("\nRunning. " + console.HELP + "\n(also: Control+Option+P pause/resume, Control+Option+Q quit)\n")
-            notify(f"{self.name} started. Touching the trackpad pauses it; resume with Control+Option+P.", sound=False)
+            notify(self.args.dry_run and self.watch_note
+                   or f"{self.name} started. Touching the trackpad pauses it; resume with Control+Option+P.", sound=False)
         if self.args.dry_run:
             try:
                 self.game.ensure_focus()

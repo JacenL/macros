@@ -18,6 +18,7 @@ from .. import roblox, settings
 from ..capture import screen_points
 from ..errors import NeedRecovery, ScreenBlocked
 from ..inputs import Controller, InputMonitor, Inputs, NotFocused, Paused, Stopped
+from ..notify import notify
 from ..registry import MACROS
 from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
 from . import config
@@ -26,6 +27,7 @@ from .reading import TROOPS
 from .tally import Tally
 
 log = logging.getLogger("bot")
+WATCH_S = 300.0                            # a dry run ends after this long without a new roll
 
 
 def full_name(troop: str, version: str) -> str:
@@ -35,6 +37,7 @@ def full_name(troop: str, version: str) -> str:
 class Bot(BaseBot):
     name = "Platooner"
     guard_args = {"span_s": 40.0}          # a roll takes about 4 s, whatever happens
+    watch_note = "Platooner is watching. It presses nothing: roll as usual."
 
     def __init__(self, args):
         self.args = args
@@ -193,9 +196,9 @@ class Bot(BaseBot):
     def dry_run(self):
         """Press nothing. Say what is read, and what would be bought, while the user rolls."""
         self.status.set(state="running", activity="Watching. It presses nothing")
-        seen, shots, last = None, 0, ""
+        seen, shots, last, since = None, 0, "", time.monotonic()
         try:
-            while not self.ctl.stopped.is_set():
+            while not self.ctl.stopped.is_set() and time.monotonic() - since < WATCH_S:
                 if self.ctl.paused.is_set():
                     time.sleep(0.3)
                     continue
@@ -213,7 +216,7 @@ class Bot(BaseBot):
                     last = line
                     log.info("%.2f %s", lk.t % 1000, line)
                 if names and names != seen:
-                    seen, shots = names, shots + 1
+                    seen, shots, since = names, shots + 1, time.monotonic()
                     self.sched.last = [{"name": c["name"], "want": c["want"]} for c in stands(lk)]
                     self.status.activity(f"Would buy {want[0]}" if want else "Nothing to buy in this roll")
                     if shots <= 30:
@@ -223,6 +226,7 @@ class Bot(BaseBot):
         except (Stopped, Paused):
             pass
         self.status.set(state="stopped", activity="Stopped")
+        notify(f"Done watching. Platooner saw {shots} roll{'' if shots == 1 else 's'} and pressed nothing.")
 
 
 def _at(p) -> str:

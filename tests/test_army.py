@@ -221,6 +221,8 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(G, "snap", snap)
         monkeypatch.setattr(G.Game, "save_debug", lambda *a: None)
         monkeypatch.setattr(G, "notify", lambda *a, **k: None)
+        monkeypatch.setattr(B, "notify", lambda text, **k: w.said.append(text))
+        w.said = []
         monkeypatch.setattr("macros.runner.notify", lambda *a, **k: None)
         ns = types.SimpleNamespace(app=False, dry_run="dry" in args, rolls=stop_after or len(rolls), no_auto_pause=True,
                                    no_monitor_ok=True, verbose=False)
@@ -500,6 +502,13 @@ def test_a_dry_run_presses_nothing(play):
     b.dry_run()
     assert not b.inp.posted and b.sched.last == [{"name": "Gold Titan", "want": "titan"}, {"name": "Tesla Tank", "want": ""},
                                                    {"name": "Dawnstar", "want": ""}]
+
+
+def test_a_dry_run_ends_by_itself_when_nobody_rolls(play):
+    b, w = play([], stop_after=10, args=("dry",))(0)
+    w.troops = ["Dawnstar", "Tesla Tank", "Behemoth"]
+    b.dry_run()                                    # ten rolls were asked for, one came
+    assert not b.inp.posted and w.said == ["Done watching. Platooner saw 1 roll and pressed nothing."]
 
 
 def test_the_tally_survives_a_restart(tmp_path):
