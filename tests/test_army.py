@@ -533,6 +533,22 @@ def test_the_skip_window_is_answered_with_no_and_the_gold_titan_bought(play):
     assert w.rolled == 0 and b.exit_code == 4 and "rare" in b.ctl.reason          # Seraph: the user decides
 
 
+def test_a_purchase_window_over_the_skip_window_is_never_clicked_through(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    clicks, closed = [], []
+
+    def click(x, y, *, what):
+        clicks.append(what)
+        w.text = lambda: [box(*t) for t in SKIP] + [box("Buy item", 0.45, 0.3)]
+    b.inp.click = click
+    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues="": any(t.text == "Buy item" for t in fr.text) or None)
+    monkeypatch.setattr(b.game, "_close_purchase", closed.append)
+    w.text = lambda: [box(*t) for t in SKIP]
+    with pytest.raises(G.NeedRecovery):
+        b.game.look()
+    assert clicks == ["No to Skip troop?"] and len(closed) == 1
+
+
 @pytest.mark.parametrize("gone", ["Skip troop!", "Are you sure to skip this", "Roll", "No"])
 def test_not_quite_the_skip_window(gone):
     assert R.read([box(*t) for t in SKIP]).skip_no == pytest.approx((0.589, 0.686))

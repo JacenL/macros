@@ -175,8 +175,8 @@ class Game:
             self.asked = True
             self.sleep(0.6)
             lk = self.look(safe=False)
-            if not lk.skip_no:
-                return lk
+            if not lk.skip_no or dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
+                return lk                                # (_check deals with a purchase window first)
         raise Stuck('the game\'s "Skip troop?" window doesn\'t close')
 
     def _close_purchase(self, fr: Frame) -> None:
