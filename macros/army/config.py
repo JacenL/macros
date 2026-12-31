@@ -26,6 +26,7 @@ DEFAULTS: dict = {
     "quiet_s": 2.6,                           # after E nothing can be read this soon
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
+    "told_s": 7.0,                            # the "You rolled a ...!" message is gone by then
     "peek_pts": 50,                          # tilt for a name hidden behind the game's buttons: 0.10 of the height
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking

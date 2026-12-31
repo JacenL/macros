@@ -101,3 +101,7 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 - How far a camera drag and a step move things: the values marked LIVE in `config.py`.
 - What the disconnect screen looks like in this game.
 - Whether the walk to each stand is the same every time. If it is, it can walk without looking on the way.
+
+## "Skip troop?"
+
+Before some rare troops (seen live: an Inverted Seraph) are rolled past, the game asks "Skip troop? Are you sure to skip this ...?" with Roll and No. It is free. Platooner presses **No** and reads the names again. If one of them is wanted, it buys it. If none is, it stops and says so: pressing Roll there is not on its list.

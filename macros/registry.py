@@ -44,7 +44,8 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
            "dry": (("--dry-run",), "Started watching (it presses nothing)")},
           Allow(keys=frozenset({"w", "a", "s", "d", "i", "o"}),       # walking, and the camera's zoom
                 prompts=frozenset({"Roll!", "Buy!"}),
-                clicks=frozenset({"purchase window X"})),
+                # "Skip troop?" is the game's own free question before rolling past a rare one
+                clicks=frozenset({"purchase window X", "No to Skip troop?"})),
           ("PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
           ("PLATOON", "ARMY"), hands_off=("dry",)),
 )}

@@ -54,6 +54,7 @@ class Game:
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
+        self.asked = False               # the game asked before rolling past a rare troop, and was told No
         self.mid = 0.5                   # where the middle board is on the screen
         self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
@@ -139,6 +140,8 @@ class Game:
             self.inp.release_all()
             self._close_purchase(lk.frame)
             raise NeedRecovery("a purchase window was open (closed with its X)")
+        if lk.skip_no:
+            return self._check(self._not_skipped(lk))
         if lk.alert:
             # said once more a second later, or it was a passing misreading
             self.inp.release_all()
@@ -160,6 +163,21 @@ class Game:
         owner = roblox.blocking_dialog()
         if owner:
             raise ScreenBlocked(owner)
+
+    def _not_skipped(self, lk) -> R.Look:
+        """The game asks whether to roll past a rare troop: No, and the names are read again."""
+        self.inp.release_all()
+        for _ in range(3):
+            self._no_dialog()
+            log.info('"Skip troop?": No')
+            x, y = self.inp.to_points(lk.skip_no[0] * lk.frame.W, lk.skip_no[1] * lk.frame.H, lk.frame.W, lk.frame.H)
+            self.inp.click(x, y, what="No to Skip troop?")
+            self.asked = True
+            self.sleep(0.6)
+            lk = self.look(safe=False)
+            if not lk.skip_no:
+                return lk
+        raise Stuck('the game\'s "Skip troop?" window doesn\'t close')
 
     def _close_purchase(self, fr: Frame) -> None:
         """The only thing ever done with a purchase window: its X."""
@@ -224,8 +242,10 @@ class Game:
                 return None
 
     # --------------------------------------------------------------- rolling
-    def roll(self) -> None:
-        """Press E on "Roll!" and wait until the new troops are about to show."""
+    def roll(self) -> bool:
+        """Press E on "Roll!" and wait until the new troops are about to show. False when the game asked
+        whether to skip a rare troop: the same ones are still up."""
+        self.asked = False
         for k in range(self.cfg["roll_tries"]):
             lk = self._until(lambda k: k.roll and k.hud, self.cfg["prompt_wait_s"])
             if lk is None:
@@ -241,11 +261,14 @@ class Game:
             t0, gone = time.time(), 0
             while time.time() - t0 < 1.0:
                 gone = gone + 1 if self.look().roll is None else 0
+                if self.asked:
+                    self.rolls -= 1
+                    return False
                 if gone >= 2:                            # (one look can miss it)
                     self.path.clear()
                     self.tally.count("rolls")
                     self.sleep(max(0.0, self.cfg["quiet_s"] - (time.time() - t0)))
-                    return
+                    return True
         self.rolls -= 1
         raise NeedRecovery("E on Roll! did nothing")
 
@@ -279,9 +302,12 @@ class Game:
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             maybe = any(not any(same(s, w) for s in sure) for w in seen)
+            now = time.time()
+            if (lk.told and first and now - first < self.cfg["told_s"]
+                    and any(abs(c.y - lk.told) < 0.06 for c in lk.columns)):
+                continue                                 # a tall troop's name is under that message: it goes away
             if len(up) >= 3 and not maybe:
                 break
-            now = time.time()
             if first is None:
                 if now - t0 > self.cfg["reveal_max_s"]:
                     raise NeedRecovery("no troops came up")

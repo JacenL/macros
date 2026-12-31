@@ -505,6 +505,58 @@ def test_lost_in_the_army_it_walks_towards_the_boards(play):
     assert w.near_button() and not w.held
 
 
+SKIP = [("Skip troop!", 0.408, 0.341), ("Are you sure to skip this", 0.5, 0.479), ("Divine Inverted Seraph?", 0.488, 0.545),
+        ("Roll!", 0.525, 0.613), ("Roll", 0.411, 0.683), ("No", 0.589, 0.686)]
+
+
+def test_the_skip_window_is_answered_with_no_and_the_gold_titan_bought(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.troops, w.window = ["Orbital Uplink", "Gold Titan", "Inverted Seraph"], False
+    b.game.rolls, b.args.rolls = 1, 9
+    read, real, post, clicks = b.game.read_names, w.text, w.post, []
+    first = [([], 3)]                                 # the first time, a message covers the name
+    b.game.read_names = lambda: first.pop() if first else read()
+
+    def sent(d):
+        if d[0] == "key" and d[1] == KEY["e"] and d[2] and w.near_button() and w.troops[2]:
+            w.window = True
+            return
+        if d[0] == "down":
+            clicks.append((d[1] / 1512, d[2] / 982))
+            w.window = False
+        post(d)
+    w.post = sent
+    w.text = lambda: [box(*t) for t in SKIP] if w.window else real()
+    run(12)
+    assert w.got == ["Gold Titan"] and all(abs(x - 0.589) < 0.01 and abs(y - 0.686) < 0.01 for x, y in clicks)
+    assert w.rolled == 0 and b.exit_code == 4 and "rare" in b.ctl.reason          # Seraph: the user decides
+
+
+@pytest.mark.parametrize("gone", ["Skip troop!", "Are you sure to skip this", "Roll", "No"])
+def test_not_quite_the_skip_window(gone):
+    assert R.read([box(*t) for t in SKIP]).skip_no == pytest.approx((0.589, 0.686))
+    assert R.read([box(*t) for t in SKIP if t[0] != gone]).skip_no is None
+    assert R.read([box(*t) for t in SKIP] + [box("49 Robux", 0.5, 0.6)]).skip_no is None
+
+
+def test_a_name_under_the_you_rolled_message_is_waited_for(play):
+    run = play([["Orbital Uplink", "Gold Titan", "Seraph"]])
+    b, w = run(0)
+    real = w.text
+
+    def text():
+        lines, up = real(), w.troops[1]
+        if up and not hasattr(w, "since"):
+            w.since = w.clock.now
+        if up and w.clock.now - w.since < 3:
+            lines = [t for t in lines if t.text != "Gold Titan"] + [box("You rolled a Divine Inverted Seraph!", 0.51, 0.34), box("GolATR", 0.5, 0.33)]
+        return lines
+    w.text = text
+    run()
+    assert w.got == ["Gold Titan"]
+
+
 def test_the_buttons_words_half_covered():
     lk = R.read([box("all Troops", 0.565, 0.465)])
     assert lk.button and R.read([box("Shieldbearer Cryo Trooper", 0.5, 0.3)]).button is None
@@ -800,7 +852,7 @@ def test_no_key_goes_down_while_the_games_own_screen_is_hidden(play):
 # ----------------------------------------------------------------------- safety
 def test_the_allow_list():
     a = registry.MACROS["platooner"].allow
-    assert a.keys == {"w", "a", "s", "d", "i", "o"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X"}
+    assert a.keys == {"w", "a", "s", "d", "i", "o"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X", "No to Skip troop?"}
     assert not a.scroll and not a.masked
 
 

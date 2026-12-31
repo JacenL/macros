@@ -253,6 +253,8 @@ class Look:
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
+    told: float | None = None       # height of the "You rolled a ...!" message, which covers a tall troop's name
+    skip_no: tuple | None = None    # (x, y) of "No" in the game's "Skip troop?" window
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong
     alert: str = ""                 # a kick, a warning, an "are you there"
@@ -285,6 +287,20 @@ def _side(b: TextBox, others, W, H, word: str) -> bool:
     """Is ``word`` on the same line right beside b? ("Auto" Roll, Roll "Troops")"""
     return any(o is not b and abs(o.cy - b.cy) < 0.018 * H and min(abs(o.x0 - b.x1), abs(b.x0 - o.x1)) < 0.03 * W
                and re.search(word, o.text, re.I) for o in others)
+
+
+def skip_window(said) -> tuple | None:
+    """"Skip troop? Are you sure to skip this ...?" with Roll and No: the place of its No."""
+    said = [(t, x, y) for t, x, y in said if 0.27 < x < 0.73 and 0.25 < y < 0.80]
+    if any(re.search(r"robux|r\$|premium", t) for t, _x, _y in said):
+        return None
+    title = [y for t, _x, y in said if re.search(r"skip troop", t)]
+    asks = [y for t, _x, y in said if re.search(r"sure to skip", t)]
+    if not title or not asks or not title[0] < asks[0]:
+        return None
+    rolls = [(x, y) for t, x, y in said if re.fullmatch(r"\W*roll\W*", t) and y > asks[0]]
+    return next(((x, y) for t, x, y in said if re.fullmatch(r"\W*no\W*", t) and y > asks[0]
+                 and any(0.08 < x - rx < 0.30 and abs(y - ry) < 0.03 for rx, ry in rolls)), None)
 
 
 def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
@@ -333,6 +349,8 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     lk.marks = sum(any(re.search(p, b.text.strip(), re.I) and x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 for b in boxes)
                    for p, (x0, y0, x1, y1) in _HUD)
     lk.hud = lk.marks >= 2
+    lk.told = next((at(b)[1] for b in boxes if re.search(r"\byou roll", b.text, re.I) and at(b)[1] < 0.35), None)
+    lk.skip_no = skip_window([(b.text.strip().lower(), *at(b)) for b in boxes])
     spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
     ends = [b for b in boxes if re.search(r"pl[ao]y.d\W*$", b.text.strip(), re.I)]
     played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None

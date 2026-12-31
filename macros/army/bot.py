@@ -123,8 +123,11 @@ class Bot(BaseBot):
             return
         self.left = None                         # (a pause from here on: look again what is up)
         self.status.activity("Rolling")
-        g.roll()
+        rolled = g.roll()
         self._see(rolled=True)
+        if not rolled and not self.left:
+            raise Stuck("the game asks before it rolls past a rare troop. Buy it, or press Roll in its window, "
+                        "then press Start")
         if self.args.rolls and g.rolls >= self.args.rolls and not self.left:
             self.ctl.stop("done")
 
