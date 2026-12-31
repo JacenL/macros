@@ -103,7 +103,11 @@ class Game:
         lk.frame, lk.t = fr, fr.ts
         if lk.hud and not lk.roll and not lk.buy and fr.img is not None:     # the prompt is small: once more, sharper
             near = R.read(fr.ocr(PROMPT), fr.W, fr.H)
-            lk.roll, lk.buy = near.roll, near.buy
+            lk.buy = near.buy
+            # "Roll" of "Roll Troops" or "Auto Roll" with the rest cut off is no prompt: not on that line, nor near an edge
+            if near.roll and PROMPT[0] + 0.05 < near.roll[0] < PROMPT[2] - 0.09 and not (
+                    lk.button and abs(lk.button[1] - near.roll[1]) < 0.02):
+                lk.roll = near.roll
         if safe:
             lk = self._check(lk)
             self.seen = lk

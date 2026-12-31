@@ -467,6 +467,22 @@ def test_what_is_not_the_buy_prompt(said):
     assert R.read([box(said, 0.54, 0.54)]).buy is None
 
 
+@pytest.mark.parametrize("x, words, ok", [(0.55, None, True), (0.62, None, False), (0.42, None, False), (0.55, 0.545, False)])
+def test_a_roll_cut_out_of_other_words_is_no_prompt(play, monkeypatch, x, words, ok):
+    b, w = play([FILLER[:3]])(0)
+    w.text = lambda: [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $1/day offline!", 0.5, 0.18, w=0.32),
+                      box("Rebirth", 0.05, 0.5)] + ([box("Roll Troops", 0.6, words)] if words else [])
+    snap = G.snap
+
+    def sharp():
+        fr = snap()
+        fr.img, fr.ocr = 1, lambda r, **k: [box("Roll", x, 0.545)]
+        return fr
+    monkeypatch.setattr(G, "snap", sharp)
+    monkeypatch.setattr(b.game, "_check", lambda lk: lk)
+    assert bool(b.game.look().roll) is ok
+
+
 def test_the_buttons_words_half_covered():
     lk = R.read([box("all Troops", 0.565, 0.465)])
     assert lk.button and R.read([box("Shieldbearer Cryo Trooper", 0.5, 0.3)]).button is None
