@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import replace
@@ -149,6 +150,8 @@ class Game:
     def _close_purchase(self, fr: Frame) -> None:
         """The only thing ever done with a purchase window: its X."""
         self.windows += 1
+        said = sorted({m.group(0).lower() for b in fr.text for m in [re.search(R.PURCHASE, b.text, re.I)] if m})
+        log.warning("a purchase window: it says %s", said)               # (only the words that gave it away)
         status.activity("Closing a Robux purchase window")
         for _attempt in range(3):
             pw = dialogs.purchase_window(fr, cues=R.PURCHASE)
@@ -421,7 +424,9 @@ class Game:
         return self._until(lambda k: k.roll and k.hud, 0.5) is not None
 
     def aside(self, lk) -> bool:
-        return bool(lk.button) and abs(lk.button[0] - self.cfg["button_at"][0]) > self.cfg["aside_x"]
+        """Too far to one side of the button. By its words, or, with those covered, by its "Roll!"."""
+        at = lk.button or lk.roll
+        return bool(at) and abs(at[0] - self.cfg["button_at"][0]) > self.cfg["aside_x"]
 
     def go_back(self) -> None:
         """Retrace the walk, then use the button's words to finish lining up."""
@@ -438,9 +443,10 @@ class Game:
                 continue
             if lk.roll and not self.aside(lk):
                 return
-            if not lk.button:
+            if not lk.button and not lk.roll:
                 continue
-            dx, dy = lk.button[0] - bx, lk.button[1] - by
+            at = lk.button or (lk.roll[0], by)           # (its prompt: sideways only)
+            dx, dy = at[0] - bx, at[1] - by
             side = abs(dx) / self.cfg["x_per_s"] if abs(dx) > 0.02 else 0.0
             ahead = abs(dy) / self.cfg["y_per_s"] if abs(dy) > 0.02 else 0.0
             keys = (["s" if dy > 0 else "w"] if ahead else []) + (["d" if dx > 0 else "a"] if side else [])

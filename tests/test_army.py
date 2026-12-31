@@ -412,6 +412,22 @@ def test_small_board_titles_are_read_enlarged(play):
     assert b.game._boards(lk) and lk.board[0] == pytest.approx(0.5845) and asked == [(G.BOARDS, 2.0)]
 
 
+def test_started_to_one_side_with_the_buttons_words_covered(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    b, w = run(0)
+    w.x = -2.0
+    w.covered.add("Roll Troops")                      # a tank stood in front of them (live, 2026-12-31)
+    real = w.text
+    w.text = lambda: [box("Roll!", 0.475 - 0.75 * w.x / 14 - w.yaw, 0.545) if t.text == "Roll!" else t for t in real()]
+    run()
+    assert w.got == ["Titan"] and abs(w.yaw) < 0.04
+
+
+def test_the_buttons_words_half_covered():
+    lk = R.read([box("all Troops", 0.565, 0.465)])
+    assert lk.button and R.read([box("Shieldbearer Cryo Trooper", 0.5, 0.3)]).button is None
+
+
 def test_the_zoom_check_only_zooms(play):
     b, w = play([FILLER[:3]])(0)
     b.args.zoom_test = True

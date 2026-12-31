@@ -35,7 +35,7 @@ DEFAULTS: dict = {
     "walk_max_s": 4.0,                        # to a stand
     "home_max_s": 7.0,                        # back to the button
     "button_at": [0.475, 0.505],              # where "Roll Troops" is from the Roll spot (x measured 2026-12-31: 0.45-0.48)
-    "aside_x": 0.06,                          # further off than this and it stands too far to the side
+    "aside_x": 0.045,                         # further off than this and it stands too far to the side
     "x_per_s": 0.75,                          # LIVE: how fast it moves across the screen while walking sideways,
     "y_per_s": 0.50,                          # LIVE: ...and up or down while walking to or from it
     "confirm_s": 2.0,                         # a purchase shows within this
