@@ -42,7 +42,7 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
           {"normal": ((), "Started"),
            "once": (("--rolls", "1"), "Started a test run (one roll)"),
            "dry": (("--dry-run",), "Started watching (it presses nothing)")},
-          Allow(keys=frozenset({"w", "a", "s", "d"}),
+          Allow(keys=frozenset({"w", "a", "s", "d", "i", "o"}),       # walking, and the camera's zoom
                 prompts=frozenset({"Roll!", "Buy!"}),
                 clicks=frozenset({"purchase window X"})),
           ("PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),

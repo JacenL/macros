@@ -43,6 +43,7 @@ class Game:
         self.last_input_time = time.time()
         self.windows = 0                 # purchase windows closed in this run
         self.squared = False             # the camera looks straight at the stands
+        self.zoom_unsure = False         # it zoomed, and hasn't seen yet that the result is good
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
         self.tilted = 0.0                # drag points the camera still has to be tilted back
@@ -456,7 +457,11 @@ class Game:
                     break
                 off = lk.board[0] - 0.5
                 if abs(off) <= self.cfg["square_tol"]:
-                    self._raise(lk)
+                    self._zoom()
+                    lk = self._until(lambda k: k.board, 0.8)
+                    if lk is None:
+                        raise NeedRecovery("lost sight of the stands while zooming")
+                    self._set_height(lk)
                     self.squared = True
                     return
                 self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
@@ -465,10 +470,43 @@ class Game:
                 raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
         raise NeedRecovery("could not turn the camera to the stands")
 
-    def _raise(self, lk) -> None:
-        """Look up until the tallest troop's name is clear of the game's buttons at the top. How far a
-        drag moves the board is measured on the way: it depends on the zoom. The board is in view at the
-        end, or NeedRecovery."""
+    def _zoom(self) -> None:
+        """Back off to where the army stays below the stands and a tall troop fits, and no further: the
+        names keep their size while the stands move together, so from far off they cover each other."""
+        near, far = self.cfg["span"]
+        last, tap = None, self.cfg["zoom_tap_s"]
+        for _ in range(self.cfg["zoom_taps"]):
+            lk = self._until(lambda k: k.span, 0.8)
+            if lk is None:                               # a board is hidden: this last tap was one too many
+                if last:
+                    self._tap_zoom("i" if last == "o" else "o", tap)
+                break
+            log.info("camera: the boards are %.3f apart", lk.span)
+            key = "o" if lk.span > near else "i" if lk.span < far else None
+            if key is None:
+                self.zoom_unsure = False
+                return
+            if last and key != last:                     # past it: back, by less
+                tap = max(0.015, tap / 2)
+            self._tap_zoom(key, tap)
+            last = key
+        if last is None and not self.zoom_unsure:        # troops cover the boards: the zoom stays as it was found
+            return
+        lk = self._until(lambda k: k.span, 1.5)          # what the last tap really did
+        least, most = self.cfg["span_ok"]
+        if lk is None or not least <= lk.span <= most:
+            raise NeedRecovery("the zoom can't be set so that the names show")
+        self.zoom_unsure = False
+
+    def _tap_zoom(self, key: str, seconds: float) -> None:
+        self._ready()
+        self.zoom_unsure = True
+        self.inp.tap(key, seconds)
+        self.sleep(0.2)
+
+    def _set_height(self, lk) -> None:
+        """Tilt until the boards are where they are from high up, looking over the army. How far a drag
+        moves them is measured on the way. The board is in view at the end, or NeedRecovery."""
         want, least = self.cfg["board_y"], 0.2 * max(1e-5, self.cfg["y_per_pt"])
         per = 5 * least
         for _ in range(4):
@@ -496,8 +534,8 @@ class Game:
             if moved < least:                            # it doesn't go any further
                 break
             per = moved
-        if abs(want - lk.board[1]) > self.cfg["board_far"]:          # a tall name would stay hidden: say so, don't miss it
-            raise NeedRecovery("the camera can't be set high enough to see the names")
+        if abs(want - lk.board[1]) > self.cfg["board_far"]:          # names would stay hidden: say so, don't miss them
+            raise NeedRecovery("the camera can't be set so that the names show")
         self.home = None                                 # (the button is somewhere else on the screen now)
 
     def _look_round(self, test) -> bool:

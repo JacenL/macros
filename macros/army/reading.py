@@ -249,6 +249,7 @@ class Look:
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
+    span: float | None = None       # how far apart the outer two boards are: the zoom
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong
     alert: str = ""                 # a kick, a warning, an "are you there"
@@ -329,12 +330,13 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     lk.marks = sum(any(re.search(p, b.text.strip(), re.I) and x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 for b in boxes)
                    for p, (x0, y0, x1, y1) in _HUD)
     lk.hud = lk.marks >= 2
-    if lk.board is None:                   # a label hides it: it is midway between the other two
-        spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
-        ends = [b for b in boxes if re.search(r"pl[ao]yed\W*$", b.text.strip(), re.I)]
-        played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
-        if spent and played and 0.1 < played[0] - spent[0] < 0.6:
-            lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
+    spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
+    ends = [b for b in boxes if re.search(r"pl[ao]yed\W*$", b.text.strip(), re.I)]
+    played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
+    if spent and played and 0.1 < played[0] - spent[0] < 0.6:
+        lk.span = played[0] - spent[0]
+    if lk.span and lk.board is None:   # a label hides it: it is midway between the other two
+        lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
     lk.columns, lk.rivals = columns(boxes, W, H), rivals(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:

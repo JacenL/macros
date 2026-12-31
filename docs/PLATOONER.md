@@ -1,7 +1,7 @@
 # Platooner: rolling for troops in Build an Army!
 
 What it does, what it looks at, and what it does when something goes wrong. Built, and tested against a pretend game and
-the recording. It has watched the real game (2026-12-31) but not pressed anything in it yet.
+the recording. It has played one live round (2026-12-31): one roll, one Gold Atlas Walker bought.
 
 Code, in `macros/army/`: `reading.py` (the texts), `game.py` (rolling, walking, buying, the camera), `bot.py` (the round),
 `tally.py` (counts and finds), `config.py` (every number, those marked LIVE to be measured in the first live session).
@@ -33,9 +33,13 @@ time it can save is between the names coming up and the next E.
 
 ## The camera
 
-It turns until the boards behind the stands are in the middle, and looks up until they are at 0.40 of the screen's
-height. Seen from a lower camera, a Titan's name is off the top of the screen or behind the FIGHT button. With a troop on
-the middle stand its board is covered, so the middle is worked out from the other two boards.
+It turns until the boards behind the stands are in the middle, zooms out a little (O, or I if it is too far), and sets a
+high view over the army. The zoom is measured by how far apart the outer two boards are. Names keep their size when
+zoomed out while the stands move together, so too far out they cover each other.
+
+With a name missing it tilts up briefly and back. The first live round (2026-12-31) kept the camera low instead: the
+army hid the stands, and setting it up took 20 s. With a troop on the middle stand its board is covered, so the middle is
+worked out from the other two boards.
 
 ## Reading the names
 
@@ -56,7 +60,7 @@ Things that look like a match and aren't:
 
 - E, on "Roll!" and "Buy!" only
 - W, A, S, D to move
-- Dragging the camera
+- Dragging the camera, and I and O to zoom
 - The X of a purchase window, and nothing else with the mouse
 
 Everything else is refused, including R, Clear Army, Rebirth and all shop buttons.

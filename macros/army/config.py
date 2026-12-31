@@ -26,7 +26,7 @@ DEFAULTS: dict = {
     "quiet_s": 2.6,                           # after E nothing can be read this soon
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
-    "peek_pts": 220,                          # LIVE: tilt for a name hidden behind the game's buttons
+    "peek_pts": 130,                          # tilt for a name hidden behind the game's buttons: 0.10 of the height
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
@@ -43,10 +43,14 @@ DEFAULTS: dict = {
     "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width
     "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
     "square_tol": 0.04,
-    "board_y": 0.40,                          # LIVE: the boards this far down, so a Titan's name (0.20 above them) is in the clear
+    "span": [0.295, 0.25],                    # LIVE: the outer boards this far apart (0.32 by hand, 2026-12-31): zoom out above, in below
+    "span_ok": [0.23, 0.345],                 # outside this it doesn't start: names cover each other, or don't fit
+    "zoom_tap_s": 0.06,                       # LIVE: one tap of O or I
+    "zoom_taps": 20,
+    "board_y": 0.28,                          # the boards this far down: from high up. At 0.33 the army hid the stands (live)
     "board_tol": 0.03,
     "board_far": 0.08,                        # further off than this and it doesn't start
-    "y_per_pt": 0.0005,                       # LIVE: how far a point of drag moves the boards; measured again each time
+    "y_per_pt": 0.0008,                       # (0.0007-0.0008 live) how far a point of drag moves the boards; measured again each time
     # ---------------------------------------------------------------- limits
     "max_unread": 10,                         # rolls in a row
     "max_failed_buys": 3,                     # in a row

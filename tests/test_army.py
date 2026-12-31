@@ -131,7 +131,7 @@ class World:
         self.clock, self.rolls, self.flake, self.tall = clock, list(rolls), flake, tall
         self.rng = random.Random(seed)
         self.x = self.z = self.tilt = 0.0
-        self.yaw = 0.0
+        self.yaw, self.zoom = 0.0, 1.0
         self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
         self.got, self.wasted, self.rolled, self.extra = [], 0, 0, []
         clock.world = self
@@ -148,6 +148,8 @@ class World:
         kind = desc[0]
         if kind == "key":
             (self.held.add if desc[2] else self.held.discard)(desc[1])
+            if desc[2] and desc[1] in (KEY["o"], KEY["i"]):
+                self.zoom *= 0.96 if desc[1] == KEY["o"] else 1 / 0.96
             if desc[1] == KEY["e"] and desc[2]:
                 self.press_e()
         elif kind == "rdrag":
@@ -181,11 +183,13 @@ class World:
         def put(t, wx, wz, y, always=False):
             depth = wz - self.z + 14.0
             if depth > 2:
-                x = 0.5 + 0.75 * (wx - self.x) / depth - self.yaw
+                x = 0.5 + 0.75 * self.zoom * (wx - self.x) / depth - self.yaw
                 y = y - 0.012 * self.z - self.tilt * 0.0003
                 if 0 < x < 1 and 0.1 < y < 0.95 and (always or self.rng.random() >= self.flake):
                     out.append(box(t, x, y))
         put("Top Distance", 0, 16, 0.27)
+        put("Top Spent", -6.4, 16, 0.305)
+        put("Top Time Played", 6.4, 16, 0.305)
         put("Roll Troops", 0.2, 0, 0.505 + 0.05 * self.z)
         for i, t in enumerate(self.troops):
             if t:
@@ -232,7 +236,8 @@ def play(tmp_path, monkeypatch):
         b = B.Bot(ns)
         b.inp.focus_check = lambda: True
         if level:                                  # the camera stays as low as the pretend game starts with
-            b.cfg["board_y"] = 0.27
+            b.cfg["board_y"], b.cfg["span"] = 0.27, [1.0, 0.0]
+            b.cfg["span_ok"] = [0.0, 1.0]
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
 
@@ -293,10 +298,58 @@ def test_the_camera_is_set_so_that_a_tall_troops_name_shows(play, tilt):
     run = play([["Tesla Tank", "Titan", "Dawnstar"], FILLER[:3]], tall=(1,))
     b, w = run(0)
     w.tilt = tilt
-    b.cfg["peek_pts"] = 0                             # without looking for it
     run()
     board = 0.27 - w.tilt * 0.0003
     assert w.got == ["Titan"] and abs(board - b.cfg["board_y"]) < 0.04
+
+
+@pytest.mark.parametrize("zoom", [0.6, 1.0, 1.7])
+def test_the_zoom_is_set_from_any_distance(play, zoom):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]])
+    b, w = run(0)
+    w.zoom = zoom
+    run()
+    near, far = b.cfg["span"]
+    assert far - 0.01 <= 0.32 * w.zoom <= near + 0.01 and w.got == ["Titan"] and w.rolled == 2
+
+
+@pytest.mark.parametrize("stuck", [False, True])
+def test_a_zoom_that_goes_too_far_is_taken_back(play, stuck):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    real, n = w.post, [0]
+
+    def post(d):
+        if d[0] == "key" and d[2] and d[1] in (KEY["o"], KEY["i"]):
+            n[0] += 1
+            if not (stuck and d[1] == KEY["i"]):         # the first tap is a big one, the later ones smaller
+                w.zoom *= (0.65 if n[0] == 1 else 0.9) if d[1] == KEY["o"] else 1.1
+        else:
+            real(d)
+    w.post = post
+    run()
+    assert (w.rolled, b.exit_code) == ((0, 4) if stuck else (1, 0))
+    assert stuck or b.cfg["span"][1] - 0.01 <= 0.32 * w.zoom <= b.cfg["span"][0] + 0.01
+
+
+def test_boards_gone_after_the_last_zoom_tap_are_not_good_enough(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    real = w.text
+    w.text = lambda: [t for t in real() if not (w.zoom != 1.0 and t.text == "Top Spent")]
+    real_post = w.post
+    w.post = lambda d: None if d[0] == "key" and d[1] == KEY["i"] else real_post(d)     # and the way back does nothing
+    run()
+    assert w.rolled == 0 and b.exit_code == 4
+
+
+def test_a_zoom_that_does_nothing_ends(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    real = w.post
+    w.post = lambda d: None if d[0] == "key" and d[1] in (KEY["o"], KEY["i"]) else real(d)
+    run()
+    assert w.rolled == 1 and sum(e[0] == "key" and e[1] == KEY["o"] and e[2] for e in b.inp.posted) <= b.cfg["zoom_taps"]
 
 
 def test_a_board_out_of_view_while_the_camera_goes_up(play):
@@ -386,8 +439,9 @@ def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
     b, w = run(0)
     real = w.post
     w.post = lambda d: real((d[0], d[1], -d[2]) if d[0] == "rdrag" else d)
+    w.tilt = 400                                      # too low to begin with
     run()
-    assert w.tilt == 0 and w.rolled == 0 and b.exit_code == 4      # and it says so instead of missing tall troops
+    assert w.tilt == 400 and w.rolled == 0 and b.exit_code == 4      # and it says so instead of missing tall troops
 
 
 def test_a_camera_that_does_not_move_is_not_good_enough(play):
@@ -395,6 +449,7 @@ def test_a_camera_that_does_not_move_is_not_good_enough(play):
     b, w = run(0)
     real = w.post
     w.post = lambda d: real((d[0], d[1], 0) if d[0] == "rdrag" else d)
+    w.tilt = 400                                      # too low to begin with
     run()
     assert w.rolled == 0 and b.exit_code == 4 and "names" in b.ctl.reason
 
@@ -595,7 +650,7 @@ def test_no_key_goes_down_while_the_games_own_screen_is_hidden(play):
 # ----------------------------------------------------------------------- safety
 def test_the_allow_list():
     a = registry.MACROS["platooner"].allow
-    assert a.keys == {"w", "a", "s", "d"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X"}
+    assert a.keys == {"w", "a", "s", "d", "i", "o"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X"}
     assert not a.scroll and not a.masked
 
 
