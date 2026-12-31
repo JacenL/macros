@@ -113,7 +113,7 @@
 
 
   // What the party left in the flowers: [path, fill, line, width], 216 by 300. Frieren's staff leans on the edge of the sidebar, Stark's axe
-  // on the edge of the window. Her suitcase and grimoires, Fern's hair clip, Heiter's wine. Himmel's sword is stuck in the ground further off. Our own drawings.
+  // on the edge of the window. A suitcase, a folded cloak, grimoires, wine. Himmel's sword is stuck in the ground further off. Our own drawings.
   const KEEPSAKES = [
     ["M41 206C41 192 69 192 69 206", null, "#3f251b", 5.4],
     ["M41 206C41 192 69 192 69 206", null, "#9a6644", 2.8],
@@ -138,19 +138,10 @@
     ["M52 228L58 228Q60 228 60 230L60 239Q60 241 58 241L52 241Q50 241 50 239L50 230Q50 228 52 228Z", "#d9b25c", "#6e5222", 1],
     ["M53.5 233A1.5 1.5 0 1 0 56.5 233A1.5 1.5 0 1 0 53.5 233Z", "#4a3416", null, 0],
     ["M55 233L55 237", null, "#4a3416", 1.4],
-    ["M75 203L97.500 203L99.500 226L93.500 221.500L87.300 227L81 221.500L74.500 226Z", "#7a5bb0", "#3f2c68", 1],
-    ["M75 203L97.500 203L97.900 208L74.800 208Z", "#9479c8", null, 0],
-    ["M82 209L81 220M91 209L92.500 220", null, "#5c4190", 1],
-    ["M100.33 200.29A2.65 2.65 0 1 0 105.61 199.83A2.65 2.65 0 1 0 100.33 200.29ZM99.32 203.23A2.65 2.65 0 1 0 104.6 202.77A2.65 2.65 0 1 0 99.32 203.23ZM95.96 205.94A2.65 2.65 0 1 0 101.24 205.48A2.65 2.65 0 1 0 95.96 205.94ZM90.76 208.01A2.65 2.65 0 1 0 96.04 207.55A2.65 2.65 0 1 0 90.76 208.01ZM84.51 209.12A2.65 2.65 0 1 0 89.79 208.66A2.65 2.65 0 1 0 84.51 209.12ZM78.15 209.11A2.65 2.65 0 1 0 83.43 208.65A2.65 2.65 0 1 0 78.15 209.11ZM72.67 207.98A2.65 2.65 0 1 0 77.95 207.52A2.65 2.65 0 1 0 72.67 207.98ZM68.89 205.89A2.65 2.65 0 1 0 74.17 205.43A2.65 2.65 0 1 0 68.89 205.89ZM67.39 203.17A2.65 2.65 0 1 0 72.67 202.71A2.65 2.65 0 1 0 67.39 203.17ZM68.4 200.23A2.65 2.65 0 1 0 73.68 199.77A2.65 2.65 0 1 0 68.4 200.23ZM71.76 197.52A2.65 2.65 0 1 0 77.04 197.06A2.65 2.65 0 1 0 71.76 197.52ZM76.96 195.45A2.65 2.65 0 1 0 82.24 194.99A2.65 2.65 0 1 0 76.96 195.45ZM83.21 194.34A2.65 2.65 0 1 0 88.49 193.88A2.65 2.65 0 1 0 83.21 194.34ZM89.57 194.35A2.65 2.65 0 1 0 94.85 193.89A2.65 2.65 0 1 0 89.57 194.35ZM95.05 195.48A2.65 2.65 0 1 0 100.33 195.02A2.65 2.65 0 1 0 95.05 195.48ZM98.83 197.57A2.65 2.65 0 1 0 104.11 197.11A2.65 2.65 0 1 0 98.83 197.57Z", "#c3c9da", "#565c78", 0.8],
-    ["M69.08 203.02C68.11 191.94 102.95 188.89 103.92 199.98C104.89 211.06 70.05 214.11 69.08 203.02Z", "#969eb6", null, 0],
-    ["M70.75 203.94C70.29 198.66 76.63 198.11 77 202.33C77.27 205.5 73.05 205.87 73.35 203.18M76.45 208.23C79.43 205.84 83.22 206.58 82.88 208.73M102.43 201.17C101.97 195.89 95.63 196.44 96 200.67C96.28 203.84 100.5 203.47 99.75 200.87M97.57 206.38C94.22 204.55 90.61 205.93 91.32 207.99", null, "#f4f6fc", 1],
-    ["M86.73 204.14C80.3 203.64 74.73 206.79 76.11 210.39C80.61 213.19 85.66 210.09 86.87 205.72ZM86.73 204.14C92.97 202.53 99.01 204.66 98.28 208.45C94.33 211.99 88.82 209.81 86.87 205.72Z", "#c3c9da", "#565c78", 0.9],
-    ["M86.73 204.14C82.78 195.44 74.65 187.64 68.89 188.68C67.47 196.78 76.13 204.54 86.82 205.2ZM86.73 204.14C89.11 194.89 95.77 185.79 101.62 185.81C104.43 193.55 97.24 202.69 86.82 205.2Z", "#f4f6fc", "#565c78", 1],
-    ["M83.29 201.25C79.7 196.77 75.11 192.92 71.85 192.14M82.37 202.93C78.05 202.24 74.65 199.88 71.69 196.41M89.62 200.69C92.37 195.67 96.23 191.07 99.3 189.74M90.82 202.19C94.95 200.76 97.88 197.84 100.2 193.92", null, "#969eb6", 0.8],
-    ["M73.68 196.02A1.48 1.48 0 1 0 76.63 195.77A1.48 1.48 0 1 0 73.68 196.02ZM95.22 194.14A1.48 1.48 0 1 0 98.18 193.88A1.48 1.48 0 1 0 95.22 194.14Z", "#8d74c9", null, 0],
-    ["M86.22 198.33L87.24 209.95", null, "#565c78", 2.6],
-    ["M86.22 198.33L87.24 209.95", null, "#f4f6fc", 1.2],
-    ["M86.22 198.33C84.8 194.2 82.55 192.8 80.92 192.41M86.22 198.33C86.91 194.02 88.88 192.25 90.42 191.58", null, "#565c78", 0.8],
+    ["M67.500 205C70 201.500 77 202.500 83 201.500C90 200.500 97 201 102 203.500C105.500 206 103.500 213 105 220C106.500 227 103 230 99.500 227C97 232 92.500 236 88.500 231C86 238 80 241 77 235C74 238 70.500 235 71.500 229C73 221 68 213 67.500 205Z", "#6f58a8", "#3a2d63", 1.1],
+    ["M69 206.500C78 209.500 90 205.500 103 207", null, "#a493d6", 1.3],
+    ["M74.500 211C77 218 74.500 226 77 233M86 210C84 217 89.500 224 88.500 230M97 210.500C95.500 215 99.500 221 99.500 226", null, "#4f3d82", 1.1],
+    ["M80 211C82 217 79.500 223 81.500 230M92 210C91 215 94.500 220 93.500 226", null, "#8a76c2", 0.9],
     ["M108.6 251L165.4 251Q168 251 168 253.6L168 259.9Q168 262.5 165.4 262.5L108.6 262.5Q106 262.5 106 259.9L106 253.6Q106 251 108.6 251Z", "#8a2f3e", "#4b1722", 1.1],
     ["M109 252.8L165 252.8", null, "#a94a58", 1.2],
     ["M113 251.8L113 261.7M116.5 251.8L116.5 261.7M157.5 251.8L157.5 261.7M161 251.8L161 261.7", null, "#d9b25c", 1.2],
@@ -281,14 +272,15 @@
       const crown = (c, x, y, rx, ry) => { c.strokeStyle = "#4f8064"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); const r = seeded(8), n = 13;
         Array.from({ length: n }, (_, i) => i * TAU / n + .2).sort((a, b) => sin(a) - sin(b)).forEach((a, i) => { const fx = x + cos(a) * rx, fy = y + sin(a) * ry; c.fillStyle = "#6fa583"; c.beginPath(); c.ellipse(fx + 5, fy + 2, 4, 1.7, r() * TAU, 0, TAU); c.fill(); bell(c, fx, fy, 5.2 + sin(a) * .9 + r(), r() * TAU, BLUE[i % 4], 1); }); };
       const paint = (c, list) => { for (const [p, fill, line, lw] of list) { const q = new Path2D(p); if (fill) { c.fillStyle = fill; c.fill(q); } if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(q); } } };
-      // Fern's butterfly rests on the crown, and comes along when the pointer moves
-      const home = () => [ox + 149 * k, oy + 216 * k], fly = { x: home()[0], y: home()[1], vx: 0, vy: 0, seen: 9, lx: at.x, ly: at.y, beat: 0, open: .8 };
-      const flit = (dt) => { fly.seen += dt; if (at.x !== fly.lx || at.y !== fly.ly) { fly.lx = at.x; fly.ly = at.y; fly.seen = 0; } const out = at.on && fly.seen < 6, [hx, hy] = home(), gx = out ? at.x + 24 + cos(t * 1.3) * 16 : hx, gy = out ? at.y - 20 + sin(t * 2.1) * 12 : hy, d = hypot(gx - fly.x, gy - fly.y), rest = !out && d < 3;
-        if (rest) { fly.x += (hx - fly.x) * .2; fly.y += (hy - fly.y) * .2; fly.vx = fly.vy = 0; fly.beat += dt * 1.1; fly.open = .74 + .24 * sin(fly.beat); return; }
-        const top = max(1, d / 150); fly.vx += ((gx - fly.x) / top * 5 - fly.vx * 3.2) * dt; fly.vy += ((gy - fly.y) / top * 5 - fly.vy * 3.2 + sin(t * 9) * min(260, d * 6)) * dt; fly.x += fly.vx * dt; fly.y += fly.vy * dt; fly.beat += dt * 17; fly.open = .2 + .8 * abs(cos(fly.beat)); };
-      const butterfly = (c) => { const z = sw ? 1 : .8; glow(c, fly.x, fly.y, 17 * z, pick("206 190 255", "150 120 220"), .3); c.save(); c.translate(fly.x, fly.y); c.rotate(max(-.5, min(.5, fly.vx * .004)) + .22); c.scale(z, z); c.lineJoin = "round";
-        for (const m of [-1, 1]) { c.save(); c.scale(m * fly.open, 1); c.strokeStyle = "#5d4a94"; c.lineWidth = .9; for (const [tone, pth] of [["#a894dc", "M0 1C5 1 10 5 8.500 9.500C6 12 1.500 7 0 2Z"], ["#d9d3f4", "M0 1C2 -8 9 -13 13 -10C14.500 -5 9 2 0 2Z"]]) { const q = new Path2D(pth); c.fillStyle = tone; c.fill(q); c.stroke(q); } c.fillStyle = "#7d66bd"; dot(c, 9.500, -7, 1.5); dot(c, 5.500, 6.500, 1); c.restore(); }
-        c.strokeStyle = "#3a2d63"; c.lineCap = "round"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, -3); c.lineTo(0, 6); c.stroke(); c.lineWidth = .7; c.beginPath(); c.moveTo(0, -3); c.quadraticCurveTo(-1, -7, -3.5, -8.5); c.moveTo(0, -3); c.quadraticCurveTo(1, -7, 3.5, -8.5); c.stroke(); c.restore(); };
+      // the butterflies rest on the crown, the cloak and the suitcase, and trail after the pointer when it moves
+      const flies = [[149, 216, 1, "#d9d3f4", "#a894dc", "#7d66bd"], [92, 195, .82, "#e6edfb", "#a9bfe8", "#6f8fce"], [21, 199, .66, "#f1dcef", "#cf9fd0", "#a56fae"]].map(([hx, hy, z, up, low, spot], n) => ({ hx, hy, z, up, low, spot, n, x: ox + hx * k, y: oy + hy * k, vx: 0, vy: 0, beat: n * 1.7, open: .8 })), eye = { seen: 9, x: at.x, y: at.y };
+      const flit = (dt) => { eye.seen += dt; if (at.x !== eye.x || at.y !== eye.y) { eye.x = at.x; eye.y = at.y; eye.seen = 0; }
+        for (const f of flies) { const out = at.on && eye.seen < 6 + f.n * 1.1, lead = f.n ? flies[f.n - 1] : null, hx = ox + f.hx * k, hy = oy + f.hy * k, gx = !out ? hx : lead ? lead.x - 20 + cos(t * 1.7 + f.n * 2) * 15 : at.x + 24 + cos(t * 1.3) * 16, gy = !out ? hy : lead ? lead.y + 12 + sin(t * 2.3 + f.n * 2) * 13 : at.y - 20 + sin(t * 2.1) * 12, d = hypot(gx - f.x, gy - f.y);
+          if (!out && d < 3) { f.x += (hx - f.x) * .2; f.y += (hy - f.y) * .2; f.vx = f.vy = 0; f.beat += dt * 1.1; f.open = .74 + .24 * sin(f.beat); continue; }
+          const top = max(1, d / 150), pull = 5 - f.n * .7; f.vx += ((gx - f.x) / top * pull - f.vx * 3.2) * dt; f.vy += ((gy - f.y) / top * pull - f.vy * 3.2 + sin(t * 9 + f.n * 2) * min(260, d * 6)) * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.beat += dt * (17 + f.n * 2); f.open = .2 + .8 * abs(cos(f.beat)); } };
+      const butterflies = (c) => { for (const f of flies) { const z = f.z * (sw ? 1 : .8); glow(c, f.x, f.y, 17 * z, pick("206 190 255", "150 120 220"), .3); c.save(); c.translate(f.x, f.y); c.rotate(max(-.5, min(.5, f.vx * .004)) + (f.n % 2 ? -.2 : .22)); c.scale(z, z); c.lineJoin = "round";
+        for (const m of [-1, 1]) { c.save(); c.scale(m * f.open, 1); c.strokeStyle = "#5d4a94"; c.lineWidth = .9; for (const [tone, pth] of [[f.low, "M0 1C5 1 10 5 8.500 9.500C6 12 1.500 7 0 2Z"], [f.up, "M0 1C2 -8 9 -13 13 -10C14.500 -5 9 2 0 2Z"]]) { const q = new Path2D(pth); c.fillStyle = tone; c.fill(q); c.stroke(q); } c.fillStyle = f.spot; dot(c, 9.500, -7, 1.5); dot(c, 5.500, 6.500, 1); c.restore(); }
+        c.strokeStyle = "#3a2d63"; c.lineCap = "round"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, -3); c.lineTo(0, 6); c.stroke(); c.lineWidth = .7; c.beginPath(); c.moveTo(0, -3); c.quadraticCurveTo(-1, -7, -3.5, -8.5); c.moveTo(0, -3); c.quadraticCurveTo(1, -7, 3.5, -8.5); c.stroke(); c.restore(); } };
       const things = (c) => { c.save(); c.translate(ox, oy); c.scale(k, k); c.lineCap = "round"; c.lineJoin = "round"; paint(c, KEEPSAKES); crown(c, 134, 227, 20, 6.500); c.translate(-ox / k, 0); paint(c, sw ? AXE : AXE.slice(1)); c.restore(); if (sw) { c.save(); c.translate(sw + 28 + (w - sw - 60) * .447, h - 92); c.rotate(.07); c.lineCap = "round"; c.lineJoin = "round"; paint(c, SWORD); c.restore(); } };
       return { still(c) { const r = seeded(6);
         fadeDown(c, h * .4, far + 10, pick("214 140 150", "255 190 160"), 0, pick(.34, .5)); ridge(c, far + 4, 22, 31, col(pick("58 52 108", "160 150 206"), .6));
@@ -308,7 +300,7 @@
             for (const m of [1, .9, .5]) { c.beginPath(); c.arc(0, 0, R * m, 0, TAU); c.stroke(); } for (const o of [0, Math.PI]) { c.beginPath(); for (let n = 0; n < 3; n += 1) c.lineTo(cos(o + n * TAU / 3) * R * .9, sin(o + n * TAU / 3) * R * .9); c.closePath(); c.stroke(); }
             for (let n = 0; n < 24; n += 1) { const v = n * TAU / 24; c.beginPath(); c.moveTo(cos(v) * R * .92, sin(v) * R * .92); c.lineTo(cos(v) * R * (n % 2 ? .95 : .98), sin(v) * R * (n % 2 ? .95 : .98)); c.stroke(); } c.restore(); }
           for (const q of bloom) if (q.age > 0) { const u = 1 - (1 - min(1, q.age / .7)) ** 3, a = min(1, (q.life - q.age) * .8); if (q.age < 1) glow(c, q.x, q.y, q.r * 3.4, "190 214 255", .5 * (1 - q.age)); bell(c, q.x, q.y, q.r * u, q.a + (1 - u) * 1.4, q.ink, a); }
-          air.draw(c); butterfly(c);
+          air.draw(c); butterflies(c);
           for (const q of shields) { const R = 21, a0 = min(1, q.age * 7) * min(1, (1.9 - q.age) * 1.6); c.lineWidth = 1.3; for (let i = -5; i <= 5; i += 1) for (let j = -5; j <= 5; j += 1) { const x = q.x + R * 1.5 * i, y = q.y + R * 1.732 * (j + (i % 2 ? .5 : 0)), d = hypot(x - q.x, y - q.y); if (d > 118) continue; const a = a0 * max(0, min(1, (q.age * 420 - d) / 40)) * (1 - d / 135); if (a <= .01) continue; c.beginPath(); for (let n = 0; n < 6; n += 1) c.lineTo(x + cos(n * TAU / 6) * (R - 1.2), y + sin(n * TAU / 6) * (R - 1.2)); c.closePath(); c.fillStyle = col(pick("150 170 255", "120 120 230"), a * (.16 + .2 * exp(-(((q.age * 260 - d) / 26) ** 2)))); c.fill(); c.strokeStyle = col(pick("214 224 255", "96 96 214"), a * .85); c.stroke(); } } },
         click(x, y) { if (sw && abs(x - cx) < 26 && y > h - 54) bite = 0; else if (y > far - 4) { rings.push({ x, y, age: 0 }); if (rings.length > 4) rings.shift(); for (let i = 0; i < 34; i += 1) { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * 92, fx = x + cos(a) * d, fy = y + sin(a) * d * .42; if (fy > hill(fx) + 2) plant(fx, fy, .25 + d * .009); } bloom.sort((p, q) => p.y - q.y); air.burst(x, y - 6, 10, 90); } else { shields.push({ x, y, age: 0 }); if (shields.length > 4) shields.shift(); } },
         cheer() { for (let i = 0; i < 150; i += 1) { const x = rnd(0, w), y = rnd(far, h); if (y > hill(x) + 2) plant(x, y, x / w * 1.6); } bloom.sort((p, q) => p.y - q.y); for (let i = 0; i < 7; i += 1) co.add(rnd(w * .35, w * 1.15), rnd(-10, h * .34), rnd(.8, 1.7), i * .16); } };

@@ -373,7 +373,7 @@
     ocean: ["Ocean", "Click to splash."], beach: ["Beach", "Click the sand to leave a footprint."], blossom: ["Sakura", "The petals make way for you. Click to shake the branch."], forest: ["Forest", "The fireflies come to your pointer."],
     midnight: ["Midnight", "Click to place stars of your own."], graphite: ["Graphite", "The lines bend round your pointer. Click to send a wave."], kanji: ["Kanji", "It says: fall seven times, get up eight. Click to drop ink."], samurai: ["Samurai", "A click is a cut."],
     crane: ["Crane", "Click to let feathers go."], koi: ["Koi", "The koi follow you. Click to feed them."], fuji: ["Fuji", "Click to send up birds."], china: ["China", "Click to let a lantern go."],
-    korea: ["Korea", "Click for a flurry of snow."], sashiko: ["Sashiko", "The stitches light up under your pointer. Click to run a wave through the cloth."], frieren: ["Frieren", "Click the sky for the shield, the field for flowers. The butterfly follows you. Leave the chest alone."], overlook: ["Overlook", "The drone follows you. Click to take a photo."],
+    korea: ["Korea", "Click for a flurry of snow."], sashiko: ["Sashiko", "The stitches light up under your pointer. Click to run a wave through the cloth."], frieren: ["Frieren", "Click the sky for the shield, the field for flowers. The butterflies follow you. Leave the chest alone."], overlook: ["Overlook", "The drone follows you. Click to take a photo."],
   };
   function renderSettings() {
     if (!S.settings) return;
