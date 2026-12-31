@@ -42,6 +42,7 @@ KNOWN = ("fight", "auto", "wave", "victory", "defeat", "retreat", "speed", "skip
          "leave", "respawn", "settings", "loading", "reconnect", "disconnected", "shop", "index", "upgrades", "saves", "build",
          "daily", "rewards", "roll", "distance", "offline")
 PROMPT = (0.40, 0.44, 0.68, 0.62)         # where "Roll!" and "Buy!" show
+NAMES = (0.28, 0.10, 0.80, 0.46)         # where the names over the stands show, seen from Roll
 BOARDS = (0.15, 0.2, 0.785, 0.48)        # where the boards behind the stands can be (not the player list)
 
 
@@ -278,13 +279,25 @@ class Game:
         first, seen, sure, up = None, [], [], []
         t0, looks_up, peeked = time.time(), 0, False
 
+        def clear(lk) -> bool:                           # three troops known by name, none with its name missing
+            return sum(R.troops_in(n) for c in lk.columns for n in c.names) >= 3 and not covered(lk)
+
+        def covered(lk) -> bool:                         # high up, by the game's own lines: a price and no real name
+            return any(c.y < 0.26 and c.kinds & {"price", "odds", "rarity"} and not any(R.troops_in(n) for n in c.names)
+                       for c in lk.columns)
+
         def same(a, b) -> bool:
             return a.troop == b.troop and abs(a.x - b.x) < 0.08
 
-        def take(lk) -> None:
+        def take(*looks) -> None:                        # (one frame, read once or twice)
             nonlocal seen
-            if lk.marks < R.SURE_MARKS:                  # not certainly the game: nothing of it counts or is logged
+            if looks[0].marks < R.SURE_MARKS:            # not certainly the game: nothing of it counts or is logged
                 return
+            before, seen = seen, [w for lk in looks for w in lk.wanted]
+            for lk in looks:
+                keep(lk, before)
+
+        def keep(lk, before) -> None:
             for c in stands(lk):                         # the stands read so far, each once
                 if not R.cut_off(c["name"]) and not any(abs(c["x"] - o["x"]) < 0.06 for o in up):
                     up.append(c)
@@ -292,13 +305,16 @@ class Game:
                 k = next((k for k, s in enumerate(sure) if same(s, w)), None)
                 if k is not None:
                     sure[k] = w if w.variant or not sure[k].variant else sure[k]
-                elif i in lk.sure or any(same(p, w) for p in seen):
+                elif i in lk.sure or any(same(p, w) for p in before):
                     sure.append(w)
-            seen = list(lk.wanted)
 
         while True:
-            lk = self.look()
-            take(lk)
+            lk = near = self.look()
+            done = clear(lk)
+            if not done and (lk.columns or lk.wanted) and lk.frame.img is not None:      # in doubt: once more, sharper
+                near = R.read(lk.frame.ocr(NAMES), lk.frame.W, lk.frame.H)
+                done = clear(near) and not covered(lk)
+            take(*((lk,) if near is lk else (lk, near)))
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             maybe = any(not any(same(s, w) for s in sure) for w in seen)
@@ -306,7 +322,7 @@ class Game:
             if (lk.told and first and now - first < self.cfg["told_s"]
                     and any(abs(c.y - lk.told) < 0.06 for c in lk.columns)):
                 continue                                 # a tall troop's name is under that message: it goes away
-            if len(up) >= 3 and not maybe:
+            if done and not maybe:
                 break
             if first is None:
                 if now - t0 > self.cfg["reveal_max_s"]:
@@ -318,8 +334,9 @@ class Game:
             elif now - first >= self.cfg["names_wait_s"]:
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
                 # (not when all three labels show and two names have run together: nothing is hidden then)
-                hidden = len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns)
-                if len(up) >= 3 or not hidden or not self.cfg["peek_pts"]:
+                hidden = covered(lk) and covered(near) or len(up) < 3 and (
+                    len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns))
+                if not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = True
                 self._tilt(-self.cfg["peek_pts"])

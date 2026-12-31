@@ -45,6 +45,10 @@ It tilts back before walking.
 - A name counts with its price or odds beside it, or when it is read twice in a row.
 - The boards behind the stands are full of players' names, in letters half as big. Those are ignored by size.
 - Half a name ("Gold uu", "Atlas'") doesn't count as read: it looks again.
+- It rolls at once only when all three names are troops it knows (`reading._SEEN`). Otherwise it reads the same picture
+  again, sharper (0.09 s), and then takes more looks for up to 1.2 s. Live, a Gold Titan half behind a message was read as
+  "GolaT", counted as a name, and rolled past; only the game's "Skip troop?" saved it. A troop the game adds later costs that
+  second of looking until it is put on the list.
 
 Things that look like a match and aren't:
 
@@ -104,4 +108,4 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 
 ## "Skip troop?"
 
-Before some rare troops (seen live: an Inverted Seraph) are rolled past, the game asks "Skip troop? Are you sure to skip this ...?" with Roll and No. It is free. Platooner presses **No** and reads the names again. If one of them is wanted, it buys it. If none is, it stops and says so: pressing Roll there is not on its list.
+Before some rare troops (seen live: an Inverted Seraph) are rolled past, the game asks "Skip troop? Are you sure to skip this ...?" with Roll and No. It is free. Platooner presses **No** and reads the names again. If one of them is wanted, it buys it. If none is, it stops and says so: pressing Roll there is not on its list. The question can be turned off in the game; then it never comes up.

@@ -20,7 +20,8 @@ LABEL_ZONE = (0.13, 0.036, 0.80, 0.62)
 NAME_H, LINE_H = 0.0165, 0.015
 NAME_W = 0.26                       # wider than any name: the game's own line across the middle, badly read (0.32)
 _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled|troop|added|index|your ?arm|offline|march|speed|storm|auto|luck|"
-                          r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|pack|bundle|robux|off(er|line)|sale", re.I)
+                          r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|pack|bundle|robux|off(er|line)|sale|"
+                          r"^\W*n?ew\W{0,2}\w{0,3}[pdn]|b?ilities|\ban ?arm", re.I)       # (the "New Update!" sign, "Abilities")
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
 _ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b", re.I)
@@ -124,6 +125,29 @@ def cut_off(name: str) -> bool:
     rest = "".join(words)
     return len(rest) < 4 or any(rest in t.lower().replace(" ", "") and distance(rest, t.lower().replace(" ", "")) > 1
                                 for t in TROOPS.values())
+
+
+# every troop seen so far, without its version: a name that is none of these may be a wanted one badly read, and is
+# looked at again. One the game adds later costs that second look, nothing else.
+_SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "leviathan", "teslatank", "railgunner", "stealthbomber",
+         "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
+         "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
+         "rifleman", "breacher", "armoredcar")
+
+
+def troops_in(text: str) -> int:
+    """How many troops this line certainly names: two when labels have run together. None in a message ("... Seraph!")."""
+    if _NOT_A_LABEL.search(text) or text.rstrip().endswith("!"):
+        return 0
+    s, n = "".join(w.lower() for w, _a, _b in _words(text)), 0
+    for t in sorted(_SEEN, key=len, reverse=True):       # (Railgunner before Gunner)
+        while True:
+            fits = ((distance(s[i:i + k], t, 2), i, k) for k in (len(t), len(t) - 1, len(t) + 1) for i in range(max(0, len(s) - k + 1)))
+            d, i, k = min(fits, default=(9, 0, 0))
+            if d > len(t) // 6:
+                break
+            s, n = s[:i] + "|" + s[i + k:], n + 1
+    return n
 
 
 def _kind(text: str) -> str | None:

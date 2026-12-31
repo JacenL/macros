@@ -1052,3 +1052,49 @@ def test_return_when_the_button_and_boards_disappear_on_a_long_walk(play):
     b.game._step(["w"], 1.7)
     b.game.go_back()
     assert w.near_button() and not w.held
+
+
+@pytest.mark.parametrize("text,n", [
+    ("crapper", 1), ("War Meckky Fortress", 2), ("Orbital Mechold Atlas Walker", 2), ("loverted Sergph", 1), ("Railgunner", 1),
+    ("GolaT", 0), ("Gold Tit", 0), ("STOT", 0), ("TopSecret.", 0), ("erted Seraph!", 0), ("New Updotel", 0), ("bilities", 0)])
+def test_only_a_real_troops_name_counts_as_known(text, n):
+    assert R.troops_in(text) == n
+
+
+def test_a_badly_read_name_is_looked_at_again_before_rolling(play):
+    """Live: the Gold Titan was read as "GolaT" beside two good names, and the macro rolled."""
+    run = play([["Orbital Uplink", "Gold Titan", "Seraph"]])
+    _b, w = run(0)
+    real, looks = w.text, []
+
+    def text():
+        out = real()
+        if any(t.text == "Gold Titan" for t in out) and w.near_button():
+            looks.append(1)
+            if len(looks) <= 3:
+                return [box("GolaT", t.cx, t.cy) if t.text == "Gold Titan" else t for t in out]
+        return out
+    w.text = text
+    run()
+    assert w.got == ["Gold Titan"] and len(looks) > 3
+
+
+def test_a_new_troop_only_costs_a_second_look(play):
+    _b, w = play([["Tesla Tank", "Snow Golem", "Seraph"]] * 4)()
+    assert w.rolled == 4 and not w.got and (w.clock.now - 1000) / 4 < 7
+
+
+def test_the_sharper_read_finds_the_name(play, monkeypatch):
+    run = play([["Orbital Uplink", "Titan", "Seraph"]])
+    _b, w = run(0)
+    real, snap = w.text, G.snap
+    w.text = lambda: [box("GolaT", t.cx, t.cy) if t.text == "Titan" and w.near_button() else t for t in real()]
+
+    def sharp():
+        fr = snap()
+        fr.img, fr.ocr = object(), lambda r=None, **k: real()
+        return fr
+    monkeypatch.setattr(G, "snap", sharp)
+    monkeypatch.setattr(G.dialogs, "purchase_window", lambda *a, **k: None)
+    run()
+    assert w.got == ["Titan"]
