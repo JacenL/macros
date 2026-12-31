@@ -32,8 +32,10 @@ DEFAULTS: dict = {
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
     "tol_x": 0.035,                           # a name this close to straight ahead
     "side_walk_s": 0.5,                       # LIVE: with the name hidden, a "Buy!" sooner than this is the middle stand's
-    "walk_max_s": 4.0,                        # to a stand
-    "home_max_s": 7.0,                        # back to the button
+    "walk_max_s": 5.0,                        # to a stand
+    "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
+    "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
+    "home_max_s": 9.0,                        # back to the button
     "button_at": [0.475, 0.505],              # where "Roll Troops" is from the Roll spot (x measured 2026-12-31: 0.45-0.48)
     "aside_x": 0.045,                         # further off than this and it stands too far to the side
     "x_per_s": 0.75,                          # LIVE: how fast it moves across the screen while walking sideways,

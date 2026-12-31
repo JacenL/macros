@@ -98,6 +98,7 @@ class Bot(BaseBot):
             finally:                             # whatever happened: once is all
                 self.ctl.stop("done")
             return
+        g.trace = bool(self.args.rolls)
         if not g.squared:
             self.status.activity("Finding the Roll button")
             g.zoom_out()

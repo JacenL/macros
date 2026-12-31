@@ -49,6 +49,7 @@ class Game:
         self.squared = False             # the camera looks straight at the stands
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
+        self.trace = False               # keep a picture of what went wrong (short test runs only)
         self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
         self.path = []                  # keys and seconds from Roll to the stand
@@ -305,6 +306,8 @@ class Game:
                 i = min(range(3), key=lambda i: abs(row[i]["x"] - w.x))
                 if abs(row[i]["x"] - w.x) < 0.05:
                     w = replace(w, stand=i - 1)
+            if w.stand is None:                          # not all three were read: by where it is, seen straight on
+                w = replace(w, stand=-1 if w.x < 0.455 else 1 if w.x > 0.545 else 0)
             targets.append(w)
         return sorted(targets, key=lambda w: abs(w.x - 0.5))
 
@@ -356,6 +359,7 @@ class Game:
         stand_keys = {-1: ["w", "a"], 0: ["w"], 1: ["w", "d"]}.get(want.stand)
         keys = self._steer(x) if mine or not stand_keys else stand_keys
         began = time.time()
+        still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
         def there(k) -> bool:
             """Its "Buy!". With the name hidden: far enough along to be past the middle stand, for a side one."""
@@ -364,10 +368,17 @@ class Game:
 
         while time.time() < end:
             # If the banner hides the name, stay on the same heading.
+            blocked = False
             with self._walk(keys):
                 while time.time() < end:
                     lk = self.look()
                     if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
+                        break
+                    at = self._mark(lk)
+                    if at is None or still is None or self._moved(still, at):
+                        still, since = at, time.time()
+                    elif time.time() - since > self.cfg["blocked_s"]:
+                        blocked = True
                         break
                     mine = self._nearest(lk, want.troop, x)
                     if mine:
@@ -378,6 +389,15 @@ class Game:
                             break
             if not lk.hud:
                 raise NeedRecovery("the game's own screen is gone")
+            if blocked:                                  # against the button: back a little, and round it
+                way, took = self.path[-1]
+                self.path[-1] = (way, max(0.0, took - self.cfg["blocked_s"]))
+                beside = "a" if want.stand == -1 or want.stand == 0 and still[0] > self.cfg["me"][0] else "d"
+                log.info("walking %s: in the way at (%.3f, %.3f), round it by %s", "+".join(way), *still, beside)
+                self._step(["s"], 0.1)
+                self._step([beside], self.cfg["round_s"])
+                still, since = None, time.time()
+                continue
             if there(lk):
                 lk = self.look()                         # at rest, check ownership again
                 if not there(lk):
@@ -385,8 +405,23 @@ class Game:
                 before = self._nearest(lk, want.troop, lk.buy[0])
                 self._press(lk, "Buy!")
                 got = self._bought(want.troop, want.troop in lk.bought, before)
+                if got is None:
+                    log.info("E on Buy! for %s: no word of a purchase", want.troop)
                 return None if got is None else got or want.variant
+        log.info("no Buy! for %s: button %s, roll %s, buy %s, name %s, walked %s", want.troop, lk.button, lk.roll, lk.buy,
+                 self._nearest(lk, want.troop, x), [("+".join(k), round(s, 2)) for k, s in self.path])
+        if self.trace:
+            self.picture("missed")
         return None
+
+    @staticmethod
+    def _mark(lk):
+        """Something that stands still in the world: the Roll button, by its prompt or its words."""
+        return lk.roll or lk.button
+
+    @staticmethod
+    def _moved(a, b) -> bool:
+        return abs(a[0] - b[0]) > 0.006 or abs(a[1] - b[1]) > 0.006
 
     @staticmethod
     def _nearest(lk, troop: str, x: float):
@@ -425,7 +460,7 @@ class Game:
 
     def aside(self, lk) -> bool:
         """Too far to one side of the button. By its words, or, with those covered, by its "Roll!"."""
-        at = lk.button or lk.roll
+        at = lk.roll or lk.button
         return bool(at) and abs(at[0] - self.cfg["button_at"][0]) > self.cfg["aside_x"]
 
     def go_back(self) -> None:
@@ -437,16 +472,29 @@ class Game:
             keys, seconds = self.path.pop()
             self._ready()
             self.inp.hold([reverse[k] for k in keys], min(seconds, max(0, end - time.time())))
+        before = None                                    # (the step before this look, and where the button was)
         while time.time() < end:
             lk = self.look()
             if not lk.hud:
                 continue
             if lk.roll and not self.aside(lk):
                 return
-            if not lk.button and not lk.roll:
+            at = self._mark(lk)
+            if at is None:
                 continue
-            at = lk.button or (lk.roll[0], by)           # (its prompt: sideways only)
-            dx, dy = at[0] - bx, at[1] - by
+            if before and not self._moved(before[1], at):        # that step went nowhere: the button is in the way
+                log.info("going back %s: in the way at (%.3f, %.3f)", "+".join(before[0]), *at)
+                off = at[0] - bx
+                if "a" in before[0] or "d" in before[0]:             # beside it: back first, then across behind it
+                    round_it = [("s", 0.2), ("d" if off > 0 else "a", min(0.5, abs(off) / self.cfg["x_per_s"]))]
+                else:
+                    round_it = [("d" if at[0] < self.cfg["me"][0] else "a", self.cfg["round_s"])]
+                for key, seconds in round_it:
+                    self._ready()
+                    self.inp.hold([key], seconds)
+                before = None
+                continue
+            dx, dy = at[0] - bx, 0.0 if lk.roll else at[1] - by         # (its prompt shows: only sideways is left)
             side = abs(dx) / self.cfg["x_per_s"] if abs(dx) > 0.02 else 0.0
             ahead = abs(dy) / self.cfg["y_per_s"] if abs(dy) > 0.02 else 0.0
             keys = (["s" if dy > 0 else "w"] if ahead else []) + (["d" if dx > 0 else "a"] if side else [])
@@ -455,8 +503,12 @@ class Game:
             else:                                        # there, by the words, but no prompt
                 nudge = "w" if nudge == "s" else "s"
                 keys, seconds = [nudge], 0.12
+            log.info("going back: button at (%.3f, %.3f)%s, %s %.2f s", *at, " with Roll!" if lk.roll else "", "+".join(keys), seconds)
+            before = (keys, at)
             self._ready()
             self.inp.hold(keys, seconds)
+        if self.trace:
+            self.picture("lost")
         raise NeedRecovery("could not walk back to the Roll button")
 
     # ---------------------------------------------------------------- camera

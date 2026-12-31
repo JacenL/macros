@@ -135,6 +135,7 @@ class World:
         self.covered = set()
         self.banner = False
         self.look_s = 0.1
+        self.solid = None                # (x, z, radius) of a button nobody can walk through
         self.speed = 14.0
         self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
         self.got, self.wasted, self.rolled, self.extra = [], 0, 0, []
@@ -147,8 +148,10 @@ class World:
         if KEY["i"] in self.held:
             self.zoom = min(1.9, self.zoom + dt)
         v = self.speed * dt
-        self.z += v * ((KEY["w"] in self.held) - (KEY["s"] in self.held))
-        self.x += v * ((KEY["d"] in self.held) - (KEY["a"] in self.held))
+        z = self.z + v * ((KEY["w"] in self.held) - (KEY["s"] in self.held))
+        x = self.x + v * ((KEY["d"] in self.held) - (KEY["a"] in self.held))
+        if not self.solid or (x - self.solid[0]) ** 2 + (z - self.solid[1]) ** 2 >= self.solid[2] ** 2:
+            self.x, self.z = x, z
         if self.up_at and self.clock.now >= self.up_at:
             self.up_at, self.troops = None, list(self.rolls.pop(0) if self.rolls else FILLER[:3])
 
@@ -421,6 +424,27 @@ def test_started_to_one_side_with_the_buttons_words_covered(play):
     w.text = lambda: [box("Roll!", 0.475 - 0.75 * w.x / 14 - w.yaw, 0.545) if t.text == "Roll!" else t for t in real()]
     run()
     assert w.got == ["Titan"] and abs(w.yaw) < 0.04
+
+
+@pytest.mark.parametrize("stand", [0, 1, 2])
+def test_the_button_is_in_the_way(play, stand):
+    roll = ["Tesla Tank", "Dawnstar", "Pyro"]
+    roll[stand] = "Titan"
+    run = play([roll, roll])
+    b, w = run(0)
+    w.solid = (0.0, 2.2, 1.6)
+    run()
+    assert w.got == ["Titan", "Titan"] and w.rolled == 2 and w.wasted == 0
+
+
+def test_beside_the_button_it_steps_back_first(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    b, w = run(0)
+    w.x, w.z, w.solid = -2.0, 0.0, (0.2, 0.0, 1.9)
+    real = w.text
+    w.text = lambda: [box("Roll!", 0.475 - 0.75 * w.x / 14 - w.yaw, 0.545) if t.text == "Roll!" else t for t in real()]
+    run()
+    assert w.got == ["Titan"]
 
 
 def test_the_buttons_words_half_covered():
