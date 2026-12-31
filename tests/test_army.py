@@ -1230,3 +1230,33 @@ def test_a_wanted_name_glued_to_the_next_label():
         assert [n.troop for n in lk.wanted] == [troop] and not lk.unclear
     lk = R.read([box("titanrecruit Gunner", 0.5, 0.3, w=0.2)])         # no capital to split at: looked at again
     assert lk.unclear and not lk.wanted
+
+
+@pytest.mark.parametrize("odds,price,who", [
+    ("- 1 in 60M -", "$3T", ("titan", "")), ("-Tin GOM-", "$3T", ("titan", "")), ("- 1 in 3B -", "$30T", ("titan", "Rainbow")),
+    ("1 in 51.1M", "$4T", ("atlas", "")), ("- 1 in 68.8K -", "$15M", ("medevac", "")), ("1 in 480M", "$9T", ("titan", "Gold")),
+    ("- 1 in 46.6M -", "$2T", None), ("- 1 in 60M -", "$4T", None), ("- 1 in 42.3M -", "$200B", None), ("1 in 361K", "$15M", None),
+    ("- 1 in 60 -", "$3T", None), ("1 in", "$3T", None), ("- 1 in 30M -", "$40B", None)])
+def test_who_it_is_by_odds_and_price(odds, price, who):
+    assert R.by_facts(odds, price) == who
+
+
+def test_a_titan_behind_the_green_line_is_bought(play):
+    """Live: "Titan" stood exactly behind "Your army earns ..." and the macro rolled on."""
+    run = play([["Tesla Tank", "Titan", "Seraph"]])
+    b, w = run(0)
+    w.covered.add("Titan")
+    real, facts = w.text, {"1 in 750K": "- 1 in 60M -", "$4.5Qa": "$3T"}
+
+    def text():
+        out = real()
+        at = 0.5 + 0.75 * w.zoom * (0 - w.x) / (9 - w.z + 14.0) - w.yaw
+        return [box(facts[t.text], t.cx, t.cy) if t.text in facts and abs(t.cx - at) < 0.03 else t for t in out]
+    w.text = text
+    run()
+    assert w.got == ["Titan"] and w.wasted == 0
+
+
+def test_a_read_name_goes_before_odds_and_price():
+    lk = R.read([box("Seraph", 0.5, 0.3), box("- 1 in 60M -", 0.5, 0.325), box("$3T", 0.5, 0.35)])
+    assert not lk.wanted

@@ -8,7 +8,7 @@ Updated 2026-12-31.
 | --- | --- |
 | 1. Shared core, nothing visible changes | Done and reviewed. The owner called off the live check, so the new input code has not run live yet |
 | 2. The Macros window: rename, macro switch, a page per macro | Done. Window redesigned on 2026-12-31 (docs/DESIGN.md) |
-| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app. Live on 2026-12-31: 51 rolls, bought 5 Atlas Walker and 3 Titan. From behind the button most names could not be read, so it now walks beside it first: in the 5 rolls since, every name was in view and no wanted troop was passed. Next: a run of 20 |
+| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app. Live on 2026-12-31: 71 rolls, bought 6 Titan (one Gold, one Rainbow) and 7 Atlas Walker. The last run (20 rolls) bought 5 and lost 3: two Medevacs behind the button (it ran out of walking time) and a Titan whose name was behind the green line. Both fixed, not run live yet. Next: another run of 20 |
 | 4. Release: `Macros.app`, disk image, README, repo rename | A test build and a README draft are done. Nothing pushed or installed |
 
 The owner says OK after each phase, and before each live session, push, merge into `main`, install or release.

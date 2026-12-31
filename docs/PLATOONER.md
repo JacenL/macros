@@ -53,6 +53,10 @@ every name was read; from behind the button 15 of 20 rolls weren't, because the 
   "GolaT", counted as a name, and rolled past; only the game's "Skip troop?" saved it. A troop the game adds later costs that
   second of looking until it is put on the list.
 
+When a name is covered, the odds and price under it say who it is, and both must fit (`reading.by_facts`): Titan 1 in 60M and
+$3T, Atlas Walker 1 in 51.1M and $4T, Medevac 1 in 68.8K and $15M. Gold is 8 times the odds and 3 times the price, Rainbow 50 and
+10, Inverted 500 and 50. If the game changes these numbers, only this backup stops working.
+
 Things that look like a match and aren't:
 
 - "Titan Pack", a Robux pack at the right edge

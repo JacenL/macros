@@ -277,14 +277,14 @@ class Game:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
         first, seen, sure, up = None, [], [], []
-        t0, looks_up, peeked, labels, known = time.time(), 0, False, False, 0
+        t0, looks_up, peeked, labels, known = time.time(), 0, 0, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
             return lk.known >= 3 and not lk.unclear and not covered(lk)
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
             return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
-                    and not any(R.troops_in(n) for n in c.names)]
+                    and "facts" not in c.kinds and not any(R.troops_in(n) for n in c.names)]
 
         def named(lk, x) -> bool:
             return any(abs(c.x - x) < 0.05 and any(R.troops_in(n) for n in c.names) for c in lk.columns)
@@ -337,7 +337,11 @@ class Game:
             elif peeked:                                 # two looks from there
                 looks_up += 1
                 if looks_up >= (3 if maybe else 2):
-                    break
+                    if peeked > 1 or maybe or not covered(lk):
+                        break
+                    peeked, looks_up = 2, 0              # still behind one of the lines: once more as far
+                    self._tilt(-self.cfg["peek_pts"])
+                    self.sleep(self.cfg["peek_wait_s"])
             elif now - first >= self.cfg["names_wait_s"] + (1.0 if maybe else 0.0):      # (a wanted name just seen: confirm it)
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
                 # (not when all three labels show and two names have run together: nothing is hidden then)
@@ -345,7 +349,7 @@ class Game:
                     len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns))
                 if not hidden or not self.cfg["peek_pts"]:
                     break
-                peeked = True
+                peeked = 1
                 self._tilt(-self.cfg["peek_pts"])
                 self.sleep(self.cfg["peek_wait_s"])
         if self.tilted:                                  # (after a safe look: an interruption leaves it to _level)
@@ -422,6 +426,7 @@ class Game:
         x = mine.x if mine else want.x
         keys = self._steer(x)
         began = time.time()
+        rounds = 0
         still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
         def there(k) -> bool:
@@ -463,6 +468,9 @@ class Game:
                 log.info("walking %s: in the way at (%.3f, %.3f), round it by %s", "+".join(way), *still, beside)
                 self._step(["s"], 0.1)
                 self._step([beside], self.cfg["round_s"])
+                rounds += 1
+                if rounds <= 2:                          # (live: a Medevac behind the button, given up one step away)
+                    end += self.cfg["round_more_s"]
                 still, since = None, time.time()
                 continue
             if there(lk):

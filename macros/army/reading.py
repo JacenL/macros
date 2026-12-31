@@ -25,7 +25,11 @@ _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled
                           r"^\W*n?ew\W{0,2}\w{0,3}[pdn]|b?ilities|\ban ?arm", re.I)       # (the "New Update!" sign, "Abilities")
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
-_ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b", re.I)
+_ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b|^\W*[1IlTJ]\s?[il1]n\s+[GSOB\d][GSOB\d.]*\s?[KMBT]?\W*$", re.I)
+# "1 in ..." and the price of the wanted troops, which say who it is when the name itself is covered (live, 2026-12-31),
+# and what a version multiplies them by (the same for every troop seen)
+_FACTS = {"medevac": (68.8e3, 15e6), "titan": (60e6, 3e12), "atlas": (51.1e6, 4e12)}
+_TIMES = {"": (1, 1), "Gold": (8, 3), "Rainbow": (50, 10), "Inverted": (500, 50)}
 _RARITY = ("common", "uncommon", "rare", "epic", "legendary", "mythic", "mythical", "godly", "secret", "divine",
            "exotic", "ancient", "celestial", "supreme", "limited", "event")
 
@@ -127,6 +131,29 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
     return out
 
 
+def _amount(text: str) -> float | None:
+    """The number at the end of "- 1 in 60M -" or "$3T", misread digits allowed ("Tin GOM")."""
+    m = re.search(r"([\dGSOIl][\dGSOIl.]*)\s?(K|M|B|T|Qa)?\W*$", text.strip())
+    if not m:
+        return None
+    try:
+        n = float(m[1].translate(str.maketrans("GSOIl", "65011")))
+    except ValueError:
+        return None
+    return n * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12, "Qa": 1e15}.get(m[2], 1)
+
+
+def by_facts(odds: str, price: str) -> tuple | None:
+    """(troop, version) of the wanted troop with these odds and this price. Both must fit."""
+    o = _amount(re.sub(r"^.*?[il1]n\b", "", odds, count=1, flags=re.I))
+    p = _amount(re.sub(r"^[\-\s]*[$S5§]", "", price, count=1))
+    for troop, (o1, p1) in _FACTS.items():
+        for version, (ox, px) in _TIMES.items():
+            if o and p and abs(o / (o1 * ox) - 1) < 0.012 and abs(p / (p1 * px) - 1) < 0.012:
+                return troop, version
+    return None
+
+
 def cut_off(name: str) -> bool:
     """A name of which only a part shows ("Gold uu", "Atlas'", "Gold Tit"): it could be a wanted one."""
     words = [w.lower() for w, _a, _b in _words(name)]
@@ -195,6 +222,8 @@ class Column:
     kinds: set = field(default_factory=set)
     names: list = field(default_factory=list)
     xs: list = field(default_factory=list)       # where each of the names is
+    odds: list = field(default_factory=list)     # (text, x, y)
+    price: list = field(default_factory=list)
 
     @property
     def whole(self) -> bool:
@@ -218,6 +247,8 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
             c = Column(x, y)
             cols.append(c)
         c.kinds.add(kind)
+        if kind in ("odds", "price"):
+            getattr(c, kind).append((b.text, x, y))
         if kind == "name":
             c.names.append(b.text.strip())
             c.xs.append(x)
@@ -427,4 +458,15 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))
                 lk.wanted.append(n)
+    for c in lk.columns:                                 # a name that is covered: by its odds and price
+        if any(troops_in(n) for n in c.names) or any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
+            continue
+        for o, ox, oy in c.odds:
+            who = next((w for p, px, py in c.price if abs(px - ox) < 0.03 and 0 < py - oy < 0.045 and (w := by_facts(o, p))), None)
+            if who:
+                lk.sure.add(len(lk.wanted))
+                lk.wanted.append(Name(who[0], who[1], ox, oy - 0.025))
+                lk.known += 1
+                c.kinds.add("facts")
+                break
     return lk

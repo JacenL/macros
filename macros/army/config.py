@@ -37,6 +37,7 @@ DEFAULTS: dict = {
     "walk_max_s": 3.0,                        # to a stand
     "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
+    "round_more_s": 1.5,                      # more time for the walk after each of the first two times round the button
     "home_max_s": 9.0,                        # back to the button
     "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
     "stand_at": [0.50, 0.53],                 # where "Roll!" shows from beside the button. From behind it the stands are further
