@@ -105,7 +105,8 @@ class Game:
             near = R.read(fr.ocr(PROMPT), fr.W, fr.H)
             lk.buy = near.buy
             # "Roll" of "Roll Troops" or "Auto Roll" with the rest cut off is no prompt: not on that line, nor near an edge
-            if near.roll and PROMPT[0] + 0.05 < near.roll[0] < PROMPT[2] - 0.09 and not (
+            if near.roll and PROMPT[0] + 0.05 < near.roll[0] < PROMPT[2] - 0.09 and (
+                    PROMPT[1] + 0.025 < near.roll[1] < PROMPT[3] - 0.025) and not (
                     lk.button and abs(lk.button[1] - near.roll[1]) < 0.02):
                 lk.roll = near.roll
         if safe:
