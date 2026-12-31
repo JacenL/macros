@@ -132,13 +132,19 @@ class World:
         self.rng = random.Random(seed)
         self.x = self.z = self.tilt = 0.0
         self.yaw, self.zoom = 0.0, 1.0
+        self.covered = set()
+        self.banner = False
+        self.look_s = 0.1
+        self.speed = 14.0
         self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
         self.got, self.wasted, self.rolled, self.extra = [], 0, 0, []
         clock.world = self
 
     # what the character does
     def move(self, dt):
-        v = 14.0 * dt
+        if KEY["o"] in self.held:
+            self.zoom = max(0.85, self.zoom - dt)
+        v = self.speed * dt
         self.z += v * ((KEY["w"] in self.held) - (KEY["s"] in self.held))
         self.x += v * ((KEY["d"] in self.held) - (KEY["a"] in self.held))
         if self.up_at and self.clock.now >= self.up_at:
@@ -148,8 +154,6 @@ class World:
         kind = desc[0]
         if kind == "key":
             (self.held.add if desc[2] else self.held.discard)(desc[1])
-            if desc[2] and desc[1] in (KEY["o"], KEY["i"]):
-                self.zoom *= 0.96 if desc[1] == KEY["o"] else 1 / 0.96
             if desc[1] == KEY["e"] and desc[2]:
                 self.press_e()
         elif kind == "rdrag":
@@ -177,14 +181,20 @@ class World:
 
     # what the screen says
     def text(self):
-        out = [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.15),
+        out = [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
                box("Titan Pack", 0.9, 0.4), box("Rebirth", 0.05, 0.5)]
 
         def put(t, wx, wz, y, always=False):
+            if t in self.covered:
+                return
             depth = wz - self.z + 14.0
             if depth > 2:
                 x = 0.5 + 0.75 * self.zoom * (wx - self.x) / depth - self.yaw
                 y = y - 0.012 * self.z - self.tilt * 0.0003
+                if t.startswith("Top"):
+                    y += self.yaw * wx / 6.4
+                if self.banner and t == "Atlas Walker" and 0.34 <= x <= 0.66 and y < 0.195:
+                    return
                 if 0 < x < 1 and 0.1 < y < 0.95 and (always or self.rng.random() >= self.flake):
                     out.append(box(t, x, y))
         put("Top Distance", 0, 16, 0.27)
@@ -195,6 +205,8 @@ class World:
             if t:
                 sx, sz = self.STANDS[i]
                 top = 0.09 if i in self.tall and self.z < 3 else 0.33
+                if self.banner and t == "Atlas Walker":
+                    top = 0.175
                 for k, line in enumerate(("Divine", t, "1 in 750K", "$4.5Qa")):
                     if top + 0.025 * k - self.tilt * 0.0003 > 0.12:         # else behind the game's buttons
                         put(line, sx, sz, top + 0.025 * k)
@@ -209,7 +221,7 @@ class World:
 
 @pytest.fixture
 def play(tmp_path, monkeypatch):
-    def make(rolls, stop_after=None, args=(), level=False, **kw):
+    def make(rolls, stop_after=None, args=(), **kw):
         clock = Clock()
         w = World(clock, rolls, **kw)
         for mod in (G, B, inputs):
@@ -223,7 +235,7 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(B, "screen_points", lambda: (1512.0, 982.0))
 
         def snap():
-            clock.sleep(0.1)
+            clock.sleep(w.look_s)
             return types.SimpleNamespace(text=w.text(), W=1, H=1, ts=clock.now, img=None, roblox=True)
         monkeypatch.setattr(G, "snap", snap)
         monkeypatch.setattr(G.Game, "save_debug", lambda *a, **k: None)
@@ -235,9 +247,6 @@ def play(tmp_path, monkeypatch):
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
         b.inp.focus_check = lambda: True
-        if level:                                  # the camera stays as low as the pretend game starts with
-            b.cfg["board_y"], b.cfg["span"] = 0.27, [1.0, 0.0]
-            b.cfg["span_ok"] = [0.0, 1.0]
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
 
@@ -288,7 +297,7 @@ def test_text_missing_now_and_then(play, seed):
 
 
 def test_a_name_hidden_behind_the_games_buttons_is_looked_for(play):
-    _b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,), level=True)()
+    _b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))()
     assert w.got == ["Titan"]
     assert w.tilt == 0                                # the camera is back where it was
 
@@ -303,53 +312,24 @@ def test_the_camera_is_set_so_that_a_tall_troops_name_shows(play, tilt):
     assert w.got == ["Titan"] and abs(board - b.cfg["board_y"]) < 0.04
 
 
-@pytest.mark.parametrize("zoom", [0.6, 1.0, 1.7])
-def test_the_zoom_is_set_from_any_distance(play, zoom):
-    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]])
+def test_zoom_once_at_start_and_after_a_pause_even_without_boards(play):
+    run = play([FILLER[:3]] * 3)
     b, w = run(0)
-    w.zoom = zoom
+    w.covered.update(["Top Spent", "Top Distance", "Top Time Played"])
+    holds = []
+    tap = b.inp.tap
+
+    def record(key, seconds):
+        if key in ("o", "i"):
+            holds.append((key, seconds))
+        tap(key, seconds)
+
+    b.inp.tap = record
+    run(1)
+    b.game.invalidate_home()
+    b.cfg["zoom_out_s"] = 1.1
     run()
-    near, far = b.cfg["span"]
-    assert far - 0.01 <= 0.32 * w.zoom <= near + 0.01 and w.got == ["Titan"] and w.rolled == 2
-
-
-@pytest.mark.parametrize("stuck", [False, True])
-def test_a_zoom_that_goes_too_far_is_taken_back(play, stuck):
-    run = play([FILLER[:3]])
-    b, w = run(0)
-    real, n = w.post, [0]
-
-    def post(d):
-        if d[0] == "key" and d[2] and d[1] in (KEY["o"], KEY["i"]):
-            n[0] += 1
-            if not (stuck and d[1] == KEY["i"]):         # the first tap is a big one, the later ones smaller
-                w.zoom *= (0.65 if n[0] == 1 else 0.9) if d[1] == KEY["o"] else 1.1
-        else:
-            real(d)
-    w.post = post
-    run()
-    assert (w.rolled, b.exit_code) == ((0, 4) if stuck else (1, 0))
-    assert stuck or b.cfg["span"][1] - 0.01 <= 0.32 * w.zoom <= b.cfg["span"][0] + 0.01
-
-
-def test_boards_gone_after_the_last_zoom_tap_are_not_good_enough(play):
-    run = play([FILLER[:3]])
-    b, w = run(0)
-    real = w.text
-    w.text = lambda: [t for t in real() if not (w.zoom != 1.0 and t.text == "Top Spent")]
-    real_post = w.post
-    w.post = lambda d: None if d[0] == "key" and d[1] == KEY["i"] else real_post(d)     # and the way back does nothing
-    run()
-    assert w.rolled == 0 and b.exit_code == 4
-
-
-def test_a_zoom_that_does_nothing_ends(play):
-    run = play([FILLER[:3]])
-    b, w = run(0)
-    real = w.post
-    w.post = lambda d: None if d[0] == "key" and d[1] in (KEY["o"], KEY["i"]) else real(d)
-    run()
-    assert w.rolled == 1 and sum(e[0] == "key" and e[1] == KEY["o"] and e[2] for e in b.inp.posted) <= b.cfg["zoom_taps"]
+    assert w.rolled == 3 and holds == [("o", 1.5), ("o", 1.1)]
 
 
 def test_a_board_out_of_view_while_the_camera_goes_up(play):
@@ -388,6 +368,16 @@ def test_a_doubtful_name_nearer_to_the_prompt_is_not_bought_past():
         return G.Game._is_at(lk, "titan")
     assert not at("Top Tesla Tank") and not at("Tesla Tank", h=0.016) and not at("Tes1a Tank") and not at("Tesla Tank")
     assert at("Top Spent") and at("Top Time Played")         # only a board's title
+
+
+def test_another_stands_buy_prompt_on_the_way_is_walked_past(play):
+    b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]])(0)
+    near = w.near_stand
+    w.near_stand = lambda: 1 if w.troops[1] and 1.0 < w.z < 4.0 and w.x < 3.5 else near()     # the middle one reaches far
+    for _ in range(4):
+        if not b.ctl.stopped.is_set():
+            b.step()
+    assert w.got == ["Titan"]
 
 
 def test_whose_buy_prompt_it_is_must_be_clear():
@@ -441,17 +431,17 @@ def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
     w.post = lambda d: real((d[0], d[1], -d[2]) if d[0] == "rdrag" else d)
     w.tilt = 400                                      # too low to begin with
     run()
-    assert w.tilt == 400 and w.rolled == 0 and b.exit_code == 4      # and it says so instead of missing tall troops
+    assert w.tilt == 400 and w.rolled == 1 and b.exit_code == 0      # and it plays on from there
 
 
-def test_a_camera_that_does_not_move_is_not_good_enough(play):
+def test_a_camera_that_does_not_move_does_not_stop_it(play):
     run = play([FILLER[:3]])
     b, w = run(0)
     real = w.post
     w.post = lambda d: real((d[0], d[1], 0) if d[0] == "rdrag" else d)
     w.tilt = 400                                      # too low to begin with
     run()
-    assert w.rolled == 0 and b.exit_code == 4 and "names" in b.ctl.reason
+    assert w.rolled == 1 and b.exit_code == 0
 
 
 def test_starting_with_the_camera_turned(play):
@@ -479,7 +469,7 @@ def test_starting_off_to_one_side(play):
 
 
 def test_a_second_wanted_troop_hidden_behind_the_games_buttons(play):
-    _b, w = play([["Titan", "Tesla Tank", "Medevac"], FILLER[:3]], tall=(2,), level=True)()
+    _b, w = play([["Titan", "Tesla Tank", "Medevac"], FILLER[:3]], tall=(2,))()
     assert sorted(w.got) == ["Medevac", "Titan"] and w.tilt == 0
 
 
@@ -561,7 +551,7 @@ def test_no_click_and_no_key_under_a_macos_dialog(play, monkeypatch):
 
 
 def test_a_look_interrupted_while_tilted_leaves_the_mouse_alone(play):
-    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,), level=True)
+    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))
     b, w = run(0)
     real, seen = b.game.look, []
 
@@ -750,3 +740,87 @@ def test_the_tally_survives_a_restart(tmp_path):
     assert t2.stats["bought"]["titan"] == 1 and t2.stats["versions"]["titan"] == {"Gold": 1} and t2.finds[0]["version"] == "Gold"
     (tmp_path / "state.json").write_text("[1")
     assert Tally(str(tmp_path / "state.json")).stats["rolls"] == 0
+
+
+@pytest.mark.parametrize("hidden", ["Top Spent", "Top Distance", "Top Time Played"])
+def test_slanted_boards_with_one_title_covered(play, hidden):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.yaw, w.zoom = -0.15, 1.7
+    w.covered.add(hidden)
+    run()
+    assert w.rolled == 1 and abs(w.yaw) < 0.01
+    assert w.zoom == 0.85 and w.tilt == 0
+
+
+@pytest.mark.parametrize("rival", [None, "Tesla Tank", "Titan"])
+def test_atlas_under_banner_then_medevac_from_roll(play, rival):
+    run = play([["Gold Sovereign", "Atlas Walker", "Medevac"]])
+    b, w = run(0)
+    w.banner = True
+    w.speed = 2.6  # the name stays hidden for longer than 1.2 s before Buy!
+    real, buy, starts = w.text, b.game.buy, []
+
+    def text():
+        lines = real()
+        if w.near_stand() == 1:
+            assert w.tilt == 0 and all(line.text != "Atlas Walker" for line in lines)
+            if rival and not w.held:  # only the fresh look at rest sees it
+                lines.append(box(rival, 0.50, 0.32))
+        return lines
+
+    def attempt(want):
+        assert w.near_button() and not b.game.aside(b.game.look())
+        starts.append((want.troop, want.stand))
+        return buy(want)
+
+    w.text, b.game.buy = text, attempt
+    run()
+    assert starts == [("atlas", 0)] * (2 if rival else 1) + [("medevac", 1)]
+    assert w.got == (["Medevac"] if rival else ["Atlas Walker", "Medevac"])
+    assert w.near_button() and not w.wasted and b.exit_code == 0
+
+
+def test_one_outer_board_can_still_set_the_height(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.covered.update(["Top Distance", "Top Spent"])
+    w.tilt = -500
+    run()
+    assert w.rolled == 1 and abs(R.read(w.text()).board_y - b.cfg["board_y"]) < 0.04
+
+
+def test_hidden_name_needs_a_known_stand_and_visible_names_must_win_clearly():
+    buy = box("Buy!", 0.5, 0.52)
+    assert not G.Game._is_at(R.read([buy]), "atlas")
+    for x in (0.5, 0.54):
+        lk = R.read([buy, box("Titan", x, 0.3), box("Atlas Walker", 0.55, 0.3)])
+        assert not G.Game._is_at(lk, "atlas", walked_to_stand=True)
+
+
+def test_roll_at_the_side_is_not_the_start_for_the_next_walk(play):
+    run = play([["Titan", "Tesla Tank", "Medevac"]])
+    b, w = run(0)
+    b.step()
+    buy = b.game.buy
+
+    def attempt(want):
+        if want.troop == "titan":
+            w.x = -2.3       # missed the first stand, Roll! still in reach
+            return None
+        assert w.near_button() and not b.game.aside(b.game.look())
+        return buy(want)
+
+    b.game.buy = attempt
+    run()
+    assert w.got == ["Medevac"]
+
+
+def test_return_when_the_button_and_boards_disappear_on_a_long_walk(play):
+    b, w = play([FILLER[:3]])(0)
+    w.look_s = 0.28
+    w.covered.update(["Roll Troops", "Top Spent", "Top Distance", "Top Time Played"])
+    b.game._step(["w", "d"], 0.5)
+    b.game._step(["w"], 1.7)
+    b.game.go_back()
+    assert w.near_button() and not w.held

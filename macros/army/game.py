@@ -6,6 +6,7 @@ import logging
 import os
 import time
 from contextlib import contextmanager
+from dataclasses import replace
 
 import cv2
 
@@ -43,11 +44,10 @@ class Game:
         self.last_input_time = time.time()
         self.windows = 0                 # purchase windows closed in this run
         self.squared = False             # the camera looks straight at the stands
-        self.zoom_unsure = False         # it zoomed, and hasn't seen yet that the result is good
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
         self.tilted = 0.0                # drag points the camera still has to be tilted back
-        self.away = {"w": 0.0, "d": 0.0}  # seconds walked ahead and to the right since the last roll
+        self.path = []                  # keys and seconds from Roll to the stand
         self._blocked_checked = 0.0
         self.seen: R.Look | None = None                  # the last look
 
@@ -56,7 +56,7 @@ class Game:
         """The user may have moved the character or the camera (after a pause)."""
         self.squared = False
         self.home = None
-        self.away = {"w": 0.0, "d": 0.0}
+        self.path.clear()
 
     def ensure_focus(self) -> None:
         if not roblox.frontmost_is_roblox():
@@ -187,7 +187,7 @@ class Game:
         shown = lk.roll if prompt == "Roll!" else lk.buy
         if shown is None or not lk.hud or time.time() - lk.t > FRESH_S:
             raise NeedRecovery(f"{prompt} was not on the screen any more")
-        self._no_dialog()
+        self._ready()
         self.inp.press_prompt(prompt, self.cfg["press_s"])
         self.last_input_time = time.time()
 
@@ -222,7 +222,7 @@ class Game:
             while time.time() - t0 < 1.0:
                 gone = gone + 1 if self.look().roll is None else 0
                 if gone >= 2:                            # (one look can miss it)
-                    self.away = {"w": 0.0, "d": 0.0}
+                    self.path.clear()
                     self.tally.count("rolls")
                     self.sleep(max(0.0, self.cfg["quiet_s"] - (time.time() - t0)))
                     return
@@ -271,6 +271,8 @@ class Game:
                     break
             elif now - first >= self.cfg["names_wait_s"]:
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
+                if len(up) >= 3 or not self.cfg["peek_pts"]:
+                    break
                 peeked = True
                 self._tilt(-self.cfg["peek_pts"])
                 self.sleep(self.cfg["peek_wait_s"])
@@ -282,7 +284,19 @@ class Game:
         self.tally.last = [{"name": c["name"], "want": c["want"]} for c in up[:3]]
         log.info("names: %s%s", [c["name"] for c in up],
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
-        return sorted(sure, key=lambda w: abs(w.x - self.cfg["me"][0])), min(3, len(up))
+        return self.targets(sure, up), min(3, len(up))
+
+    @staticmethod
+    def targets(wanted, row):
+        """Keep each stand fixed for this roll, even after its neighbour is bought."""
+        targets = []
+        for w in wanted:
+            if len(row) == 3:
+                i = min(range(3), key=lambda i: abs(row[i]["x"] - w.x))
+                if abs(row[i]["x"] - w.x) < 0.05:
+                    w = replace(w, stand=i - 1)
+            targets.append(w)
+        return sorted(targets, key=lambda w: abs(w.x - 0.5))
 
     def _tilt(self, pts: float) -> None:
         self._ready()
@@ -309,9 +323,7 @@ class Game:
             with self.inp.keys_down(keys):
                 yield
         finally:
-            took = time.time() - t0
-            for k in keys:
-                self.away["w" if k in "ws" else "d"] += took if k in "wd" else -took
+            self.path.append((keys, time.time() - t0))
 
     def _step(self, keys: list[str], seconds: float) -> None:
         with self._walk(keys):
@@ -324,55 +336,46 @@ class Game:
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
-        lk = self.look()                                 # keys go down only while the game's own screen shows
-        now = self._nearest(lk, want.troop, want.x)
-        if not lk.hud:
-            raise NeedRecovery("the game isn't on the screen")
-        want = now or want
-        x, end, last_seen, tried = want.x, time.time() + self.cfg["walk_max_s"], time.time(), 0
+        lk = self._until(lambda k: k.hud and k.roll, 0.5)
+        if not lk or self.aside(lk):
+            return None
+        self.path.clear()
+        end = time.time() + self.cfg["walk_max_s"]
+        mine = self._nearest(lk, want.troop, want.x)
+        x = mine.x if mine else want.x
+        stand_keys = {-1: ["w", "a"], 0: ["w"], 1: ["w", "d"]}.get(want.stand)
+        keys = self._steer(x) if mine or not stand_keys else stand_keys
+        began = time.time()
+
+        def there(k) -> bool:
+            """Its "Buy!". With the name hidden: far enough along to be past the middle stand, for a side one."""
+            on_the_way = want.stand is None or want.stand and time.time() - began < self.cfg["side_walk_s"]
+            return bool(k.buy) and self._is_at(k, want.troop, not on_the_way)
+
         while time.time() < end:
-            keys, stop = self._steer(x), None
+            # If the banner hides the name, stay on the same heading.
             with self._walk(keys):
-                t = time.time()
                 while time.time() < end:
                     lk = self.look()
+                    if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
+                        break
                     mine = self._nearest(lk, want.troop, x)
-                    if mine is not None:
-                        x, last_seen = mine.x, time.time()
-                    elif len(keys) > 1:      # not seen in this look: it moves across as it walks sideways
-                        x += self.cfg["x_per_s"] * (time.time() - t) * (-1 if keys[1] == "d" else 1)
-                    t = time.time()
-                    if lk.buy and self._is_at(lk, want.troop):
-                        stop = "buy"
-                        break
-                    if not lk.hud:                       # let go, and look again before the next step
-                        stop = "hidden"
-                        break
-                    if time.time() - last_seen > self.cfg["blind_s"]:
-                        stop = "blind"
-                        break
-                    now = self._steer(x)
-                    if now != keys:
-                        break
-            if stop == "hidden" and self._until(lambda k: k.hud, 1.0) is None:
+                    if mine:
+                        x = mine.x
+                        heading = self._steer(x)
+                        if heading != keys:
+                            keys = heading
+                            break
+            if not lk.hud:
                 raise NeedRecovery("the game's own screen is gone")
-            if stop == "blind":
-                log.info("lost sight of %s", want.troop)
-                return None
-            if stop == "buy":
-                lk = self.look()                         # at rest: is it still the wanted one?
-                if not (lk.buy and self._is_at(lk, want.troop)):
+            if there(lk):
+                lk = self.look()                         # at rest, check ownership again
+                if not there(lk):
                     continue
-                told = want.troop in lk.bought           # an earlier purchase's message still shows
                 before = self._nearest(lk, want.troop, lk.buy[0])
                 self._press(lk, "Buy!")
-                got = self._bought(want.troop, told, before)
-                if got is not None:
-                    return got or want.variant
-                tried += 1
-                if tried >= 2:
-                    return None
-                end = time.time() + 1.0
+                got = self._bought(want.troop, want.troop in lk.bought, before)
+                return None if got is None else got or want.variant
         return None
 
     @staticmethod
@@ -381,16 +384,18 @@ class Game:
         return min(near, key=lambda w: abs(w.x - x)) if near else None
 
     @staticmethod
-    def _is_at(lk, troop: str) -> bool:
-        """Is the "Buy!" prompt the wanted troop's? Its name must be the closest one to it,
-        whatever other name is there, with or without its price."""
-        mine = min((w for w in lk.wanted if w.troop == troop), key=lambda w: abs(w.x - lk.buy[0]), default=None)
-        if mine is None or abs(mine.x - lk.buy[0]) >= 0.08:
-            return False
-        # A badly read line right over or under the name is its own label's (its price, its odds).
-        others = [x for x, y, clear in lk.rivals if clear or not (abs(x - mine.x) < 0.02 and abs(y - mine.y) < 0.07)]
-        # clearly the closest: 0.012 is the reader's own spread
-        return all(abs(mine.x - lk.buy[0]) + 0.012 <= abs(x - lk.buy[0]) for x in others)
+    def _is_at(lk, troop: str, walked_to_stand: bool = False) -> bool:
+        """A hidden name needs a known walk and no other name near Buy!."""
+        x = lk.buy[0]
+        mine = min((w for w in lk.wanted if w.troop == troop), key=lambda w: abs(w.x - x), default=None)
+        others = [abs(w.x - x) for w in lk.wanted if w is not mine]
+        for rx, ry, clear in lk.rivals:
+            if clear or mine is None or abs(rx - mine.x) >= 0.02 or abs(ry - mine.y) >= 0.07:
+                others.append(abs(rx - x))
+        nearest = min(others, default=1.0)
+        if mine is None:
+            return walked_to_stand and nearest > 0.08
+        return abs(mine.x - x) < 0.08 and abs(mine.x - x) + 0.012 <= nearest
 
     def _bought(self, troop: str, told: bool, before) -> str | None:
         """Did the purchase go through? The version its message names ("" for none), or None."""
@@ -412,131 +417,75 @@ class Game:
         return bool(lk.button) and abs(lk.button[0] - self.cfg["button_at"][0]) > self.cfg["aside_x"]
 
     def go_back(self) -> None:
-        """Walk to the Roll button by the words over it: a step as long as it still looks,
-        a look, the next step. It is there when the prompt shows and it stands about straight
-        behind the button: from the side, the far stand's name is off to the edge."""
+        """Retrace the walk, then use the button's words to finish lining up."""
         bx, by = self.home or self.cfg["button_at"]
-        end, last_seen, nudge = time.time() + self.cfg["home_max_s"], time.time(), "w"
+        end, nudge = time.time() + self.cfg["home_max_s"], "w"
+        reverse = {"w": "s", "s": "w", "a": "d", "d": "a"}
+        while self.path and time.time() < end:
+            keys, seconds = self.path.pop()
+            self._ready()
+            self.inp.hold([reverse[k] for k in keys], min(seconds, max(0, end - time.time())))
         while time.time() < end:
             lk = self.look()
-            if lk.roll and not self.aside(lk) and self.at_button():
+            if not lk.hud:
+                continue
+            if lk.roll and not self.aside(lk):
                 return
-            if not lk.hud:                               # something else is on the screen: no keys
-                if time.time() - last_seen > 3.0:
-                    raise NeedRecovery("the game's own screen is gone")
-                continue
             if not lk.button:
-                if time.time() - last_seen > 3.0:
-                    raise NeedRecovery("lost sight of the Roll button")
-                back = [("s" if v > 0 else "w") if k == "w" else ("a" if v > 0 else "d")
-                        for k, v in self.away.items() if abs(v) > 0.1]      # the way it came
-                left = [abs(v) for v in self.away.values() if abs(v) > 0.1]
-                self._step(back or ["s"], min(0.4, *left) if left else 0.15)
                 continue
-            last_seen = time.time()
             dx, dy = lk.button[0] - bx, lk.button[1] - by
             side = abs(dx) / self.cfg["x_per_s"] if abs(dx) > 0.02 else 0.0
             ahead = abs(dy) / self.cfg["y_per_s"] if abs(dy) > 0.02 else 0.0
             keys = (["s" if dy > 0 else "w"] if ahead else []) + (["d" if dx > 0 else "a"] if side else [])
             if keys:                                     # (both together, until the shorter one is done)
-                self._step(keys, max(0.05, min(0.5, 0.85 * min(t for t in (side, ahead) if t))))
+                seconds = max(0.05, min(0.5, 0.85 * min(t for t in (side, ahead) if t)))
             else:                                        # there, by the words, but no prompt
                 nudge = "w" if nudge == "s" else "s"
-                self._step([nudge], 0.12)
+                keys, seconds = [nudge], 0.12
+            self._ready()
+            self.inp.hold(keys, seconds)
         raise NeedRecovery("could not walk back to the Roll button")
 
     # ---------------------------------------------------------------- camera
-    def square(self) -> None:
-        """Turn the camera so that the "Top Distance" board, behind the middle stand, is in the middle,
-        and set its height."""
-        self._level()
-        for turn in range(2):
-            for _ in range(5):
-                lk = self._until(lambda k: k.board, 0.8)
-                if lk is None:
-                    break
-                off = lk.board[0] - 0.5
-                if abs(off) <= self.cfg["square_tol"]:
-                    self._zoom()
-                    lk = self._until(lambda k: k.board, 0.8)
-                    if lk is None:
-                        raise NeedRecovery("lost sight of the stands while zooming")
-                    self._set_height(lk)
-                    self.squared = True
-                    return
-                self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
-                self.sleep(0.15)
-            if turn == 0 and not self._look_round(lambda k: k.board):
-                raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
-        raise NeedRecovery("could not turn the camera to the stands")
-
-    def _zoom(self) -> None:
-        """Back off to where the army stays below the stands and a tall troop fits, and no further: the
-        names keep their size while the stands move together, so from far off they cover each other."""
-        near, far = self.cfg["span"]
-        last, tap = None, self.cfg["zoom_tap_s"]
-        for _ in range(self.cfg["zoom_taps"]):
-            lk = self._until(lambda k: k.span, 0.8)
-            if lk is None:                               # a board is hidden: this last tap was one too many
-                if last:
-                    self._tap_zoom("i" if last == "o" else "o", tap)
-                break
-            log.info("camera: the boards are %.3f apart", lk.span)
-            key = "o" if lk.span > near else "i" if lk.span < far else None
-            if key is None:
-                self.zoom_unsure = False
-                return
-            if last and key != last:                     # past it: back, by less
-                tap = max(0.015, tap / 2)
-            self._tap_zoom(key, tap)
-            last = key
-        if last is None and not self.zoom_unsure:        # troops cover the boards: the zoom stays as it was found
-            return
-        lk = self._until(lambda k: k.span, 1.5)          # what the last tap really did
-        least, most = self.cfg["span_ok"]
-        if lk is None or not least <= lk.span <= most:
-            raise NeedRecovery("the zoom can't be set so that the names show")
-        self.zoom_unsure = False
-
-    def _tap_zoom(self, key: str, seconds: float) -> None:
+    def zoom_out(self) -> None:
         self._ready()
-        self.zoom_unsure = True
-        self.inp.tap(key, seconds)
-        self.sleep(0.2)
+        self.inp.tap("o", self.cfg["zoom_out_s"])
+
+    def square(self) -> None:
+        """Centre the stands and look over the army when the boards are readable."""
+        self._level()
+        self.home = None
+        for _ in range(5):
+            lk = self._until(lambda k: k.board_y is not None, 0.8)
+            if lk is None:
+                break
+            off = lk.board[0] - 0.5 if lk.board else 0
+            if abs(off) <= self.cfg["square_tol"]:
+                self._set_height(lk)
+                break
+            self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
+            self.sleep(0.15)
+        self.squared = True
 
     def _set_height(self, lk) -> None:
-        """Tilt until the boards are where they are from high up, looking over the army. How far a drag
-        moves them is measured on the way. The board is in view at the end, or NeedRecovery."""
-        want, least = self.cfg["board_y"], 0.2 * max(1e-5, self.cfg["y_per_pt"])
-        per = 5 * least
+        want, per = self.cfg["board_y"], self.cfg["y_per_pt"]
         for _ in range(4):
-            off = want - lk.board[1]
+            off = lk.board_y - want
             if abs(off) <= self.cfg["board_tol"]:
-                break
-            pts = max(-400.0, min(400.0, off / per))
-            self._drag(0, -pts)                          # (up: everything moves down the screen)
+                return
+            pts = max(-400, min(400, off / per))
+            self._drag(0, pts)
             self.sleep(0.15)
-            now = self._until(lambda k: k.board, 0.8)
-            moved = (now.board[1] - lk.board[1]) / pts if now else None
-            log.info("camera: %.0f points moved the board from %.3f to %s", -pts, lk.board[1],
-                     f"{now.board[1]:.3f}" if now else "out of view")
-            if moved is None or moved < 0:               # too far, or the wrong way: as it was
-                self._drag(0, pts)
-                self.sleep(0.15)
-                lk = self._until(lambda k: k.board, 0.8)
-                if lk is None:
-                    raise NeedRecovery("lost sight of the stands while setting the camera")
-                if moved is not None:
-                    break
-                per *= 2.5                               # (smaller steps from here)
-                continue
-            lk = now
-            if moved < least:                            # it doesn't go any further
+            now = self._until(lambda k: k.board_y is not None, 0.8)
+            if now is None:
+                return
+            per = (lk.board_y - now.board_y) / pts
+            if per <= 0:
+                self._drag(0, -pts)
                 break
-            per = moved
-        if abs(want - lk.board[1]) > self.cfg["board_far"]:          # names would stay hidden: say so, don't miss them
-            raise NeedRecovery("the camera can't be set so that the names show")
-        self.home = None                                 # (the button is somewhere else on the screen now)
+            lk = now
+        if abs(want - lk.board_y) > self.cfg["board_far"]:
+            log.info("camera: the boards stay at %.3f", lk.board_y)
 
     def _look_round(self, test) -> bool:
         """Turn in steps, at most once round, until a look passes."""

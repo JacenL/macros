@@ -31,9 +31,9 @@ DEFAULTS: dict = {
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
     "tol_x": 0.035,                           # a name this close to straight ahead
+    "side_walk_s": 0.5,                       # LIVE: with the name hidden, a "Buy!" sooner than this is the middle stand's
     "walk_max_s": 4.0,                        # to a stand
     "home_max_s": 7.0,                        # back to the button
-    "blind_s": 1.2,                           # keep walking this long without seeing the name
     "button_at": [0.475, 0.505],              # where "Roll Troops" is from the Roll spot (x measured 2026-12-31: 0.45-0.48)
     "aside_x": 0.06,                          # further off than this and it stands too far to the side
     "x_per_s": 0.75,                          # LIVE: how fast it moves across the screen while walking sideways,
@@ -42,11 +42,8 @@ DEFAULTS: dict = {
     # --------------------------------------------------------------- camera
     "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width
     "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
-    "square_tol": 0.04,
-    "span": [0.295, 0.25],                    # LIVE: the outer boards this far apart (0.32 by hand, 2026-12-31): zoom out above, in below
-    "span_ok": [0.23, 0.345],                 # outside this it doesn't start: names cover each other, or don't fit
-    "zoom_tap_s": 0.06,                       # LIVE: one tap of O or I
-    "zoom_taps": 20,
+    "square_tol": 0.02,
+    "zoom_out_s": 1.5,                        # hold O once at startup and after a pause
     "board_y": 0.28,                          # the boards this far down: from high up. At 0.33 the army hid the stands (live)
     "board_tol": 0.03,
     "board_far": 0.08,                        # further off than this and it doesn't start

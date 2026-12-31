@@ -58,6 +58,7 @@ class Name:
     variant: str         # Gold, Rainbow, ... ("" when none of the known ones is in front)
     x: float             # centre of the name itself, normalised
     y: float
+    stand: int | None = None    # -1 left, 0 middle, 1 right, as seen from Roll
 
 
 def _words(text: str):
@@ -244,12 +245,12 @@ class Look:
     buy: tuple | None = None        # (x, y) of the "Buy!" prompt
     button: tuple | None = None     # (x, y) of the words "Roll Troops" on the button
     board: tuple | None = None      # (x, y) of the "Top Distance" board, behind the middle stand
+    board_y: float | None = None   # height alone is enough to tilt when only one outer board shows
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
-    span: float | None = None       # how far apart the outer two boards are: the zoom
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong
     alert: str = ""                 # a kick, a warning, an "are you there"
@@ -333,10 +334,12 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
     ends = [b for b in boxes if re.search(r"pl[ao]yed\W*$", b.text.strip(), re.I)]
     played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
-    if spent and played and 0.1 < played[0] - spent[0] < 0.6:
-        lk.span = played[0] - spent[0]
-    if lk.span and lk.board is None:   # a label hides it: it is midway between the other two
+    if lk.board is None and spent and played and spent[0] < played[0]:   # a label hides it: it is midway between the other two
         lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
+    if lk.board:
+        lk.board_y = lk.board[1]
+    elif spent or played:
+        lk.board_y = (spent or played)[1] - 0.035
     lk.columns, lk.rivals = columns(boxes, W, H), rivals(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:

@@ -23,23 +23,19 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 | 2. Wait | The prompt goes, three black shapes appear | Looks a few times a second | Prompt still there after 1 s: press again, 3 times at most |
 | 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | Fewer than three after 1.2 s: tilts the camera up once, since a tall troop's name can hide behind the game's buttons. None at all: counts the roll as unread and goes on |
 | 4. Decide | Rarity, name, "1 in ..." and price over each troop | Nothing wanted: rolls at once | |
-| 5. Walk | The wanted name gets closer | Walks to it, checking on the way | Name gone for 1.2 s, or 4 s without "E Buy!": walks back |
-| 6. Buy | "E Buy!", and the wanted name is clearly the nearest | Presses E once | Another name is as near, even a badly read one: moves on, doesn't press |
-| 7. Check | "Purchased Titan!" at the top, or the name is gone | Counts it. A second wanted troop: back to step 5 | No sign of it in 2 s: one more try, then skips it |
-| 8. Return | "E Roll!" again | Back to step 1 | Not there: go to "Lost" |
+| 5. Walk | A wanted troop on the left, middle or right stand | Steers by its name and keeps heading to that stand if the banner hides it | No "Buy!" within 4 s: walks back |
+| 6. Buy | "E Buy!" | Looks again at rest. Presses E if the wanted name is clearly nearest, or if it walked to the known stand and the name is hidden | Another name near the prompt when the wanted name is hidden: leaves it alone |
+| 7. Check | "Purchased Titan!" at the top, or the name and prompt are gone | Counts it | No sign of it in 2 s: counts the attempt as a miss |
+| 8. Return | "Roll Troops" and "E Roll!" | Retraces the walk after every buy or miss. From Roll, retries a miss once before going for another troop | Can't find Roll: go to "Lost" |
 
 The game's reveal takes most of a round, so about 15 rolls a minute is the ceiling, less when it buys. The
 time it can save is between the names coming up and the next E.
 
 ## The camera
 
-It turns until the boards behind the stands are in the middle, zooms out a little (O, or I if it is too far), and sets a
-high view over the army. The zoom is measured by how far apart the outer two boards are. Names keep their size when
-zoomed out while the stands move together, so too far out they cover each other.
-
-With a name missing it tilts up briefly and back. The first live round (2026-12-31) kept the camera low instead: the
-army hid the stands, and setting it up took 20 s. With a troop on the middle stand its board is covered, so the middle is
-worked out from the other two boards.
+At startup and after a pause it holds O for 1.5 s. It uses the boards to face the stands and look over the army.
+If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.
+It tilts back before walking.
 
 ## Reading the names
 
@@ -60,14 +56,14 @@ Things that look like a match and aren't:
 
 - E, on "Roll!" and "Buy!" only
 - W, A, S, D to move
-- Dragging the camera, and I and O to zoom
+- Dragging the camera and holding O to zoom out
 - The X of a purchase window, and nothing else with the mouse
 
 Everything else is refused, including R, Clear Army, Rebirth and all shop buttons.
 
 ## Lost
 
-Walking back it goes by the words "Roll Troops", and by the way it came while it can't see them. If it still loses the
+After retracing its steps it lines up by the words "Roll Troops" and checks for "Roll!". If it still loses the
 button it turns the camera to find it, up to one full circle.
 If that fails it stops and tells you.
 

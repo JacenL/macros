@@ -61,7 +61,7 @@ class Bot(BaseBot):
         self.started_up = False
         self.unread = self.failed_buys = 0       # in a row
         self.left: list | None = None            # wanted troops on the stands, still to buy (None: not looked yet)
-        self.moved = self.lost = False           # since they were read: it walked; it had to find its way
+        self.lost = False
 
     # ---------------------------------------------------------------- start
     def preflight(self) -> bool:
@@ -83,21 +83,19 @@ class Bot(BaseBot):
         except Stuck as e:
             self._stop_stuck(str(e))
         except Exception:                        # a pause, a dialog, lost: the view may be another one now
-            self.lost = self.moved = True
+            self.lost = bool(self.left)
             raise
 
     def _round(self):
         g = self.game
-        if not self.started_up:
-            self.status.activity("Finding the Roll button")
-            if not g.at_button():
-                g.find_button()
-            self.started_up = True
-            self.status.set(state="running")
         if not g.squared:
+            self.status.activity("Finding the Roll button")
+            g.zoom_out()
             if not g.at_button():
                 g.find_button()
             g.square()
+            self.started_up = True
+            self.status.set(state="running")
             if self.args.rolls:
                 g.picture("camera")
             if g.aside(g.look()):                # started off to one side
@@ -107,14 +105,9 @@ class Bot(BaseBot):
             self._see()
         while self.left:
             w = self.left[0]                     # (it stays on the list until it is known what became of it)
-            if self.moved:                       # it has walked since: where is this one now?
-                lk = g._until(lambda k: any(m.troop == w.troop for m in k.wanted), 0.4)
-                if lk is None and self.lost:
-                    log.info("%s is not in sight any more", w.troop)
-                    self.left.pop(0)
-                    continue
-                w = next((m for m in lk.wanted if m.troop == w.troop), w) if lk else w
-            self.moved = True
+            if self.lost and not g._until(lambda k: g._nearest(k, w.troop, w.x), 0.4):
+                self.left.pop(0)
+                continue
             self._buy(w)
         self.lost = False
         if self.args.rolls and g.rolls >= self.args.rolls:
@@ -131,7 +124,8 @@ class Bot(BaseBot):
         g = self.game
         if not rolled and not g.rolls:           # nothing rolled in this run: one look is enough
             lk = g.look()
-            self.left, self.moved = [w for i, w in enumerate(lk.wanted) if i in lk.sure], False
+            sure = [w for i, w in enumerate(lk.wanted) if i in lk.sure]
+            self.left = g.targets(sure, stands(lk)) if lk.marks >= SURE_MARKS else []
             return
         try:
             self.left, read = g.read_names()
@@ -141,7 +135,6 @@ class Bot(BaseBot):
             if rolled:
                 raise
             self.left, read = [], 3              # interrupted, and the stands are empty now
-        self.moved = False
         if read >= 3:
             self.unread = 0
         else:
@@ -153,25 +146,27 @@ class Bot(BaseBot):
 
     def _buy(self, w):
         g, name = self.game, full_name(w.troop, w.variant)
-        self.status.activity(f"Buying {name}")
-        version = g.buy(w)
-        self.left.pop(0)
-        if version is None:
-            self.failed_buys += 1
-            self.sched.count("missed")
-            self.sched.save()
-            self.status.event("missed", troop=w.troop, version=w.variant)
-            log.warning("could not buy %s", name)
-            if self.failed_buys >= self.cfg["max_failed_buys"]:
-                raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
-        else:
-            self.failed_buys = 0
-            self.sched.bought(w.troop, version)
-            self.status.event("bought", troop=w.troop, version=version)
-            log.info("bought %s", full_name(w.troop, version))
-        if not g.at_button():
+        for _ in range(2):
+            self.status.activity(f"Buying {name}")
+            version = g.buy(w)
+            if version is not None:
+                self.left.pop(0)
+                self.failed_buys = 0
+                self.sched.bought(w.troop, version)
+                self.status.event("bought", troop=w.troop, version=version)
+                log.info("bought %s", full_name(w.troop, version))
             self.status.activity("Walking back to the Roll button")
             g.go_back()
+            if version is not None:
+                return
+        self.left.pop(0)
+        self.failed_buys += 1
+        self.sched.count("missed")
+        self.sched.save()
+        self.status.event("missed", troop=w.troop, version=w.variant)
+        log.warning("could not buy %s", name)
+        if self.failed_buys >= self.cfg["max_failed_buys"]:
+            raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
 
     # --------------------------------------------------------------- lost
     def _recover(self, why: str):
