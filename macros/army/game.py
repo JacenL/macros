@@ -38,6 +38,9 @@ def in_front() -> bool:
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
+KNOWN = ("fight", "auto", "wave", "victory", "defeat", "retreat", "speed", "skip", "revive", "claim", "continue", "resume",
+         "leave", "respawn", "settings", "loading", "reconnect", "disconnected", "shop", "index", "upgrades", "saves", "build",
+         "daily", "rewards", "roll", "distance", "offline")
 PROMPT = (0.40, 0.44, 0.68, 0.62)         # where "Roll!" and "Buy!" show
 BOARDS = (0.15, 0.2, 0.785, 0.48)        # where the boards behind the stands can be (not the player list)
 
@@ -609,6 +612,10 @@ class Game:
         self._level()
         lk = self._until(lambda k: k.hud, 10.0)
         if lk is None:
+            if self.seen is not None:                    # (only words of a fixed list: another screen's text is never logged)
+                said = " ".join(b.text.lower() for b in self.seen.frame.text)
+                log.info("%d of the game's own words, and of the others: %s", self.seen.marks,
+                         [w for w in KNOWN if re.search(rf"\b{w}\b", said)])
             raise Stuck("Build an Army! isn't on the screen. Join it, stand at the Roll button and press Start")
         self.squared = False
         if self.at_button():
