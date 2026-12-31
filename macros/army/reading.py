@@ -94,10 +94,15 @@ def _is_troop(words, i: int):
     return None
 
 
+def _apart(text: str) -> str:
+    """A wanted name with the next label glued on ("TitanRecruit"), set apart."""
+    return re.sub(r"([Tt]itan|[Mm]edevac|[Ww]alker)(?=[A-Z])", r"\1 ", text)
+
+
 def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
     """The wanted troops named in one line of text. Lines run together ("Orbital Mech Atlas
     Walker"), so the place is that of the name's own part of the line."""
-    text = box.text
+    text = _apart(box.text)
     if _NOT_A_LABEL.search(text) and not re.search(r"storm|speed|march", text, re.I) or box.y1 - box.y0 < NAME_H * H:
         return []
     words, out, i, free = _words(text), [], 0, 0
@@ -234,7 +239,8 @@ def same_roll(a: list[str], b: list[str]) -> bool:
 
 def _beside(box: TextBox) -> list[float]:
     """Where the rest of a line is that has a wanted name in it ("Tesla Tank Titan"): x of each piece."""
-    words, i, pieces, piece = _words(box.text), 0, [], []
+    text = _apart(box.text)
+    words, i, pieces, piece = _words(text), 0, [], []
     while i < len(words):
         got = _is_troop(words, i)
         if got:
@@ -247,7 +253,7 @@ def _beside(box: TextBox) -> list[float]:
         else:
             piece.append(words[i])
             i += 1
-    n = max(1, len(box.text))
+    n = max(1, len(text))
     return [box.x0 + (p[0][1] + p[-1][2]) / 2 / n * (box.x1 - box.x0) for p in pieces + [piece]
             if p and sum(len(w) for w, _a, _b in p) >= 4]
 
@@ -293,6 +299,7 @@ class Look:
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     known: int = 0                  # troops named in all the lines of names, also three run into one line
+    unclear: bool = False           # a wanted name is in there that was not told apart from its neighbours
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     told: float | None = None       # height of the "You rolled a ...!" message, which covers a tall troop's name
     skip_no: tuple | None = None    # (x, y) of "No" in the game's "Skip troop?" window
@@ -413,6 +420,9 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1:
             if b.y1 - b.y0 >= NAME_H * H:
                 lk.known += troops_in(b.text)
+                letters = "".join(w.lower() for w, _a, _b in _words(b.text))
+                lk.unclear |= (troops_in(b.text) > 0 and any(t in letters for t in ("titan", "medevac", "atlaswalker"))
+                               and not wanted_in(b, W, H))
             for n in wanted_in(b, W, H):
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))

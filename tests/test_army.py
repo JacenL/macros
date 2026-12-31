@@ -1222,3 +1222,11 @@ def test_pushed_against_the_side_of_the_button_is_near_enough(play, monkeypatch)
     t = w.clock.now
     b.game.stand()
     assert w.clock.now - t < 2
+
+
+def test_a_wanted_name_glued_to_the_next_label():
+    for text, troop in (("TitanRecruit Gunner", "titan"), ("Seraph MedevacGunner", "medevac"), ("Atlas WalkerSeraph", "atlas")):
+        lk = R.read([box(text, 0.5, 0.3, w=0.2)])
+        assert [n.troop for n in lk.wanted] == [troop] and not lk.unclear
+    lk = R.read([box("titanrecruit Gunner", 0.5, 0.3, w=0.2)])         # no capital to split at: looked at again
+    assert lk.unclear and not lk.wanted

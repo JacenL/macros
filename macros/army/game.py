@@ -280,7 +280,7 @@ class Game:
         t0, looks_up, peeked, labels, known = time.time(), 0, False, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
-            return lk.known >= 3 and not covered(lk)
+            return lk.known >= 3 and not lk.unclear and not covered(lk)
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
             return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
