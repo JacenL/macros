@@ -1,6 +1,6 @@
 """Plain job runner (no window of its own): runs job files from debug/jobs/.
 
-For developers: the Sandwicher app is the normal way to run the bot; this
+For developers: the Macros app is the normal way to run the bot; this
 runs live checks and probes. Its Terminal window minimises itself. Lines typed in it
 (r / p / q + Return) go to the running job. See macros/jobs.py.
 """

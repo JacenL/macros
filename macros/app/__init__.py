@@ -1,1 +1,1 @@
-"""Sandwicher: the macOS app (window, in-game overlay, hotkeys) around the bot."""
+"""Macros: the macOS app (window, in-game overlay, hotkeys) around the bot."""

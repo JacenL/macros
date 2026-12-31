@@ -1,8 +1,8 @@
-"""Entry point of the packaged Sandwicher.app (PyInstaller).
+"""Entry point of the packaged Macros.app (PyInstaller).
 
-    Sandwicher                  the app (window, overlay, hotkeys)
-    Sandwicher --bot <macro> ...  a macro's bot (started by the app as a child process)
-    Sandwicher --selftest       check the bundle: imports, templates, OCR (prints OK)
+    Macros                  the app (window, overlay, hotkeys)
+    Macros --bot <macro> ...  a macro's bot (started by the app as a child process)
+    Macros --selftest       check the bundle: imports, templates, OCR (prints OK)
 """
 import sys
 

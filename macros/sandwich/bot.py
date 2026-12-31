@@ -522,7 +522,7 @@ def main(argv=None):
     ap.add_argument("--no-auto-pause", action="store_true", help="only F8/F9 pause/stop")
     ap.add_argument("--no-monitor-ok", action="store_true", help="run even if the input monitor cannot start")
     ap.add_argument("-v", "--verbose", action="store_true")
-    ap.add_argument("--app", action="store_true", help="run by the Sandwicher app (status pipe, its settings)")
+    ap.add_argument("--app", action="store_true", help="run by the app (status pipe, its settings)")
     args = ap.parse_args(argv)
     if args.app:
         try:

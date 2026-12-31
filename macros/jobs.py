@@ -187,7 +187,7 @@ def release():
 # text that only appears in Terminal windows this project opened: its launchers'
 # command lines and its own messages
 # (Terminal echoes the launch command with escaped spaces: 'my\ giant\ sandwich/...')
-MARKERS = ("Sandwich Bot.command", "Sandwich\\ Bot.command", "my\\ giant\\ sandwich/debug/",
+MARKERS = ("Macros.command", "Sandwich Bot.command", "Sandwich\\ Bot.command", "my\\ giant\\ sandwich/debug/",
            "runner.command", "run_bot.command", "run_check.command", "run_probe.command",
            "Sandwich bot runner", "Sandwich Bot control panel")
 

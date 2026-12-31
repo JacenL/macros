@@ -2,21 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sandwicher overlay</title>
+<title>Macros overlay</title>
 <link rel="stylesheet" href="overlay.css">
 </head>
-<body>
+<body data-macro="sandwicher">
 <div class="ov" id="ov" data-phase="idle">
   <div class="head" id="head">
     <span class="logo" data-logo></span>
-    <span class="name">Sandwicher</span>
+    <span class="name" id="name">Macros</span>
     <span class="pill" id="pill"><span class="dot"></span><span id="pill-t">Ready</span></span>
     <button class="mini" id="collapse" title="Shrink"><i data-ic="minus"></i></button>
   </div>
   <div class="slim" id="slim">
     <span class="dot" id="slim-dot"></span><span class="slim-t" id="slim-t">Running</span>
     <span class="slim-time num" id="slim-time">0:00</span>
-    <span class="strip" id="strip"></span>
+    <span class="strip" id="strip" data-for="sandwicher"></span>
     <button class="mini" id="expand" title="Expand"><i data-ic="plus"></i></button>
   </div>
   <div class="body" id="body">
@@ -35,9 +35,9 @@
     <div class="wait" id="wait"><i></i></div>
     <div class="held" id="held"></div>
 
-    <div class="rows" id="rows"></div>
+    <div class="rows" id="rows" data-for="sandwicher"></div>
 
-    <div class="facts">
+    <div class="facts" data-for="sandwicher">
       <div><span>Next free</span><b id="f-next">—</b></div>
       <div><span>Delivered</span><b id="f-del">0</b></div>
     </div>

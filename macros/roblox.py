@@ -129,7 +129,7 @@ _DIALOG_OWNERS = {"UserNotificationCenter", "SecurityAgent", "CoreServicesUIAgen
 # away) it also has a transparent window over the whole screen (live, macOS 26: layer
 # 21, 1512x982). Neither covers the game; taking them for a dialog made every "a
 # dialog covers Roblox" notification set off the next wait (2026-12-11).
-_NEVER_BLOCKERS = {"Roblox", "RobloxPlayer", "Sandwicher", "Window Server", "Dock", "Python", "python3",
+_NEVER_BLOCKERS = {"Roblox", "RobloxPlayer", "Macros", "Sandwicher", "Window Server", "Dock", "Python", "python3",
                    "Notification Center", "NotificationCenter"}
 
 

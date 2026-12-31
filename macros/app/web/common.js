@@ -220,7 +220,7 @@
     raspberry: `<svg viewBox="0 0 32 32"><path d="M16 6.5c-1.5-2.5-5-2.5-6-1 2 .3 4 1.4 5 2.8M16 6.5c1.5-2.5 5-2.5 6-1-2 .3-4 1.4-5 2.8" fill="#5bbf4a"/><g fill="#ff4f7b"><circle cx="12.5" cy="12" r="3.2"/><circle cx="19.5" cy="12" r="3.2"/><circle cx="16" cy="11" r="3.2"/><circle cx="10.6" cy="17" r="3.2"/><circle cx="16" cy="16.5" r="3.4"/><circle cx="21.4" cy="17" r="3.2"/><circle cx="13" cy="21.8" r="3.2"/><circle cx="19" cy="21.8" r="3.2"/><circle cx="16" cy="25.4" r="2.8"/></g><g fill="#fff" opacity=".35"><circle cx="11.6" cy="11" r=".9"/><circle cx="15" cy="15.4" r=".9"/><circle cx="20.4" cy="16" r=".9"/></g></svg>`,
     kiwi: `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12.5" fill="#8a6235"/><circle cx="16" cy="16" r="10.6" fill="#8bd75a"/><circle cx="16" cy="16" r="7" fill="#b7ec84"/><circle cx="16" cy="16" r="3.2" fill="#f4fbe6"/><g fill="#2b2a1c"><circle cx="16" cy="9.6" r=".8"/><circle cx="21.5" cy="12.6" r=".8"/><circle cx="21.5" cy="19.4" r=".8"/><circle cx="16" cy="22.4" r=".8"/><circle cx="10.5" cy="19.4" r=".8"/><circle cx="10.5" cy="12.6" r=".8"/></g></svg>`,
   };
-  SW.LOGO = `<svg viewBox="0 0 64 64" class="logo-svg"><defs>
+  const BURGER = `<svg viewBox="0 0 64 64" class="logo-svg"><defs>
       <linearGradient id="lg-bun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#f29a33"/></linearGradient>
       <linearGradient id="lg-bun2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b157"/><stop offset="1" stop-color="#d9771f"/></linearGradient></defs>
     <path d="M9 29.5C9 18.5 19.3 11 32 11s23 7.5 23 18.5c0 2-1.4 3.2-3.4 3.2H12.4C10.4 32.7 9 31.5 9 29.5z" fill="url(#lg-bun)"/>
@@ -229,4 +229,23 @@
     <rect x="10.5" y="39.4" width="43" height="5" rx="2.5" fill="#ff5d73"/>
     <path d="M10 44.2h44l-5.2 5.6-4.6-3.6-5.6 4.8-4.8-4.6-5.4 4.6-4.8-4.6-4.6 3.6z" fill="#ffd84d"/>
     <rect x="9.5" y="46.5" width="45" height="8.4" rx="4.2" fill="url(#lg-bun2)"/></svg>`;
+  const DIE = `<svg viewBox="0 0 64 64" class="logo-svg"><defs>
+      <linearGradient id="rc-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6f1ff"/><stop offset="1" stop-color="#8fd3ff"/></linearGradient>
+      <linearGradient id="rc-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#2f62d9"/></linearGradient>
+      <linearGradient id="rc-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7cf0"/><stop offset="1" stop-color="#2347a8"/></linearGradient></defs>
+    <g stroke-linejoin="round" stroke-width="3"><path d="M32 8L54 19.5 32 31 10 19.5z" fill="url(#rc-top)" stroke="url(#rc-top)"/>
+    <path d="M10 22.5L30.5 33.2V56L10 45z" fill="url(#rc-l)" stroke="url(#rc-l)"/><path d="M54 22.5L33.5 33.2V56L54 45z" fill="url(#rc-r)" stroke="url(#rc-r)"/></g>
+    <g fill="#1d3f94"><ellipse cx="22.5" cy="19.5" rx="3.4" ry="1.9"/><ellipse cx="32" cy="19.5" rx="3.4" ry="1.9"/><ellipse cx="41.5" cy="19.5" rx="3.4" ry="1.9"/></g>
+    <g fill="none" stroke="#ffe08a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 31.5l5.8 7.6 5.8-1.6"/><path d="M14.5 38.7l5.8 7.6 5.8-1.6"/></g>
+    <g fill="#e8f5ff"><ellipse cx="39.5" cy="46.2" rx="2.2" ry="3" transform="rotate(-8 39.5 46.2)"/><ellipse cx="48" cy="33.6" rx="2.2" ry="3" transform="rotate(-8 48 33.6)"/></g></svg>`;
+  // the app: one key cap that plays, in both macros' colours
+  SW.LOGO = `<svg viewBox="0 0 64 64" class="logo-svg"><defs>
+      <linearGradient id="mk-side" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a40"/><stop offset=".5" stop-color="#d768b4"/><stop offset="1" stop-color="#4b7bff"/></linearGradient>
+      <linearGradient id="mk-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e3f2"/></linearGradient></defs>
+    <rect x="6" y="9" width="52" height="48" rx="13" fill="url(#mk-side)"/>
+    <rect x="11" y="10.5" width="42" height="37" rx="10" fill="url(#mk-cap)"/>
+    <path d="M26.5 20.8c0-1.8 1.9-2.9 3.4-2l12.4 7.9c1.4.9 1.4 2.9 0 3.8l-12.4 7.9c-1.5.9-3.4-.2-3.4-2z" fill="url(#mk-side)"/></svg>`;
+  SW.MACRO_ART = { sandwicher: BURGER, rollcall: DIE };
+  // the chosen macro: {key, name, game, ready}
+  SW.macro = () => (SW.state.macros || []).find((m) => m.key === SW.state.macro) || { key: "sandwicher", name: "Sandwicher", game: "My Giant Sandwich", ready: true };
 })();

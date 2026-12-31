@@ -97,7 +97,10 @@ def test_the_lock_is_the_same_whatever_tmpdir_says(monkeypatch):
 def test_every_macro_has_a_bot_and_settings():
     import importlib
     for key, m in MACROS.items():
-        assert callable(importlib.import_module(m.module).main)
+        if m.ready:
+            assert callable(importlib.import_module(m.module).main)
+        else:                                                         # nothing to run, nothing allowed
+            assert not (m.allow.keys or m.allow.prompts or m.allow.clicks)
         assert "server_link" in S.DEFAULTS["macros"][key] and "normal" in m.modes
 
 

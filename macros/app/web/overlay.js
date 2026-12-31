@@ -1,4 +1,4 @@
-/* Sandwicher in-game overlay */
+/* Macros: the in-game overlay */
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -12,7 +12,15 @@
 
   // ------------------------------------------------------------ build
   document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ICON[el.dataset.ic] || ""; });
-  document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = SW.LOGO; });
+  function face() {                       // the chosen macro's name, icon and colours
+    const m = SW.macro();
+    document.body.dataset.macro = m.key;
+    set($("#name"), m.name);
+    document.querySelectorAll("[data-logo]").forEach((el) => {
+      if (el.dataset.m !== m.key) { el.dataset.m = m.key; el.innerHTML = SW.MACRO_ART[m.key] || SW.LOGO; }
+    });
+  }
+  face();
   $("#rows").innerHTML = SW.MACHINES.map((m) => `
     <div class="mrow" data-m="${m.key}" style="--mc:${COLORS[m.key]}">
       <div class="row-l"><span>${m.name}</span><span class="c"></span></div>
@@ -151,7 +159,7 @@
   function post() {
     // (no requestAnimationFrame: it never fires while the panel is hidden)
     setTimeout(() => {
-      const h = Math.ceil($("#ov").getBoundingClientRect().height);
+      const h = $("#ov").offsetHeight;       // (the real height: the entry animation scales it)
       if (h && h !== lastH) { lastH = h; SW.post("overlaySize", { h }); }
     }, 0);
   }
@@ -203,7 +211,7 @@
   $("#slim").addEventListener("dblclick", () => setCollapsed(false, true));
 
   // ------------------------------------------------------- messages
-  SW.on("init", () => { setCollapsed(!!(S.settings && S.settings.overlay && S.settings.overlay.collapsed), false); render(); post(); });
+  SW.on("init", () => { face(); setCollapsed(!!(S.settings && S.settings.overlay && S.settings.overlay.collapsed), false); render(); post(); });
   SW.on("any", (kind, data) => {
     if (kind === "toast") { if (data.kind === "warn" || data.kind === "error") banner(data.text, data.kind); return; }
     if (kind === "hover") { $("#ov").classList.toggle("hover", !!data.on); return; }

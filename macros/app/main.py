@@ -142,6 +142,10 @@ class AppDelegate(NSObject):
     def leverTest_(self, sender):
         _safe(self.app.ctrl.start)("dry")
 
+    def chooseMacro_(self, sender):
+        _safe(self.app.ctrl.select_macro)(list(MACROS)[sender.tag()])
+        _safe(self.app.show_page)("dashboard")
+
     def showPage_(self, sender):
         page = ["dashboard", "machines", "activity", "settings"][max(0, min(3, sender.tag()))]
         _safe(self.app.show_page)(page)
@@ -164,11 +168,17 @@ class AppDelegate(NSObject):
         elif a == "toggleBot:":
             item.setTitle_({"idle": "Start", "countdown": "Cancel Countdown", "starting": "Pause",
                             "running": "Pause", "paused": "Resume"}.get(c.phase, "Start"))
-            return c.phase != "stopping"
+            return c.phase != "stopping" and MACROS[c.macro].ready
         elif a == "stopBot:":
             return c.phase in ("countdown", "starting", "running", "paused")
         elif a in ("testRun:", "leverTest:"):
             return c.phase == "idle"
+        elif a == "chooseMacro:":
+            on = list(MACROS)[item.tag()] == c.macro
+            item.setState_(1 if on else 0)
+            return on or c.phase == "idle"
+        elif a == "showPage:" and item.tag() == 1:
+            return c.macro == "sandwicher"           # the Machines page is its own
         return True
 
 
@@ -268,7 +278,7 @@ class MacrosApp:
         win.setTitle_(TITLE)
         win.setTitlebarAppearsTransparent_(True)
         win.setTitleVisibility_(1)                      # hidden
-        tb = NSToolbar.alloc().initWithIdentifier_("sandwicher.main")
+        tb = NSToolbar.alloc().initWithIdentifier_("macros.main")
         win.setToolbar_(tb)
         win.setToolbarStyle_(3)                         # unified: a tall title bar, traffic lights inset
         win.setTitlebarSeparatorStyle_(1)               # none
@@ -287,9 +297,9 @@ class MacrosApp:
         web.setAutoresizingMask_(2 | 16)
         fx.addSubview_(web)
         self.main_win, self.main_web = win, web
-        if not win.setFrameUsingName_("SandwicherMainWindow"):
+        if not win.setFrameUsingName_("MacrosMainWindow"):
             win.center()
-        win.setFrameAutosaveName_("SandwicherMainWindow")
+        win.setFrameAutosaveName_("MacrosMainWindow")
         win.makeKeyAndOrderFront_(None)
 
     def _overlay_panel(self):
@@ -362,6 +372,7 @@ class MacrosApp:
 
     def macro_changed(self):
         """Another macro was chosen: both pages start over with its data."""
+        self._menu_titles()
         for name in ("main", "overlay"):
             if self.loaded[name]:
                 self._send_init(name)
@@ -445,7 +456,7 @@ class MacrosApp:
             self.loaded[src] = True
             self._send_init(src)
         elif t == "macro":
-            c.select_macro(str(m.get("key", "")))
+            c.select_macro(str(m.get("key", "")), stop=m.get("stop") is True)
         elif t == "start":
             c.start(m.get("mode", "normal"))
         elif t == "toggle":
@@ -677,6 +688,16 @@ class MacrosApp:
         web.takeSnapshotWithConfiguration_completionHandler_(None, done)
 
     # -------------------------------------------------------------- menus
+    _test_items: dict = {}
+
+    def _menu_titles(self):
+        """The test runs the chosen macro has, by its own names for them."""
+        modes = MACROS[self.ctrl.macro].modes
+        for mode, item in self._test_items.items():
+            item.setHidden_(mode not in modes)
+            if mode in modes:
+                item.setTitle_({"once": "Test Run (one of each food)", "dry": "Lever Test (buys nothing)"}[mode])
+
     def _menus(self):
         d = self.delegate
         bar = NSMenu.alloc().init()
@@ -716,12 +737,15 @@ class MacrosApp:
         add(edit, "Copy", "copy:", "c", target=None)
         add(edit, "Paste", "paste:", "v", target=None)
         add(edit, "Select All", "selectAll:", "a", target=None)
-        bot = submenu("Bot")
+        bot = submenu("Macro")
         add(bot, "Start", "toggleBot:", "r")
         add(bot, "Stop", "stopBot:", ".")
         bot.addItem_(NSMenuItem.separatorItem())
-        add(bot, "Test Run (one of each food)", "testRun:")
-        add(bot, "Lever Test (buys nothing)", "leverTest:")
+        self._test_items = {"once": add(bot, "Test Run", "testRun:"), "dry": add(bot, "Look-Only Test", "leverTest:")}
+        self._menu_titles()
+        bot.addItem_(NSMenuItem.separatorItem())
+        for i, m in enumerate(MACROS.values()):
+            add(bot, m.name, "chooseMacro:", str(i + 1), cmd | NSEventModifierFlagOption, tag=i)
         view = submenu("View")
         for i, name in enumerate(("Dashboard", "Machines", "Activity", "Settings")):
             add(view, name, "showPage:", str(i + 1), tag=i)

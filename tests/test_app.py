@@ -166,6 +166,9 @@ class FakeUI:
     def send(self, kind, data, overlay=True):
         self.sent.append(kind)
 
+    def macro_changed(self):
+        self.sent.append("init")
+
     def toast(self, text, kind="info"):
         self.toasts.append((text, kind))
 
@@ -415,3 +418,54 @@ def test_a_flood_of_messages_never_holds_the_window(ctl):
     assert ctl.inbox.qsize() >= 4600                    # the rest waits for the next ticks (+ a health look)
     logs = [d for k, d in [(k, None) for k in ctl.ui.sent] if k == "logs"]
     assert logs
+
+
+# ------------------------------------------------------------- choosing a macro
+def test_switching_macros_when_nothing_runs(ctl):
+    ctl.timeline.append({"t": 1, "kind": "session", "text": "Started"})
+    ctl.select_macro("rollcall")
+    assert ctl.macro == "rollcall" and "init" in ctl.ui.sent and not ctl.timeline
+    assert S.load()["macro"] == "rollcall"                            # remembered
+    assert ctl.init_payload()["macro"] == "rollcall"
+    ctl.select_macro("nosuch")
+    assert ctl.macro == "rollcall"
+    ctl.select_macro("sandwicher")
+    assert [e["text"] for e in ctl.timeline] == ["Started"]           # its own timeline is back
+
+
+def test_a_macro_that_is_not_built_never_starts(ctl):
+    ctl.select_macro("rollcall")
+    ctl.start()
+    ctl.toggle()                                                      # (the hotkey)
+    _advance(ctl, 10)
+    assert ctl.phase == "idle" and not ctl.proc.started and ctl.ui.toasts
+
+
+def test_switching_asks_to_stop_the_running_macro_first(ctl):
+    ctl.start()
+    _advance(ctl, 3.1)
+    ctl.proc.on_status({"state": "running"})
+    ctl.tick()
+    ctl.select_macro("rollcall")                                      # not agreed to: only told
+    assert ctl.macro == "sandwicher" and ctl.phase == "running" and not ctl.proc.stopped
+    ctl.select_macro("rollcall", stop=True)
+    assert ctl.proc.stopped == 1 and ctl.macro == "sandwicher"        # it is still ending
+    ctl.tick()
+    assert ctl.macro == "sandwicher"
+    ctl.proc.running = False
+    ctl.proc.on_exit(0)
+    ctl.tick()
+    ctl.tick()
+    assert ctl.phase == "idle" and ctl.macro == "rollcall"
+
+
+def test_the_macro_is_not_changed_through_a_settings_patch(ctl):
+    ctl.update_settings({"macro": "rollcall", "macros": {"rollcall": {"server_link": "x"}}})
+    assert ctl.macro == "sandwicher"
+    assert ctl.settings["macros"]["rollcall"]["server_link"] == "x"
+    assert ctl.settings["macros"]["sandwicher"]["server_link"] == ""
+
+
+def test_the_apps_own_window_is_never_taken_for_a_dialog():
+    from macros import paths, roblox
+    assert paths.TITLE in roblox._NEVER_BLOCKERS

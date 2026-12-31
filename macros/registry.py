@@ -14,11 +14,16 @@ class Macro:
     name: str                    # shown in the app
     game: str                    # the Roblox game's name
     place_id: int
-    module: str                  # its bot: python -m <module>, or --bot <key> in the packaged app
+    module: str                  # its bot: python -m <module>, or --bot <key> in the packaged app;
+                                 # empty: not built yet, the app says so and never starts it
     modes: dict                  # start mode -> (flags, what the timeline says)
     allow: Allow                 # every key, prompt and click it may use
     link_names: tuple            # environment names of its private server link
     link_words: tuple            # ...or any *LINK* name with one of these
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.module)
 
 
 MACROS: dict[str, Macro] = {m.key: m for m in (
@@ -32,4 +37,8 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
                                   "purchase window X", "Reconnect"}),
                 masked={"Trash": (0.42, 0.90, 0.58, 1.00)}),
           ("SANDWICHER_SERVER_LINK", "ROBLOX_SERVER_LINK"), ("SANDWICH",)),
+    Macro("rollcall", "Rollcall", "Build an Army!", 85665362410523, "", {"normal": ((), "Started")},
+          Allow(keys=frozenset(), prompts=frozenset(), clicks=frozenset()),
+          ("ROLLCALL_SERVER_LINK", "PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
+          ("ROLLCALL", "PLATOON", "ARMY")),
 )}

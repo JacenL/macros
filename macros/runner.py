@@ -130,8 +130,8 @@ class BaseBot:
             print("\n!! Could not watch the keyboard/trackpad (needed for F8/F9 and auto-pause).\n"
                   "   System Settings > Privacy & Security > Input Monitoring: enable Terminal, then restart Terminal.\n")
             self.status.event("error", code="input_monitoring",
-                              text="Sandwicher can't watch the keyboard and trackpad. Allow Input Monitoring "
-                                   "in System Settings, then quit and reopen Sandwicher.")
+                              text="Macros can't watch the keyboard and trackpad. Allow Input Monitoring "
+                                   "in System Settings, then quit and reopen Macros.")
             if not self.args.no_monitor_ok:
                 return False
         if not roblox.is_running():
@@ -144,8 +144,8 @@ class BaseBot:
         if roblox.frontmost_is_roblox() and fr.img.std() < 3:
             print("!! Screen capture returned a blank image. Grant Screen Recording to Terminal.")
             self.status.event("error", code="screen_recording",
-                              text="Sandwicher can't see the screen. Allow Screen Recording in System Settings, "
-                                   "then quit and reopen Sandwicher.")
+                              text="Macros can't see the screen. Allow Screen Recording in System Settings, "
+                                   "then quit and reopen Macros.")
             return False
         return True
 

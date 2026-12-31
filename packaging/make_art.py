@@ -1,10 +1,10 @@
-"""Render Sandwicher's app icon and the installer (DMG) background from the app's
+"""Render the app icon and the installer (DMG) background from the app's
 own logo (macros/app/web/common.js), using an offscreen web view.
 
     .venv/bin/python packaging/make_art.py
 
 Writes packaging/icon.png (1024 px), packaging/dmg_background.png (+ @2x) and
-build/Sandwicher.icns.
+build/Macros.icns.
 """
 from __future__ import annotations
 
@@ -54,11 +54,11 @@ body{background:radial-gradient(120% 90% at 50% 0%,#fffaf2 0%,#fdebd5 60%,#f8dcc
 .hint{position:absolute;top:286px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#5a3c28}
 .note{position:absolute;bottom:20px;left:40px;right:40px;text-align:center;font-size:11px;line-height:1.45;color:#8a6a55}
 </style></head><body>
-<div class="top">LOGO<b>Sandwicher</b></div>
+<div class="top">LOGO<b>Macros</b></div>
 <svg class="arrow" viewBox="0 0 128 44">
 <path d="M6 22h100" stroke="#ff9a45" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.1 13"/>
 <path d="M98 8l18 14-18 14" fill="none" stroke="#ff6a45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<div class="hint">Drag Sandwicher into Applications</div>
+<div class="hint">Drag Macros into Applications</div>
 <div class="note">First time you open it: if macOS says it can't verify the app, go to<br>
 System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</div>
 </body></html>"""
@@ -95,7 +95,7 @@ def render(html: str, w: int, h: int, out: str, scale_px: int):
 
 
 def icns(png: str, out: str):
-    iconset = os.path.join(BUILD, "Sandwicher.iconset")
+    iconset = os.path.join(BUILD, "Macros.iconset")
     shutil.rmtree(iconset, ignore_errors=True)
     os.makedirs(iconset)
     for size in (16, 32, 128, 256, 512):
@@ -116,7 +116,7 @@ def main():
     render(ICON_HTML.replace("LOGO", logo), 512, 512, icon, 1024)
     render(DMG_HTML.replace("LOGO", logo), 600, 400, os.path.join(HERE, "dmg_background.png"), 600)
     render(DMG_HTML.replace("LOGO", logo), 600, 400, os.path.join(HERE, "dmg_background@2x.png"), 1200)
-    icns(icon, os.path.join(BUILD, "Sandwicher.icns"))
+    icns(icon, os.path.join(BUILD, "Macros.icns"))
 
 
 if __name__ == "__main__":

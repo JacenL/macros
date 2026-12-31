@@ -24,7 +24,7 @@ from .hotkeys import matches
 
 log = logging.getLogger("app")
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 LIVE = ("countdown", "starting", "running", "paused", "stopping")     # a session is on
 
 # the bot's exit codes (macros/runner.py)
@@ -53,6 +53,8 @@ def hotkey_names(st: dict) -> dict:
 
 class Controller:
     def __init__(self, ui, proc_factory=BotProcess, clock=time.time):
+        self._switch_to: str | None = None       # chosen while another ran: switch when it has ended
+        self._shelf: dict[str, tuple] = {}       # the other macros' timeline, log and last session
         self.ui = ui
         self.clock = clock
         self.inbox: queue.Queue = queue.Queue()
@@ -100,23 +102,34 @@ class Controller:
     def _state_path(self) -> str:
         return os.path.join(macro_dir(self.macro), "state.json")
 
-    def select_macro(self, key: str):
+    def select_macro(self, key: str, stop: bool = False):
         """Choose a macro. Only one can run, and the window shows the one that does:
-        while a session is on, the choice stays until it is stopped."""
+        while a session is on, the choice stays until it is stopped. ``stop``: the
+        user agreed to stop it; the switch follows once it has really ended."""
         if key not in MACROS or key == self.macro:
             return
-        if self.phase in LIVE or self.proc.running:
-            self.ui.toast(f"{self.name} is still on. Stop it first, then switch to {MACROS[key].name}.", "warn")
-            self.ui.send("macro", {"macro": self.macro}, overlay=False)
-            return
+        if self.phase != "idle" or self.proc.running:
+            if stop:
+                self._switch_to = key
+                self.stop()
+            else:
+                self.ui.toast(f"{self.name} is still on. Stop it first, then switch to {MACROS[key].name}.", "warn")
+            if self.phase != "idle" or self.proc.running:
+                return
+        self._switch_to = None
+        self._shelf[self.macro] = (list(self.timeline), list(self.logs), self.session, self.exit_info,
+                                   self.stop_reason)
         self.settings = S.save({**self.settings, "macro": key})
-        self.status, self.session, self.exit_info, self.stop_reason = {}, None, None, ""
+        timeline, logs, self.session, self.exit_info, self.stop_reason = self._shelf.pop(key, ([], [], None, None, ""))
+        self.timeline.clear()
+        self.timeline.extend(timeline)
+        self.logs.clear()
+        self.logs.extend(logs)
+        self._log_out = []
+        self.status, self.mode, self.pause_reason = {}, "normal", ""
         self.restarts, self.memory_restarts, self.quick_crashes = [], [], 0
         self.state_file = {}
         self._read_state_file()
-        self.timeline.clear()
-        self.logs.clear()
-        self._log_out = []
         self.ui.macro_changed()
 
     # ============================================================ snapshots
@@ -131,7 +144,7 @@ class Controller:
                 "logs": list(self.logs)[-600:], "timeline": list(self.timeline)[-200:],
                 "hotkeys": hotkey_names(self.settings), "dataDir": HOME, "health": self.health,
                 "macro": self.macro,
-                "macros": [{"key": m.key, "name": m.name, "game": m.game} for m in MACROS.values()],
+                "macros": [{"key": m.key, "name": m.name, "game": m.game, "ready": m.ready} for m in MACROS.values()],
                 "foods": {k: {"name": f.name, "machine": f.machine, "cook_s": f.cook_s} for k, f in FOODS.items()}}
 
     def push_bot(self):
@@ -148,6 +161,9 @@ class Controller:
     # ============================================================== actions
     def start(self, mode: str = "normal"):
         if self.phase != "idle":
+            return
+        if not MACROS[self.macro].ready:
+            self.ui.toast(f"{self.name} is not set up yet, so it cannot start.", "warn")
             return
         missing = [k for k, ok in self.perms.items() if not ok]
         if missing:
@@ -351,6 +367,8 @@ class Controller:
                 self._on_health(msg[1])
             elif kind == "memkill":
                 self._end_for_memory(msg[1])
+        if self._switch_to and self.phase == "idle" and not self.proc.running:
+            self.select_macro(self._switch_to)
         if self.phase == "countdown" and self.countdown and now >= self.countdown["end"]:
             action = self.countdown["action"]
             if action == "resume":

@@ -104,10 +104,10 @@ It only looks at the screen (screenshots kept in memory, Apple's built-in text r
 Python 3.11 with pyobjc, in `.venv/` (`requirements.txt`; packaging tools in `requirements-build.txt`).
 
 ```zsh
-.venv/bin/python -m macros.app       # the app from source (= double-click "Sandwich Bot.command")
+.venv/bin/python -m macros.app       # the app from source (= double-click `Macros.command`)
 ./run.sh [--dry-run [--pulls N]] [--once]  # the bot alone, in a terminal (r / p / q + Return)
 .venv/bin/python -m pytest -q              # tests
-packaging/build.sh                         # build/dist/Sandwicher.app and build/Sandwicher-<version>.dmg
+packaging/build.sh                         # build/dist/Macros.app and build/Macros-<version>.dmg
 ```
 
 - **Permissions from source:** run from source, the app and bot use the permissions of the app that launched them (Terminal, or your editor).

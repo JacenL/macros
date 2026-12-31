@@ -1,4 +1,4 @@
-/* Sandwicher main window */
+/* Macros: the main window */
 (function () {
   "use strict";
   const $ = (s, r) => (r || document).querySelector(s);
@@ -62,12 +62,35 @@
   // ============================================================ navigation
   const TITLES = { dashboard: "Dashboard", machines: "Machines", activity: "Activity", settings: "Settings" };
   function go(p) {
-    if (!TITLES[p]) return;
+    const m = SW.macro();
+    if (!TITLES[p] || (p === "machines" && m.key !== "sandwicher")) return;
     page = p;
     $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
-    $$(".page").forEach((s) => s.classList.toggle("active", s.id === `page-${p}`));
+    const shown = p === "dashboard" && !m.ready ? "soon" : p;      // not built yet: says so, no controls
+    $$(".page").forEach((s) => s.classList.toggle("active", s.id === `page-${shown}`));
     set($("#page-title"), TITLES[p]);
     if (p === "activity") { seenErrors = 0; $("#act-badge").classList.remove("on"); scrollLogEnd(true); }
+  }
+
+  // ================================================================ macros
+  function renderMacros() {
+    const cur = SW.macro(), live = S.bot.phase !== "idle";
+    if (document.body.dataset.macro !== cur.key) document.body.dataset.macro = cur.key;
+    const html = (S.macros || []).map((m) => `<button class="macro${m.key === cur.key ? " on" : ""}${m.key === cur.key && live ? " live" : ""}" role="radio" aria-checked="${m.key === cur.key}" data-macro-key="${m.key}">
+      <span class="ma">${SW.MACRO_ART[m.key] || SW.LOGO}</span><span class="mt"><span class="mn">${SW.esc(m.name)}</span><span class="mg">${SW.esc(m.ready ? m.game : "Not set up yet")}</span></span><span class="dot pulse"></span></button>`).join("");
+    const box = $("#macros");
+    if (box._html !== html) { box._html = html; box.innerHTML = html; }
+    $$("[data-macro-name]").forEach((el) => set(el, cur.name));
+    $$("[data-macro-game]").forEach((el) => set(el, cur.game));
+    const art = $("#soon-art");
+    if (art.dataset.m !== cur.key) { art.dataset.m = cur.key; art.innerHTML = SW.MACRO_ART[cur.key] || SW.LOGO; }
+  }
+  function chooseMacro(key) {
+    const cur = SW.macro(), to = (S.macros || []).find((m) => m.key === key);
+    if (!to || key === cur.key) return;
+    if (S.bot.phase === "idle") { SW.post("macro", { key }); return; }
+    confirmBox(`Stop ${cur.name}?`, `Only one macro can run at a time. ${cur.name} lets go of every key and saves its progress, then ${to.name} opens.`,
+      "Stop and switch", () => SW.post("macro", { key, stop: true }));
   }
 
   // ================================================================== hero
@@ -88,7 +111,7 @@
       const err = b.exit && (b.exit.error || (b.exit.code && b.exit.code !== 0 && !b.stop_reason));
       chipT = missing.length ? "Setup needed" : "Ready";
       title = missing.length ? "Finish setting up" : (err ? "The bot stopped" : "Ready to start");
-      if (missing.length) sub = `Sandwicher still needs ${missing.map((k) => PERM[k].name).join(" and ")}.`;
+      if (missing.length) sub = `Macros still needs ${missing.map((k) => PERM[k].name).join(" and ")}.`;
       else if (b.exit && b.exit.text) sub = SW.esc(b.exit.text);
       else if (b.stop_reason) sub = `Stopped: ${SW.esc(b.stop_reason)}`;
       else if (!S.roblox.running) sub = "Open Roblox and join <i>My Giant Sandwich</i>, then press Start.";
@@ -107,7 +130,7 @@
     } else if ((ph === "starting" || ph === "running") && status.blocked) {
       chipT = "Waiting";
       title = "A macOS dialog is in the way";
-      sub = "A system dialog is covering Roblox. Answer it yourself (Sandwicher never does). Clicking it does not pause the bot: it carries on by itself.";
+      sub = "A system dialog is covering Roblox. Answer it yourself (the bot never does). Clicking it does not pause the bot: it carries on by itself.";
       acts.push(`<button class="btn danger" data-action="stop">${ICON.stop}Stop</button>`);
     } else if (ph === "starting" || ph === "running") {
       chipT = ph === "starting" ? "Starting" : "Running";
@@ -149,7 +172,7 @@
     const col = { running: "var(--good)", starting: "var(--accent)", countdown: "var(--accent)", paused: "var(--warn)", stopping: "var(--bad)" }[ph] || "var(--faint)";
     $("#side-dot").style.color = col;
     $("#side-dot").classList.toggle("pulse", ph === "running");
-    set($("#side-status"), chipT);
+    set($("#side-status"), SW.macro().ready || ph !== "idle" ? chipT : "Not set up yet");
   }
   let lastCd = null;
   function tickCountdown() {
@@ -351,7 +374,7 @@
     const i = tlInfo(e);
     return `<div class="tl-item"><span class="tl-ic ${i.cls}">${i.ic}</span><div class="tl-body"><div class="tl-text">${SW.esc(i.text)}</div>${i.sub ? `<div class="tl-sub">${SW.esc(i.sub)}</div>` : ""}</div><span class="tl-time" data-t="${e.t}">${SW.ago(e.t)}</span></div>`;
   }
-  const EMPTY_TL = `<div class="empty">${ICON.activity}<div>Nothing yet. Deliveries, rolls and pauses show up here.</div></div>`;
+  const EMPTY_TL = `<div class="empty">${ICON.activity}<div>Nothing yet. What the macro does shows up here.</div></div>`;
   function renderTimeline() {
     const items = S.timeline.slice().reverse();
     $("#dash-tl").innerHTML = items.length ? items.slice(0, 6).map(tlRow).join("") : EMPTY_TL;
@@ -439,8 +462,8 @@
     const rr = [];
     rr.push(S.robloxInstalled === false ? checkRow("bad", "Roblox is not installed", "Install it from roblox.com first.", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`)
       : checkRow(true, "Roblox is installed", ""));
-    rr.push(S.roblox.running ? checkRow(true, "Roblox is open", "Join My Giant Sandwich and stand on your own plot.")
-      : checkRow(false, "Roblox is not open", "Open it and join My Giant Sandwich.", `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
+    rr.push(S.roblox.running ? checkRow(true, "Roblox is open", `Join ${SW.macro().game} and stand on your own plot.`)
+      : checkRow(false, "Roblox is not open", `Open it and join ${SW.macro().game}.`, `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
     rr.push(checkRow(true, "Full screen: automatic", "If Roblox is in a window, the bot switches it to full screen."));
     rr.push(checkRow(true, "Camera: Classic", "Roblox Settings → Camera Mode → Classic. The bot sets the zoom and angle itself."));
     const rh = rr.join("");
@@ -461,7 +484,7 @@
         : `<button class="btn sm" data-goto="activity">See what happened</button>`;
       html = `<div class="banner err"><span class="bi">${ICON.alert}</span><div><div class="bt">${title}</div><div class="bs">${SW.esc(b.exit.text || "")}</div></div>${btn}</div>`;
     } else if (miss.length) {
-      html = `<div class="banner"><span class="bi">${ICON.lock}</span><div><div class="bt">Finish setting up Sandwicher</div><div class="bs">${3 - miss.length} of 3 permissions allowed. Each one takes a few seconds.</div></div><button class="btn sm primary" data-action="setup">Continue setup</button></div>`;
+      html = `<div class="banner"><span class="bi">${ICON.lock}</span><div><div class="bt">Finish setting up Macros</div><div class="bs">${3 - miss.length} of 3 permissions allowed. Each one takes a few seconds.</div></div><button class="btn sm primary" data-action="setup">Continue setup</button></div>`;
     }
     if (slot.innerHTML !== html) slot.innerHTML = html;
   }
@@ -495,7 +518,7 @@
     $$("[data-hk]").forEach((k) => set(k, hk(k.dataset.hk)));
     set($("#data-dir"), S.dataDir ? `Timers, settings, logs and debug images: ${S.dataDir}` : "");
     set($("#g-data-dir"), S.dataDir || "");
-    set($("#about-line"), `Sandwicher ${S.version || ""}${S.dev ? " (developer mode)" : ""}`);
+    set($("#about-line"), `Macros ${S.version || ""}${S.dev ? " (developer mode)" : ""}`);
     set($("#side-version"), `v${S.version || "1.0"}`);
     set($("#g-version"), S.version ? `${S.version}` : "");
   }
@@ -541,6 +564,7 @@
     $$(".g-sec").forEach((s) => {
       const a = document.createElement("a");
       a.href = `#${s.id}`; a.dataset.target = s.id;
+      if (s.dataset.for) a.dataset.for = s.dataset.for;
       a.innerHTML = `${ICON[s.dataset.ic] || ""}<span>${s.dataset.title}</span>`;
       toc.appendChild(a);
     });
@@ -630,7 +654,7 @@
         $("#api-key").value = ""; toast("API key saved.", "ok"); break;
       }
       case "clear-key": SW.post("settings", { patch: { rescue: { api_key: "", enabled: false } } }); toast("API key removed.", "ok"); break;
-      case "reset-routes": confirmBox("Forget learned routes?", "The bot forgets the walk to each machine and its camera calibration, and learns them again as it plays.", "Forget", () => SW.post("reset", { what: "routes" })); break;
+      case "reset-routes": confirmBox("Forget learned routes?", "Sandwicher forgets the walk to each machine and its camera calibration, and learns them again as it plays.", "Forget", () => SW.post("reset", { what: "routes" })); break;
       case "reset-timers": confirmBox("Forget machine timers?", "Every machine shows \"?\" until the bot reads it again at the next start.", "Forget", () => SW.post("reset", { what: "timers" })); break;
       case "relaunch": SW.post("relaunch"); break;
       case "confirm-yes": $("#confirm").classList.remove("open"); if (cfYes) cfYes(); cfYes = null; break;
@@ -648,6 +672,8 @@
     document.addEventListener("click", (e) => {
       const nav = e.target.closest(".nav-item");
       if (nav) { go(nav.dataset.page); return; }
+      const mk = e.target.closest("[data-macro-key]");
+      if (mk) { chooseMacro(mk.dataset.macroKey); return; }
       const gt = e.target.closest("[data-goto]");
       if (gt) { e.preventDefault(); go(gt.dataset.goto); return; }
       const anchor = e.target.closest("a[href]");
@@ -704,14 +730,16 @@
 
   // ============================================================= messages
   function renderAll() {
-    renderSettings(); renderHero(); renderNow(); renderStats(); renderMachines(); renderChecks(); renderBanner(); renderHealth();
+    renderMacros(); renderSettings(); renderHero(); renderNow(); renderStats(); renderMachines(); renderChecks(); renderBanner(); renderHealth();
   }
   SW.on("init", () => {
     renderAll(); renderTimeline(); renderLogs();
+    seenErrors = 0; $("#act-badge").classList.remove("on");
+    go(page === "machines" && S.macro !== "sandwicher" ? "dashboard" : page);
     $("#app").classList.add("ready");
     if (S.settings && !S.settings.onboarded) setTimeout(() => openSetup(0), 450);
   });
-  SW.on("bot", () => { renderHero(); renderNow(); renderStats(); renderMachines(); renderBanner(); });
+  SW.on("bot", () => { renderMacros(); renderHero(); renderNow(); renderStats(); renderMachines(); renderBanner(); });
   SW.on("status", () => { renderHero(); renderNow(); renderStats(); renderMachines(); });
   SW.on("state", () => { renderStats(); renderMachines(); renderNow(); });
   SW.on("perms", () => { renderChecks(); renderHero(); renderBanner(); if (step === 1) showStep(1); });
@@ -756,6 +784,6 @@
   setInterval(refreshAgo, 30000);
   SW.post("ready");
   if (!window.webkit) {                              // opened in a plain browser: demo data
-    setTimeout(() => SW.recv({ kind: "init", data: { version: "1.0.0", settings: { onboarded: true, hotkeys: {}, countdown_s: 3, auto_pause: true, overlay: { enabled: true }, notifications: true, sounds: true, macro: "sandwicher", macros: { sandwicher: { server_link: "", collect_below: 1e15 } }, rescue: { enabled: false, has_key: false }, auto_restart: true, verbose: false }, perms: { screen: true, accessibility: true, input: true }, roblox: { running: true, fullscreen: true }, bot: { phase: "idle" }, status: {}, state: {}, logs: [], timeline: [], hotkeys: { toggle: "⌃⌥P", stop: "⌃⌥Q" }, robloxInstalled: true, tapOk: true, screen: { ok: true } } }), 50);
+    setTimeout(() => SW.recv({ kind: "init", data: { version: "2.0.0", macro: "sandwicher", macros: [{ key: "sandwicher", name: "Sandwicher", game: "My Giant Sandwich", ready: true }, { key: "rollcall", name: "Rollcall", game: "Build an Army!", ready: false }], settings: { onboarded: true, hotkeys: {}, countdown_s: 3, auto_pause: true, overlay: { enabled: true }, notifications: true, sounds: true, macro: "sandwicher", macros: { sandwicher: { server_link: "", collect_below: 1e15 }, rollcall: { server_link: "" } }, rescue: { enabled: false, has_key: false }, auto_restart: true, verbose: false }, perms: { screen: true, accessibility: true, input: true }, roblox: { running: true, fullscreen: true }, bot: { phase: "idle" }, status: {}, state: {}, logs: [], timeline: [], hotkeys: { toggle: "⌃⌥P", stop: "⌃⌥Q" }, robloxInstalled: true, tapOk: true, screen: { ok: true } } }), 50);
   }
 })();

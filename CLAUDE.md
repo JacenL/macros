@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Macros**: a macOS app that houses macros for Roblox games. One runs at a time (there is one screen, one mouse, one Roblox).
 - `macros/` is the shared core: screen, input, Roblox, settings, status, the bot runner and the app.
-- Each game has its own package. `macros/registry.py` lists them; so far only Sandwicher (`macros/sandwich/`). Platooner, for *Build an Army!*, is planned.
-- The app still calls itself Sandwicher (`paths.TITLE`); the rename is its own phase. See `docs/STATUS.md` for where the work stands.
+- Each game has its own package. `macros/registry.py` lists them; Sandwicher (`macros/sandwich/`), and Rollcall for *Build an Army!*, which is not built yet: with an empty `module` the app says so and never starts it.
+- See `docs/STATUS.md` for where the work stands.
 
 **Sandwicher** plays *My Giant Sandwich*. It keeps 15 machines cooking:
 - 5 toasters take Toaster Strudel and 5 pans take Raspberry, all on the ground floor.
@@ -17,7 +17,7 @@ The bot only reads the screen (full-screen captures, Apple Vision OCR, colour/te
 
 The app (`macros/app/`) is a native window and an in-game overlay, both WKWebView pages. It runs the bot as a child process.
 
-Python 3.11 with pyobjc, in `.venv/`. The release is the PyInstaller-built `Sandwicher.app` in a DMG on GitHub Releases.
+Python 3.11 with pyobjc, in `.venv/`. The release is the PyInstaller-built `Macros.app` in a DMG on GitHub Releases.
 
 ## Commands
 
@@ -25,10 +25,10 @@ Python 3.11 with pyobjc, in `.venv/`. The release is the PyInstaller-built `Sand
 .venv/bin/python -m pytest -q                                   # all tests (~30 s; tests/test_soak.py checks memory stays flat)
 .venv/bin/python -m pytest -q tests/test_rows.py -k glows       # one file / one test
 .venv/bin/python -m pyflakes macros tools tests packaging # lint (keep it clean)
-.venv/bin/python -m macros.app [--dev]                    # the app from source (= "Sandwich Bot.command")
+.venv/bin/python -m macros.app [--dev]                    # the app from source (= `Macros.command`)
 ./run.sh [--dry-run [--pulls N]] [--once] [--skip-scan] [--no-rescue] [--no-auto-pause] [-v]   # bot alone
 .venv/bin/python -m macros.sandwich.calibrate {test,input,home,camera,lever,align}
-packaging/build.sh                                              # build/dist/Sandwicher.app + build/Sandwicher-<v>.dmg
+packaging/build.sh                                              # build/dist/Macros.app + build/Macros-<v>.dmg
 ```
 
 - **Version:** `VERSION` in `macros/app/controller.py`; the spec and build script read it.
@@ -61,7 +61,7 @@ On first launch `paths.bring_over` copies Sandwicher 1.x's settings, timers and 
   - The Claude Code host (VS Code) has Screen Recording, Accessibility and Input Monitoring (verified 2026-12-10), so live code can run directly from Bash.
   - `tools/runner.py` (job files in `debug/jobs/`: `bot ...`, `check <name>`, `probe <tool> [args]`, `stop`) still works inside a Terminal window.
   - The packaged app has its own permissions, keyed to its ad-hoc signature, so every rebuild needs them granted again.
-  - Running `build/dist/Sandwicher.app/Contents/MacOS/Sandwicher` directly from a shell uses the shell's permissions instead.
+  - Running `build/dist/Macros.app/Contents/MacOS/Macros` directly from a shell uses the shell's permissions instead.
 - **Driving the app (`--dev`, or `MACROS_DEV=1`):** it reads one-line commands from `<data>/debug/jobs/app*.job`:
   - `start [normal|once|dry]`, `toggle`, `pause`, `resume`, `stop`
   - `page <name>`, `overlay show|hide`
@@ -166,7 +166,7 @@ Paths below are in `macros/` (the shared core) unless they are Sandwicher's own:
   - Full screen through Accessibility (`ensure_fullscreen` sets `AXFullScreen`).
   - Also: leave, rejoin, quit (SIGTERM), `screen_locked`.
   - Use `frontmost_is_roblox()`. `NSWorkspace.frontmostApplication` goes stale in long-running processes.
-- **`app/` – the Sandwicher app:**
+- **`app/` – the Macros app:**
   - `main.py`: AppKit glue. Windows, menus, the WKWebView bridge (`window.webkit.messageHandlers.sw`, JSON strings), the overlay panel, a 10 Hz tick, `--dev` job files.
   - `controller.py`: all logic, no windows, unit-tested. Phases `idle` / `countdown` / `starting` / `running` / `paused` / `stopping`; settings; hotkeys.
     - Restart policy, never a loop:
@@ -180,11 +180,14 @@ Paths below are in `macros/` (the shared core) unless they are Sandwicher's own:
   - `botproc.py`: the child process.
   - `hotkeys.py`: a listen-only event tap for hotkeys and the user's real pointer.
   - `perms.py`: the three permissions.
+  - The sidebar chooses the macro (`Controller.select_macro`, remembered in `settings.json`). While one runs, the page asks first; the switch follows once the bot has really ended. Each macro keeps its own timeline, log and session.
+  - Page parts of one macro carry `data-for="<key>"`; `body[data-macro]` hides the others and sets the accent (`--ac*` in both CSS files). Logos: `SW.MACRO_ART`, the app's own `SW.LOGO`.
+  - The app's name must be in `roblox._NEVER_BLOCKERS`, or its own windows count as a dialog over the game.
   - `web/`: the pages (`index.html` with the user guide and setup flow, `overlay.html`, shared `common.js`).
     - `SW.now` is the Mac's clock, uncorrected. A skew taken from each message made every countdown run behind the game when a hidden window delivered messages late.
 - **Packaging (`packaging/`):**
-  - `sandwicher.py`: entry point; `--bot <key>` runs that macro's bot, `--selftest` checks the bundle.
-  - `sandwicher.spec`: PyInstaller.
+  - `entry.py`: entry point; `--bot <key>` runs that macro's bot, `--selftest` checks the bundle.
+  - `macros.spec`: PyInstaller.
   - `make_art.py`: renders `icon.png`, the `.icns` and the DMG background from the logo in `common.js`.
   - `dmg_settings.py` (dmgbuild) and `build.sh`.
 - **Developer tools:** `tools/runner.py` + `jobs.py` (job files); the `tools/probe_*.py` scripts.

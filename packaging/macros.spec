@@ -1,4 +1,4 @@
-# PyInstaller spec for Sandwicher.app -- build with packaging/build.sh
+# PyInstaller spec for Macros.app -- build with packaging/build.sh
 import os
 import re
 
@@ -6,7 +6,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 VERSION = re.search(r'VERSION = "([^"]+)"', open(os.path.join(ROOT, "macros", "app", "controller.py")).read()).group(1)
 
 a = Analysis(
-    [os.path.join(SPECPATH, "sandwicher.py")],
+    [os.path.join(SPECPATH, "entry.py")],
     pathex=[ROOT],
     datas=[
         (os.path.join(ROOT, "macros", "assets"), "macros/assets"),
@@ -22,25 +22,25 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Sandwicher", console=False,
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Macros", console=False,
           argv_emulation=False, target_arch="arm64", codesign_identity=None, entitlements_file=None)
-coll = COLLECT(exe, a.binaries, a.datas, name="Sandwicher", strip=False, upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="Macros", strip=False, upx=False)
 app = BUNDLE(
     coll,
-    name="Sandwicher.app",
-    icon=os.path.join(ROOT, "build", "Sandwicher.icns"),
-    bundle_identifier="app.sandwicher.Sandwicher",
+    name="Macros.app",
+    icon=os.path.join(ROOT, "build", "Macros.icns"),
+    bundle_identifier="app.macros.Macros",
     version=VERSION,
     info_plist={
-        "CFBundleName": "Sandwicher",
-        "CFBundleDisplayName": "Sandwicher",
+        "CFBundleName": "Macros",
+        "CFBundleDisplayName": "Macros",
         "CFBundleShortVersionString": VERSION,
         "CFBundleVersion": VERSION,
         "LSMinimumSystemVersion": "15.0",
         "LSApplicationCategoryType": "public.app-category.games",
         "NSHighResolutionCapable": True,
         "NSRequiresAquaSystemAppearance": False,
-        "NSHumanReadableCopyright": "A fan-made helper for the Roblox game My Giant Sandwich.",
-        "NSAppleEventsUsageDescription": "Sandwicher brings Roblox to the front while it plays.",
+        "NSHumanReadableCopyright": "Fan-made macros for Roblox games.",
+        "NSAppleEventsUsageDescription": "Macros brings Roblox to the front while it plays.",
     },
 )

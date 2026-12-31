@@ -17,7 +17,7 @@ log = logging.getLogger("app")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_NAME = "Macros"          # the data folder
-TITLE = "Sandwicher"         # what the app calls itself (phase 2 renames it)
+TITLE = "Macros"             # what the app calls itself
 FROZEN = bool(getattr(sys, "frozen", False))     # running inside the packaged app
 _SUPPORT = os.path.join(os.path.expanduser("~/Library/Application Support"))
 
