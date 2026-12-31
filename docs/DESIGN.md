@@ -5,28 +5,39 @@ Read this before changing a screen or a sentence. It comes from what the user sa
 - The first window (glows, gradients, boxes in boxes, slogans) looked made by an AI.
 - The second (a band of solid colour, keys with edges, time shown as strips) was worse: colours far too strong,
   strips hard to read as numbers, too little detail, old-fashioned.
-- So: modern, see-through, quiet colours, exact numbers, plenty of detail, plain words.
+- The third (glass, but every section in a rounded box) had too many boxes. The user asked for liquid glass and other ways
+  to set sections apart, keeping rounded boxes only where they fit.
+- So: modern, see-through, open sections, quiet colours, exact numbers, plenty of detail, plain words.
 
 ## The idea
 
-It looks like a current macOS app. The window is glass, and what is behind it shows through. Surfaces are thin tints of white
-or black, never a solid colour. The page puts numbers first: a time is shown as a time, and any bar beside it only supports it.
+It looks like a current macOS app. The window is glass, and what is behind it shows through. The page puts numbers first: a time
+is shown as a time, and any bar beside it only supports it.
+
+## Glass and boxes
+
+- Glass shapes (`--glass`, `--rim`) are for what you press or pick, and for the one thing it is working on: buttons, the chosen
+  macro, the machine it is walking to, windows that float over the page. The light on a button follows the pointer.
+- Sections are not boxes. They are set apart by space, a heading, and a hairline that fades out (`--rule`).
+- A thing can have its own shape instead of a box: a machine is a time over a glass tube that fills, a rolled troop stands on a
+  glass disc.
+- The sidebar meets the page at an edge that catches the light. Pages fade out at the top and bottom.
 
 ## Colour
 
 - Text and surfaces are neutral. The Start button is plain black or white.
 - Each macro has one soft tint, for the chosen page's icon and links. Each food has one, for its progress line and the machine
   the macro is walking to. The pictures of the food are the only strong colours.
-- No gradients, no glow, no coloured shadows. Red only for something wrong.
+- Gradients only as light on glass. No glow, no coloured shadows. Red only for something wrong.
 - Light and dark follow the Mac. The panel in the game is always dark.
 
 ## Layout
 
 - The status and the buttons are at the top of every page, so Stop is always in reach.
-- Now, from top to bottom: five figures in one strip, the 15 machines, what finishes next, what happened lately.
-- A machine's tile has its number, time left to the second, finish time, percentage and progress line.
-- Tiles are for the machines, because there really are 15 separate ones. Figures share one strip, settings one panel per group.
-  Don't put a box inside a box.
+- Now, from top to bottom: five figures, the 15 machines (or the last roll), what finishes next (or what was bought), what
+  happened lately.
+- A machine has its number, percentage, time left to the second, finish time and tube.
+- Settings: the group's name on the left, its settings on the right.
 - The type is the system font. Numbers have fixed-width digits.
 - Nothing may be cut off at 920 x 640.
 
@@ -34,7 +45,7 @@ or black, never a solid colour. The page puts numbers first: a time is shown as 
 
 - It answers a touch or shows a change. Nothing moves by itself.
 - Buttons shrink a little when pressed and spring back. The selection slides between macros. New events drop in. Food that lands
-  tints its tile for a moment.
+  tints its place for a moment.
 - 150 to 450 ms, transitions where the user can reverse them. Reduce Motion shows the end state.
 
 ## Words

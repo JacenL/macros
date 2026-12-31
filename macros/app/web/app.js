@@ -503,6 +503,12 @@
       if (e.target.closest("a")) e.preventDefault();
       for (const c of CLICKS) { const el = e.target.closest(c.sel); if (el) { c.fn(el); return; } }
     });
+    document.addEventListener("pointermove", (e) => {            // the light on a glass button follows the pointer
+      const k = e.target.closest && e.target.closest(".key");
+      if (!k) return;
+      const r = k.getBoundingClientRect();
+      k.style.setProperty("--mx", `${e.clientX - r.left}px`); k.style.setProperty("--my", `${e.clientY - r.top}px`);
+    }, { passive: true });
     $("#big-btn").addEventListener("click", () => (S.bot.phase === "idle" && missingPerms().length ? openSetup(0) : SW.post("toggle")));
     $("#cd-range").addEventListener("input", (e) => set($("#cd-val"), `${e.target.value} s`));
     $("#cd-range").addEventListener("change", (e) => saveSetting("countdown_s", Number(e.target.value)));
