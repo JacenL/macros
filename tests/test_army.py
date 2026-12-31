@@ -341,6 +341,9 @@ def test_whose_buy_prompt_it_is_must_be_clear():
     buy = box("Buy!", 0.50, 0.52)
     is_at = lambda *b: G.Game._is_at(R.read([buy, *b]), "titan")                                                # noqa: E731
     assert not is_at(box("Tesla Tank Titan", 0.52, 0.30, w=0.13))                # two names read as one line
+    assert not is_at(box("Tesla Tank Titan", 0.56, 0.30, w=0.30))                # ...and a wide one
+    assert not is_at(box("SniperTitan", 0.52, 0.30, w=0.09))                     # ...and without the space
+    assert is_at(box("GoldTitan", 0.51, 0.30))
     assert not is_at(box("Tesla Tank", 0.545, 0.30), box("Titan", 0.555, 0.33))  # nearly the same distance
     assert is_at(box("Titan", 0.51, 0.30), box("Tesla Tank", 0.63, 0.30))
     assert is_at(box("Gold Titan", 0.51, 0.30), box("Tes1a 4SB", 0.512, 0.35), box("$9T", 0.51, 0.36))          # its own price, badly read
