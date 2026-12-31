@@ -25,6 +25,8 @@ is shown as a time, and any bar beside it only supports it.
 
 ## Colour
 
+- The theme colours the glass (`themes.css`, Settings > Theme): three colours washed over what is behind the window. The user
+  found plain glass gray. Lagoon is the default, Clear has no colour. The panel in the game follows it.
 - Text and surfaces are neutral. The Start button is plain black or white.
 - Each macro has one soft tint, for the chosen page's icon and links. Each food has one, for its progress line and the machine
   the macro is walking to. The pictures of the food are the only strong colours.

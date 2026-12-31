@@ -368,8 +368,13 @@
     const [a, b] = path.split(".");
     SW.post("settings", { patch: b ? { [a]: { [b]: v } } : { [a]: v } });
   }
+  const THEMES = { lagoon: "Lagoon", dusk: "Dusk", forest: "Forest", ember: "Ember", midnight: "Midnight", clear: "Clear" };
   function renderSettings() {
     if (!S.settings) return;
+    const theme = S.settings.theme || "lagoon";
+    document.body.dataset.theme = theme;
+    html($("#themes"), Object.entries(THEMES).map(([k, name]) => `<button class="theme" role="radio" data-theme="${k}"><i></i>${name}</button>`).join(""));
+    $$(".theme").forEach((b) => { const on = b.dataset.theme === theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
     $$("[data-set]").forEach((b) => { const on = !!getSetting(b.dataset.set); b.classList.toggle("on", on); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); });
     $("#cd-range").value = S.settings.countdown_s;
     set($("#cd-val"), `${S.settings.countdown_s} s`);
@@ -383,6 +388,7 @@
     set($("#g-data-dir"), S.dataDir || "your Library folder.");
     set($("#side-version"), `Macros ${S.version || ""}${S.dev ? ", from source" : ""}`);
     set($("#g-version"), S.version || "");
+    $("#sample").hidden = !S.sample;
   }
   function saveLink(v) {
     v = (v || "").trim();
@@ -491,6 +497,7 @@
         if (path === "rescue.enabled" && v && !S.settings.rescue.has_key) toast("It needs your Anthropic key, below", "warn");
         saveSetting(path, v);
       }),
+      on(".theme", (b) => { document.body.dataset.theme = b.dataset.theme; saveSetting("theme", b.dataset.theme); }),
       on("[data-hk-rec]", (b) => (rec === b.dataset.hkRec ? stopRec() : startRec(b))),
       on("[data-perm]", (b) => { askedPerm = true; SW.post("perm", { action: "request", which: b.dataset.perm }); renderChecks(); }),
       on("[data-perm-open]", (b) => SW.post("perm", { action: "open", which: b.dataset.permOpen })),

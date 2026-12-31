@@ -1,0 +1,12 @@
+/* The themes: the colour of the glass, shared by the window and the panel in the game.
+   Three colours each, washed over whatever is behind the window. Names in settings.THEMES. */
+@property --w1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --w2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --w3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+[data-theme="lagoon"] { --w1: light-dark(rgb(138 205 218 / .72), rgb(14 92 112 / .74)); --w2: light-dark(rgb(150 188 232 / .62), rgb(24 58 116 / .74)); --w3: light-dark(rgb(186 176 232 / .58), rgb(52 38 104 / .72)); }
+[data-theme="dusk"] { --w1: light-dark(rgb(236 170 190 / .66), rgb(122 42 84 / .72)); --w2: light-dark(rgb(246 192 160 / .62), rgb(92 38 92 / .74)); --w3: light-dark(rgb(190 166 226 / .62), rgb(42 34 98 / .76)); }
+[data-theme="forest"] { --w1: light-dark(rgb(158 208 168 / .68), rgb(24 88 62 / .74)); --w2: light-dark(rgb(190 214 160 / .6), rgb(34 70 44 / .76)); --w3: light-dark(rgb(140 200 190 / .6), rgb(16 66 76 / .74)); }
+[data-theme="ember"] { --w1: light-dark(rgb(246 196 132 / .68), rgb(132 70 22 / .7)); --w2: light-dark(rgb(244 172 146 / .62), rgb(118 44 34 / .72)); --w3: light-dark(rgb(234 160 170 / .56), rgb(74 26 52 / .76)); }
+[data-theme="midnight"] { --w1: light-dark(rgb(164 182 236 / .66), rgb(18 30 78 / .86)); --w2: light-dark(rgb(180 176 232 / .6), rgb(20 20 56 / .88)); --w3: light-dark(rgb(206 186 232 / .58), rgb(38 18 66 / .86)); }
+[data-theme="clear"] { --w1: transparent; --w2: transparent; --w3: transparent; }
+body { transition: --w1 .6s, --w2 .6s, --w3 .6s; }

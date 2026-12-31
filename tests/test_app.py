@@ -507,3 +507,12 @@ def test_the_exit_always_comes_after_the_bots_last_status(monkeypatch):
         time.sleep(0.02)
     time.sleep(0.1)
     assert got[-1] == "exit" and got.count("status") == 2000
+
+
+def test_the_theme_is_kept_and_a_wrong_one_is_not(ctl):
+    ctl.update_settings({"theme": "ember"})
+    assert S.load()["theme"] == "ember"
+    ctl.update_settings({"theme": "plaid"})
+    assert S.load()["theme"] == S.DEFAULTS["theme"]
+    css = open(os.path.join(os.path.dirname(S.__file__), "app", "web", "themes.css")).read()
+    assert all(f'[data-theme="{t}"]' in css for t in S.THEMES)

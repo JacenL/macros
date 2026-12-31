@@ -139,7 +139,7 @@ class Controller:
                 "now": self.clock()}
 
     def init_payload(self) -> dict:
-        return {"version": VERSION, "settings": S.public(self.settings), "perms": self.perms,
+        return {"version": VERSION, "sample": bool(os.environ.get("MACROS_SAMPLE")), "settings": S.public(self.settings), "perms": self.perms,
                 "roblox": self.roblox, "bot": self.bot_info(), "status": self.status, "state": self.state_file,
                 "logs": list(self.logs)[-600:], "timeline": list(self.timeline)[-200:],
                 "hotkeys": hotkey_names(self.settings), "dataDir": HOME, "health": self.health,

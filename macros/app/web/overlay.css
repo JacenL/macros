@@ -13,7 +13,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 kbd { font: 500 10px/1 -apple-system, sans-serif; letter-spacing: .04em; opacity: .55; }
 .num { font-variant-numeric: tabular-nums; }
 
-.ov { width: 236px; background: rgb(18 18 20 / .5); }
+.ov { width: 236px; background: linear-gradient(rgb(8 9 14 / .42), rgb(8 9 14 / .42)), linear-gradient(155deg, var(--w1), var(--w2) 52%, var(--w3)); }
 .head, .slim { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 7px 0 13px; }
 .head svg, .slim > svg { width: 17px; height: 17px; flex: none; }
 .head b, .slim b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
