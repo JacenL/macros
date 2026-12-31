@@ -277,7 +277,7 @@ class Game:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
         first, seen, sure, up = None, [], [], []
-        t0, looks_up, peeked = time.time(), 0, False
+        t0, looks_up, peeked, labels = time.time(), 0, False, False
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
             return sum(R.troops_in(n) for c in lk.columns for n in c.names) >= 3 and not covered(lk)
@@ -319,6 +319,7 @@ class Game:
                 done = clear(near) and not covered(lk)
             done = done and lk.marks >= R.SURE_MARKS     # (else nothing of it was taken)
             take(*((lk,) if near is lk else (lk, near)))
+            labels = labels or any(c.kinds - {"name"} for c in lk.columns + near.columns)
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             maybe = any(not any(same(s, w) for s in sure) for w in seen)
@@ -347,7 +348,7 @@ class Game:
                 self.sleep(self.cfg["peek_wait_s"])
         if self.tilted:                                  # (after a safe look: an interruption leaves it to _level)
             self._tilt(self.tilted)
-        if not up and self.nearer < 2:                   # no names at all: a bit too far out for the game to draw them
+        if self.rolls and not up and not labels and self.nearer < 2:                   # no names at all: a bit too far out for the game to draw them
             self.nearer += 1
             self._ready()
             self.inp.tap("i", 0.05)
@@ -521,6 +522,44 @@ class Game:
 
     def at_button(self) -> bool:
         return self._until(lambda k: k.roll and k.hud, 0.5) is not None
+
+    def stand(self) -> bool:
+        """Walk to the stands' side of the button, where the names are near and low enough to read. True if it moved."""
+        if not self.cfg["stand_at"]:
+            return False
+        (sx, sy), (tx, ty), (mx, my) = self.cfg["stand_at"], self.cfg["stand_tol"], self.cfg["me"]
+        end, moved, before = time.time() + self.cfg["stand_max_s"], False, None
+        while time.time() < end:
+            lk = self.look()
+            at = lk.roll or lk.button and (lk.button[0] + 0.015, lk.button[1] + 0.04)      # (the prompt is just under the words)
+            if not at or not lk.hud:
+                continue
+            dx, dy, off = at[0] - sx, at[1] - sy, at[0] - 0.02 - mx
+            if lk.roll and abs(dx) <= tx and abs(dy) <= ty:
+                break
+            stuck = before and not self._moved(before[1], at)
+            if stuck and before[0] in "ws":              # the button is in the way: round it
+                key, seconds = "a" if off >= 0 else "d", self.cfg["round_s"]
+            elif dy < -ty:                               # behind it: past it on its nearer side, then on
+                clear = self.cfg["button_w"] - abs(off)
+                key, seconds = (("a" if off >= 0 else "d", clear / self.cfg["x_per_s"]) if at[1] < my + 0.02 and clear > 0.01
+                                else ("w", -dy / self.cfg["y_per_s"]))
+            elif dy > ty:
+                key, seconds = "s", dy / self.cfg["y_per_s"]
+            else:
+                key, seconds = "d" if dx > 0 else "a", abs(dx) / self.cfg["x_per_s"]
+            seconds = max(0.08, min(0.4, seconds))
+            log.info("to the stands' side: Roll at (%.3f, %.3f), %s %.2f s", *at, key, seconds)
+            before, moved = (key, at), True
+            self._ready()
+            self.inp.hold([key], seconds)
+        else:
+            log.info("it did not get to the stands' side in %.0f s: from here, then", self.cfg["stand_max_s"])
+        if not self.at_button():                         # (the prompt reaches a little further than this)
+            self.go_back()
+        if moved:
+            self.home = None                             # (the button is somewhere else on the screen now)
+        return moved
 
     def go_back(self) -> None:
         """Retrace the walk, then by the button's words until its "Roll!" shows. The button is solid:

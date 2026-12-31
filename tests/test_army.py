@@ -135,6 +135,7 @@ class World:
         self.covered = set()
         self.banner = False
         self.look_s = 0.1
+        self.follow = False              # "Roll!" moves on the screen with the button, as in the game
         self.solid = None                # (x, z, radius) of a button nobody can walk through
         self.speed = 14.0
         self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
@@ -218,7 +219,8 @@ class World:
         if self.near_stand() is not None:
             out.append(box("Buy!", 0.5 + 0.75 * (self.STANDS[self.near_stand()][0] - self.x) / 14, 0.52))
         elif self.near_button() and not self.up_at and self.rng.random() >= self.flake:
-            out += [box("Roll!", 0.507, 0.545), box("Auto Roll", 0.5, 0.59)]
+            x, y = (0.52 - 0.75 * self.x / 14 - self.yaw, 0.545 + 0.038 * self.z) if self.follow else (0.507, 0.545)
+            out += [box("Roll!", x, y), box("Auto Roll", x - 0.007, y + 0.045)]
         if self.toast and self.clock.now < self.toast[1]:
             out.append(box(f"Purchased {self.toast[0]}!", 0.5, 0.19))
         return out + self.extra
@@ -251,7 +253,7 @@ def play(tmp_path, monkeypatch):
         ns = types.SimpleNamespace(app=False, dry_run="dry" in args, rolls=stop_after or len(rolls), no_auto_pause=True,
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
-        b.cfg["button_at"] = [0.505, 0.505]
+        b.cfg["button_at"], b.cfg["stand_at"] = [0.505, 0.505], None
         b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130      # the pretend game's own
         b.cfg["board_y"], b.cfg["board_tol"] = 0.28, 0.03         # where the pretend game has its boards
         b.inp.focus_check = lambda: True
@@ -1152,3 +1154,48 @@ def test_a_wanted_name_first_seen_late_gets_its_second_look(play):
     _garbled(w, 12, extra=lambda k, out: [t for t in out if t.text not in ("Divine", "1 in 750K", "$4.5Qa") or abs(t.cx - 0.5) > 0.05])
     b.cfg["names_wait_s"] = 1.15                      # (looks take 0.1 s: the name shows as this ends)
     assert [x.troop for x in b.game.read_names()[0]] == ["titan"]
+
+
+@pytest.mark.parametrize("x,z", [(0.0, -2.0), (0.8, -1.8), (-0.8, -1.8), (0.0, 0.9), (0.0, 2.3)])
+def test_it_rolls_from_the_stands_side_of_the_button(play, x, z):
+    """Live: from behind the button 15 of 20 rolls were unread, the names were under the FIGHT button."""
+    b, w = play([FILLER[:3]] * 2)(0)
+    w.follow, w.x, w.z, w.solid = True, x, z, (0.0, 0.0, 0.8)
+    b.cfg["stand_at"], b.cfg["button_w"] = [0.52, 0.585], 0.075
+    b.game.look()
+    b.game.stand()
+    roll = b.game.look().roll
+    assert roll and abs(roll[1] - 0.585) < 0.05 and w.z > 0 and not w.held
+
+
+def test_it_does_not_walk_when_it_stands_well(play):
+    b, w = play([FILLER[:3]])(0)
+    w.follow, w.z = True, 1.0
+    b.cfg["stand_at"] = [0.52, 0.585]
+    assert b.game.stand() is False and w.z == 1.0
+
+
+def test_walking_to_the_good_spot_gives_up_in_time(play):
+    b, w = play([FILLER[:3]])(0)
+    w.follow, w.speed = True, 0.0                      # it can't move at all
+    w.z = -2.0
+    b.cfg["stand_at"] = [0.52, 0.585]
+    t = w.clock.now
+    b.game.stand()
+    assert w.clock.now - t < 8 and not w.held
+
+
+def test_it_goes_back_to_the_good_spot_after_buying(play):
+    run = play([["Tesla Tank", "Titan", "Dawnstar"], FILLER[:3]])
+    b, w = run(0)
+    w.follow, w.z = True, 1.0
+    b.cfg["stand_at"] = [0.52, 0.585]
+    run()
+    assert w.got == ["Titan"] and w.rolled == 2 and abs(w.z - 1.0) < 1.3 and w.z > 0
+
+
+def test_no_step_nearer_when_the_stands_are_just_empty_or_badly_read(play):
+    b, w = play([FILLER[:3]])(0)
+    w.extra = [box("fearn", 0.5, 0.4)]
+    b._see()
+    assert b.game.nearer == 0 and b.left == []

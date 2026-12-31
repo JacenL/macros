@@ -105,12 +105,15 @@ class Bot(BaseBot):
             if not g.at_button():
                 g.find_button()
             g.square()
+            if g.stand():                        # (the boards are nearer now)
+                g.square()
             self.started_up = True
             self.status.set(state="running")
             if self.args.rolls:
                 g.picture("camera")
         if self.left is None:                    # just started, or interrupted: what is up already?
             self._see()
+        walked = bool(self.left)
         while self.left:
             w = self.left[0]                     # (it stays on the list until it is known what became of it)
             if self.lost and not g._until(lambda k: g._nearest(k, w.troop, w.x), 0.4):
@@ -118,6 +121,8 @@ class Bot(BaseBot):
                 continue
             self._buy(w)
         self.lost = False
+        if walked:                               # back at the button, but maybe on its far side
+            g.stand()
         if self.args.rolls and g.rolls >= self.args.rolls:
             self.ctl.stop("done")
             return

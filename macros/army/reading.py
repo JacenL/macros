@@ -136,7 +136,8 @@ def cut_off(name: str) -> bool:
 _SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "leviathan", "teslatank", "railgunner", "stealthbomber",
          "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
          "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
-         "rifleman", "breacher", "armoredcar")
+         "rifleman", "breacher", "armoredcar", "commando", "recruit", "missilecarrier", "armoredtrain", "railguntank",
+         "attackhelicopter")
 
 
 def troops_in(text: str) -> int:
