@@ -277,10 +277,10 @@ class Game:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
         first, seen, sure, up = None, [], [], []
-        t0, looks_up, peeked, labels = time.time(), 0, False, False
+        t0, looks_up, peeked, labels, known = time.time(), 0, False, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
-            return sum(R.troops_in(n) for c in lk.columns for n in c.names) >= 3 and not covered(lk)
+            return lk.known >= 3 and not covered(lk)
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
             return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
@@ -319,6 +319,8 @@ class Game:
                 done = clear(near) and not covered(lk)
             done = done and lk.marks >= R.SURE_MARKS     # (else nothing of it was taken)
             take(*((lk,) if near is lk else (lk, near)))
+            if lk.marks >= R.SURE_MARKS:
+                known = max(known, lk.known, near.known)
             labels = labels or any(c.kinds - {"name"} for c in lk.columns + near.columns)
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
@@ -358,7 +360,7 @@ class Game:
         self.tally.last = [{"name": c["name"], "want": c["want"]} for c in up[:3]]
         log.info("names: %s%s", [c["name"] for c in up],
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
-        return self.targets(sure, up), min(3, len(up))
+        return self.targets(sure, up), min(3, max(len(up), known))
 
     def targets(self, wanted, row):
         """Keep each stand fixed for this roll, even after its neighbour is bought."""
@@ -524,10 +526,10 @@ class Game:
         return self._until(lambda k: k.roll and k.hud, 0.5) is not None
 
     def stand(self) -> bool:
-        """Walk to the stands' side of the button, where the names are near and low enough to read. True if it moved."""
+        """Walk to beside the button or its stands' side, where the names are near and low enough to read. True if it moved."""
         if not self.cfg["stand_at"]:
             return False
-        (sx, sy), (tx, ty), (mx, my) = self.cfg["stand_at"], self.cfg["stand_tol"], self.cfg["me"]
+        (sx, sy), (x0, y0, x1, y1), (mx, my) = self.cfg["stand_at"], self.cfg["stand_ok"], self.cfg["me"]
         end, moved, before = time.time() + self.cfg["stand_max_s"], False, None
         while time.time() < end:
             lk = self.look()
@@ -535,16 +537,18 @@ class Game:
             if not at or not lk.hud:
                 continue
             dx, dy, off = at[0] - sx, at[1] - sy, at[0] - 0.02 - mx
-            if lk.roll and abs(dx) <= tx and abs(dy) <= ty:
+            if lk.roll and x0 <= at[0] <= x1 and y0 <= at[1] <= y1:
                 break
             stuck = before and not self._moved(before[1], at)
+            if stuck and lk.roll and before[0] in "ad" and y0 <= at[1] <= y1:
+                break                                    # (against the button's side: near enough)
             if stuck and before[0] in "ws":              # the button is in the way: round it
                 key, seconds = "a" if off >= 0 else "d", self.cfg["round_s"]
-            elif dy < -ty:                               # behind it: past it on its nearer side, then on
+            elif at[1] < y0:                               # behind it: past it on its nearer side, then on
                 clear = self.cfg["button_w"] - abs(off)
                 key, seconds = (("a" if off >= 0 else "d", clear / self.cfg["x_per_s"]) if at[1] < my + 0.02 and clear > 0.01
                                 else ("w", -dy / self.cfg["y_per_s"]))
-            elif dy > ty:
+            elif at[1] > y1:
                 key, seconds = "s", dy / self.cfg["y_per_s"]
             else:
                 key, seconds = "d" if dx > 0 else "a", abs(dx) / self.cfg["x_per_s"]

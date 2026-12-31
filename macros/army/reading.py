@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from ..ocr import TextBox
 
@@ -137,21 +138,31 @@ _SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "l
          "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
          "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
          "rifleman", "breacher", "armoredcar", "commando", "recruit", "missilecarrier", "armoredtrain", "railguntank",
-         "attackhelicopter")
+         "attackhelicopter", "fieldmedic", "heavy")
 
 
+def _find(t: str, s: str, limit: int) -> tuple | None:
+    """The best place of t in s, at most ``limit`` letters wrong: (start, end). One pass over s, not one per place."""
+    row = [(i, 0) for i in range(len(t) + 1)]            # (letters wrong, where in s it began)
+    best = None
+    for j, c in enumerate(s, 1):
+        prev, row[0] = row[0], (0, j)
+        for i, d in enumerate(t, 1):
+            prev, row[i] = row[i], min((prev[0] + (c != d), prev[1]), (row[i][0] + 1, row[i][1]), (row[i - 1][0] + 1, row[i - 1][1]))
+        if row[-1][0] <= limit and (best is None or row[-1][0] < best[0]):
+            best = (row[-1][0], row[-1][1], j)
+    return best and best[1:]
+
+
+@lru_cache(maxsize=2000)                                 # (the same lines come up look after look)
 def troops_in(text: str) -> int:
     """How many troops this line certainly names: two when labels have run together. None in a message ("... Seraph!")."""
     if _NOT_A_LABEL.search(text) or text.rstrip().endswith("!"):
         return 0
     s, n = "".join(w.lower() for w, _a, _b in _words(text)), 0
     for t in sorted(_SEEN, key=len, reverse=True):       # (Railgunner before Gunner)
-        while True:
-            fits = ((distance(s[i:i + k], t, 2), i, k) for k in (len(t), len(t) - 1, len(t) + 1) for i in range(max(0, len(s) - k + 1)))
-            d, i, k = min(fits, default=(9, 0, 0))
-            if d > len(t) // 6:
-                break
-            s, n = s[:i] + "|" + s[i + k:], n + 1
+        while len(s) >= len(t) - 2 and (at := _find(t, s, len(t) // 6)):
+            s, n = s[:at[0]] + "|" + s[at[1]:], n + 1
     return n
 
 
@@ -281,6 +292,7 @@ class Look:
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
+    known: int = 0                  # troops named in all the lines of names, also three run into one line
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     told: float | None = None       # height of the "You rolled a ...!" message, which covers a tall troop's name
     skip_no: tuple | None = None    # (x, y) of "No" in the game's "Skip troop?" window
@@ -399,6 +411,8 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:
         if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1:
+            if b.y1 - b.y0 >= NAME_H * H:
+                lk.known += troops_in(b.text)
             for n in wanted_in(b, W, H):
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))

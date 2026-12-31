@@ -39,8 +39,9 @@ DEFAULTS: dict = {
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
     "home_max_s": 9.0,                        # back to the button
     "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
-    "stand_at": [0.52, 0.585],                # where "Roll!" shows from the stands' side of the button. From behind it the stands
-    "stand_tol": [0.06, 0.035],               # are further away, and the names small, high up or not drawn (live: 15 of 20 rolls unread)
+    "stand_at": [0.50, 0.53],                 # where "Roll!" shows from beside the button. From behind it the stands are further
+    "stand_ok": [0.42, 0.47, 0.60, 0.64],     # away, and the names small, high up or not drawn (live: 15 of 20 rolls unread).
+                                              # Anywhere in this box (x0, y0, x1, y1) all names were in view (live)
     "stand_max_s": 6.0,
     "button_w": 0.085,                        # LIVE: this far to one side of the button, it walks past it
     "x_per_s": 0.21,                          # LIVE: how fast it moves across the screen while walking sideways,

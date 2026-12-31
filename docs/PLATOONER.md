@@ -37,7 +37,7 @@ At startup and after a pause it holds I until the game stops zooming in, then O 
 If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.
 It tilts back before walking.
 
-At the start and after every buy it walks to the stands' side of the button (`stand_at`). Live, 2026-12-31: from there nearly
+At the start and after every buy it walks to beside the button (`stand_at`), not behind it. Live, 2026-12-31: from there nearly
 every name was read; from behind the button 15 of 20 rolls weren't, because the names sat under the FIGHT button.
 
 ## Reading the names

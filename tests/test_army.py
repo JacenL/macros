@@ -1161,7 +1161,7 @@ def test_it_rolls_from_the_stands_side_of_the_button(play, x, z):
     """Live: from behind the button 15 of 20 rolls were unread, the names were under the FIGHT button."""
     b, w = play([FILLER[:3]] * 2)(0)
     w.follow, w.x, w.z, w.solid = True, x, z, (0.0, 0.0, 0.8)
-    b.cfg["stand_at"], b.cfg["button_w"] = [0.52, 0.585], 0.075
+    b.cfg["stand_at"], b.cfg["button_w"], b.cfg["stand_ok"] = [0.52, 0.585], 0.075, [0.44, 0.55, 0.60, 0.63]
     b.game.look()
     b.game.stand()
     roll = b.game.look().roll
@@ -1171,7 +1171,7 @@ def test_it_rolls_from_the_stands_side_of_the_button(play, x, z):
 def test_it_does_not_walk_when_it_stands_well(play):
     b, w = play([FILLER[:3]])(0)
     w.follow, w.z = True, 1.0
-    b.cfg["stand_at"] = [0.52, 0.585]
+    b.cfg["stand_at"], b.cfg["stand_ok"] = [0.52, 0.585], [0.44, 0.55, 0.60, 0.63]
     assert b.game.stand() is False and w.z == 1.0
 
 
@@ -1179,7 +1179,7 @@ def test_walking_to_the_good_spot_gives_up_in_time(play):
     b, w = play([FILLER[:3]])(0)
     w.follow, w.speed = True, 0.0                      # it can't move at all
     w.z = -2.0
-    b.cfg["stand_at"] = [0.52, 0.585]
+    b.cfg["stand_at"], b.cfg["stand_ok"] = [0.52, 0.585], [0.44, 0.55, 0.60, 0.63]
     t = w.clock.now
     b.game.stand()
     assert w.clock.now - t < 8 and not w.held
@@ -1189,7 +1189,7 @@ def test_it_goes_back_to_the_good_spot_after_buying(play):
     run = play([["Tesla Tank", "Titan", "Dawnstar"], FILLER[:3]])
     b, w = run(0)
     w.follow, w.z = True, 1.0
-    b.cfg["stand_at"] = [0.52, 0.585]
+    b.cfg["stand_at"], b.cfg["stand_ok"] = [0.52, 0.585], [0.44, 0.55, 0.60, 0.63]
     run()
     assert w.got == ["Titan"] and w.rolled == 2 and abs(w.z - 1.0) < 1.3 and w.z > 0
 
@@ -1199,3 +1199,26 @@ def test_no_step_nearer_when_the_stands_are_just_empty_or_badly_read(play):
     w.extra = [box("fearn", 0.5, 0.4)]
     b._see()
     assert b.game.nearer == 0 and b.left == []
+
+
+def test_three_names_run_into_one_line_are_all_read(play):
+    """Live: "Battle Tank Breacher Field Medic" was dropped as too wide to be a name, and the roll counted as unread."""
+    def look(names):
+        return [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
+                box("Rebirth", 0.05, 0.5), box("Roll!", 0.5, 0.52), box(names, 0.524, 0.32, w=0.3)]
+    b, w = play([FILLER[:3]])(0)
+    w.text = lambda: look("Battle Tank Breacher Field Medic")
+    t = w.clock.now
+    assert b.game.read_names() == ([], 3) and w.clock.now - t < 0.5
+    w.text = lambda: look("Battle Tank Gold Titan Field Medic")
+    got, read = b.game.read_names()
+    assert [(n.troop, n.variant) for n in got] == [("titan", "Gold")] and read == 3
+
+
+def test_pushed_against_the_side_of_the_button_is_near_enough(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    w.follow, w.speed, w.x, w.z = True, 0.0, 2.4, 1.0  # (live: 6 s of steps to the left that went nowhere)
+    b.cfg["stand_at"], b.cfg["stand_ok"] = [0.52, 0.585], [0.44, 0.55, 0.60, 0.63]
+    t = w.clock.now
+    b.game.stand()
+    assert w.clock.now - t < 2
