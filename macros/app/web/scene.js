@@ -113,7 +113,7 @@
 
 
   // What the party left in the flowers: [path, fill, line, width], 216 by 300. Frieren's staff leans on the edge of the sidebar, Stark's axe
-  // on the edge of the window. A suitcase, a folded cloak, grimoires, wine. Himmel's sword is stuck in the ground further off. Our own drawings.
+  // on the edge of the window. A suitcase, a silver hairpiece, grimoires, wine. Himmel's sword is stuck in the ground further off. Our own drawings.
   const KEEPSAKES = [
     ["M41 206C41 192 69 192 69 206", null, "#3f251b", 5.4],
     ["M41 206C41 192 69 192 69 206", null, "#9a6644", 2.8],
@@ -138,10 +138,17 @@
     ["M52 228L58 228Q60 228 60 230L60 239Q60 241 58 241L52 241Q50 241 50 239L50 230Q50 228 52 228Z", "#d9b25c", "#6e5222", 1],
     ["M53.5 233A1.5 1.5 0 1 0 56.5 233A1.5 1.5 0 1 0 53.5 233Z", "#4a3416", null, 0],
     ["M55 233L55 237", null, "#4a3416", 1.4],
-    ["M67.500 205C70 201.500 77 202.500 83 201.500C90 200.500 97 201 102 203.500C105.500 206 103.500 213 105 220C106.500 227 103 230 99.500 227C97 232 92.500 236 88.500 231C86 238 80 241 77 235C74 238 70.500 235 71.500 229C73 221 68 213 67.500 205Z", "#6f58a8", "#3a2d63", 1.1],
-    ["M69 206.500C78 209.500 90 205.500 103 207", null, "#a493d6", 1.3],
-    ["M74.500 211C77 218 74.500 226 77 233M86 210C84 217 89.500 224 88.500 230M97 210.500C95.500 215 99.500 221 99.500 226", null, "#4f3d82", 1.1],
-    ["M80 211C82 217 79.500 223 81.500 230M92 210C91 215 94.500 220 93.500 226", null, "#8a76c2", 0.9],
+    ["M81.98 201.07C75.24 203.02 68.22 201.05 62.92 195.53M87.84 200.66C94.79 201.65 101.46 198.73 105.94 192.52", null, "#565c74", 2],
+    ["M81.98 201.07C75.24 203.02 68.22 201.05 62.92 195.53M87.84 200.66C94.79 201.65 101.46 198.73 105.94 192.52", null, "#d3d8e4", 1],
+    ["M75.13 201.55C73.85 197.22 70.29 195.5 68.4 196.62C69.13 200 71.75 202.28 75.13 201.55ZM69.62 199.97C67.39 196.2 64.32 194.45 62.42 195.36C63.16 198.95 66.27 201.19 69.62 199.97ZM64.98 196.86C61.84 194.13 60.14 190.81 61.01 189.27C63.98 189.56 65.69 192.88 64.98 196.86ZM73.25 202.66C70.38 203.85 67.62 206.5 68.21 207.93C71.14 207.72 72.96 205.63 73.25 202.66ZM94.69 200.18C95.36 195.71 98.64 193.52 100.66 194.36C100.42 197.82 98.14 200.43 94.69 200.18ZM99.93 197.85C101.61 193.8 104.4 191.64 106.41 192.29C106.18 195.94 103.42 198.59 99.93 197.85ZM104.09 194.12C106.81 190.98 108.04 187.46 106.96 186.06C104.06 186.76 102.84 190.28 104.09 194.12ZM96.71 201.02C99.71 201.8 102.81 204.03 102.43 205.54C99.5 205.74 97.4 203.92 96.71 201.02Z", "#d3d8e4", "#565c74", 0.8],
+    ["M71.39 204.27C79.39 206.16 91.12 205.34 98.77 202.35", null, "#565c74", 3.2],
+    ["M71.39 204.27C79.39 206.16 91.12 205.34 98.77 202.35", null, "#d3d8e4", 1.8],
+    ["M84.71 197.93C79.75 197.3 75 199.59 75.73 202.98C78.37 205.74 83.13 203.45 84.88 200.38ZM84.71 197.93C89.52 196.61 94.55 198.23 94.3 201.68C92.06 204.79 87.04 203.17 84.88 200.38Z", "#d3d8e4", "#565c74", 0.9],
+    ["M84.74 198.42C83.25 191.16 78.34 184.13 72.99 185C67.69 186.35 69.77 195.05 75.84 197.57C78.87 198.83 81.83 198.92 84.74 198.42ZM84.74 198.42C85.2 191.02 89.09 183.38 94.5 183.49C99.95 184.1 99.1 193 93.44 196.34C90.6 198.01 87.69 198.51 84.74 198.42Z", "#f5f7fb", "#565c74", 1],
+    ["M81.6 195.69C79.34 191.43 76.17 188.21 73.2 187.93M80.69 196.74C76.71 196.04 73.61 193.8 71.97 191.46M87.47 195.28C89.11 190.75 91.81 187.12 94.71 186.43M88.51 196.19C92.36 194.94 95.12 192.29 96.41 189.75", null, "#a3aabd", 0.8],
+    ["M84.33 192.56L85.08 203.31", null, "#565c74", 2.6],
+    ["M84.33 192.56L85.08 203.31", null, "#f5f7fb", 1.2],
+    ["M84.33 192.56C83.11 189.2 81.54 187.84 80.06 187.65M84.33 192.56C85.07 189.07 86.43 187.5 87.88 187.1", null, "#565c74", 0.8],
     ["M108.6 251L165.4 251Q168 251 168 253.6L168 259.9Q168 262.5 165.4 262.5L108.6 262.5Q106 262.5 106 259.9L106 253.6Q106 251 108.6 251Z", "#8a2f3e", "#4b1722", 1.1],
     ["M109 252.8L165 252.8", null, "#a94a58", 1.2],
     ["M113 251.8L113 261.7M116.5 251.8L116.5 261.7M157.5 251.8L157.5 261.7M161 251.8L161 261.7", null, "#d9b25c", 1.2],
@@ -272,8 +279,8 @@
       const crown = (c, x, y, rx, ry) => { c.strokeStyle = "#4f8064"; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); const r = seeded(8), n = 13;
         Array.from({ length: n }, (_, i) => i * TAU / n + .2).sort((a, b) => sin(a) - sin(b)).forEach((a, i) => { const fx = x + cos(a) * rx, fy = y + sin(a) * ry; c.fillStyle = "#6fa583"; c.beginPath(); c.ellipse(fx + 5, fy + 2, 4, 1.7, r() * TAU, 0, TAU); c.fill(); bell(c, fx, fy, 5.2 + sin(a) * .9 + r(), r() * TAU, BLUE[i % 4], 1); }); };
       const paint = (c, list) => { for (const [p, fill, line, lw] of list) { const q = new Path2D(p); if (fill) { c.fillStyle = fill; c.fill(q); } if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(q); } } };
-      // the butterflies rest on the crown, the cloak and the suitcase, and trail after the pointer when it moves
-      const flies = [[149, 216, 1, "#d9d3f4", "#a894dc", "#7d66bd"], [92, 195, .82, "#e6edfb", "#a9bfe8", "#6f8fce"], [21, 199, .66, "#f1dcef", "#cf9fd0", "#a56fae"]].map(([hx, hy, z, up, low, spot], n) => ({ hx, hy, z, up, low, spot, n, x: ox + hx * k, y: oy + hy * k, vx: 0, vy: 0, beat: n * 1.7, open: .8 })), eye = { seen: 9, x: at.x, y: at.y };
+      // the butterflies rest on the crown, the staff and the suitcase, and trail after the pointer when it moves
+      const flies = [[149, 216, 1, "#d9d3f4", "#a894dc", "#7d66bd"], [177, 145, .82, "#e6edfb", "#a9bfe8", "#6f8fce"], [21, 199, .66, "#f1dcef", "#cf9fd0", "#a56fae"]].map(([hx, hy, z, up, low, spot], n) => ({ hx, hy, z, up, low, spot, n, x: ox + hx * k, y: oy + hy * k, vx: 0, vy: 0, beat: n * 1.7, open: .8 })), eye = { seen: 9, x: at.x, y: at.y };
       const flit = (dt) => { eye.seen += dt; if (at.x !== eye.x || at.y !== eye.y) { eye.x = at.x; eye.y = at.y; eye.seen = 0; }
         for (const f of flies) { const out = at.on && eye.seen < 6 + f.n * 1.1, lead = f.n ? flies[f.n - 1] : null, hx = ox + f.hx * k, hy = oy + f.hy * k, gx = !out ? hx : lead ? lead.x - 20 + cos(t * 1.7 + f.n * 2) * 15 : at.x + 24 + cos(t * 1.3) * 16, gy = !out ? hy : lead ? lead.y + 12 + sin(t * 2.3 + f.n * 2) * 13 : at.y - 20 + sin(t * 2.1) * 12, d = hypot(gx - f.x, gy - f.y);
           if (!out && d < 3) { f.x += (hx - f.x) * .2; f.y += (hy - f.y) * .2; f.vx = f.vy = 0; f.beat += dt * 1.1; f.open = .74 + .24 * sin(f.beat); continue; }
