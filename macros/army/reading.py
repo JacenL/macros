@@ -198,6 +198,12 @@ def troops_in(text: str) -> int:
     return n
 
 
+def _hints(text: str) -> bool:
+    """A wanted name's letters are in there, even if nothing tells it apart from its neighbours ("titanrecruit")."""
+    letters = "".join(w.lower() for w, _a, _b in _words(text))
+    return any(t in letters for t in ("titan", "medevac", "atlaswalker"))
+
+
 def _kind(text: str) -> str | None:
     """price | odds | rarity | name | None (nothing of a label)."""
     t = text.strip()
@@ -451,15 +457,13 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1:
             if b.y1 - b.y0 >= NAME_H * H:
                 lk.known += troops_in(b.text)
-                letters = "".join(w.lower() for w, _a, _b in _words(b.text))
-                lk.unclear |= (troops_in(b.text) > 0 and any(t in letters for t in ("titan", "medevac", "atlaswalker"))
-                               and not wanted_in(b, W, H))
+                lk.unclear |= troops_in(b.text) > 0 and _hints(b.text) and not wanted_in(b, W, H)
             for n in wanted_in(b, W, H):
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))
                 lk.wanted.append(n)
     for c in lk.columns:                                 # a name that is covered: by its odds and price
-        if any(troops_in(n) for n in c.names) or any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
+        if any(troops_in(n) and not _hints(n) for n in c.names) or any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
             continue
         for o, ox, oy in c.odds:
             who = next((w for p, px, py in c.price if abs(px - ox) < 0.03 and 0 < py - oy < 0.045 and (w := by_facts(o, p))), None)

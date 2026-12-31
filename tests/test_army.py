@@ -1260,3 +1260,8 @@ def test_a_titan_behind_the_green_line_is_bought(play):
 def test_a_read_name_goes_before_odds_and_price():
     lk = R.read([box("Seraph", 0.5, 0.3), box("- 1 in 60M -", 0.5, 0.325), box("$3T", 0.5, 0.35)])
     assert not lk.wanted
+
+
+def test_glued_names_are_told_apart_by_odds_and_price():
+    lk = R.read([box("titanrecruit", 0.5, 0.3), box("- 1 in 60M -", 0.5, 0.325), box("$3T", 0.5, 0.35)])
+    assert [n.troop for n in lk.wanted] == ["titan"] and lk.sure
