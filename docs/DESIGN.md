@@ -33,7 +33,8 @@ is shown as a time, and any bar beside it only supports it.
 - It moves only while the window is in use. Behind Roblox, and in the panel over the game, it stands still and costs nothing.
 - A new theme spreads from the drop that was clicked. Pointing at a machine marks its line under Next to finish, and back.
 - All drawings are our own: no game art, nothing traced or copied from a brand or a show. No characters: a figure
-  drawn in code never looks right (the user had one taken out). Use the things, places and spells of a show instead.
+  drawn in code never looks right (the user had one taken out). Use the things, places and spells of a show instead, as close
+  to the show as we can draw them. Credit *Frieren: Beyond Journey's End* in the README at release (the user's wish).
 - The taste to aim for (the user's wallpaper, a clear indigo night with comets, and their drone gallery): chill, clean, pretty.
 
 ## Colour
