@@ -27,7 +27,7 @@ DEFAULTS: dict = {
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
     "told_s": 7.0,                            # the "You rolled a ...!" message is gone by then
-    "peek_pts": 50,                          # tilt for a name hidden behind the game's buttons: 0.10 of the height
+    "peek_pts": -120,                         # LIVE: a tall troop's name is under the messages at the top: from higher up it is lower
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
@@ -49,7 +49,7 @@ DEFAULTS: dict = {
     "slope_per_pt": 0.00086,                  # (live) how much one point of drag tilts their line
     "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
     "zoom_out": [0.1] * 10 + [0.05],          # then O in these steps. After 11 of 0.1 all names showed, after 12 none (live)
-    "board_y": 0.31,                          # the boards this far down: a tall troop's name is then just under the banners (live)
+    "board_y": 0.28,                          # the boards this far down: from high up, tall troops' names come below the messages (live)
     "board_tol": 0.02,
     "board_far": 0.08,                        # further off than this and it doesn't start
     "y_per_pt": 0.0008,                       # (0.0007-0.0008 live) how far a point of drag moves the boards; measured again each time
