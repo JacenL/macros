@@ -1098,3 +1098,57 @@ def test_the_sharper_read_finds_the_name(play, monkeypatch):
     monkeypatch.setattr(G.dialogs, "purchase_window", lambda *a, **k: None)
     run()
     assert w.got == ["Titan"]
+
+
+def test_a_name_glued_to_its_version_in_small_letters_is_wanted():
+    assert [(n.troop, n.variant) for n in R.wanted_in(box("Goldtitan", 0.5, 0.3))] == [("titan", "Gold")]
+    assert [n.troop for n in R.wanted_in(box("rainbowmedevac", 0.5, 0.3))] == ["medevac"]
+
+
+def _garbled(w, looks, *, extra=None):
+    """The Gold Titan reads "GolaT" for the first looks from the button."""
+    real, seen = w.text, []
+
+    def text():
+        out = real()
+        if any(t.text == "Gold Titan" for t in out) and w.near_button():
+            seen.append(1)
+            if len(seen) <= looks:
+                return [box("GolaT", t.cx, t.cy) if t.text == "Gold Titan" else t for t in out]
+            if extra:
+                return extra(len(seen), out)
+        return out
+    w.text = text
+
+
+def test_a_badly_read_name_at_the_start_is_looked_at_again_too(play):
+    b, w = play([FILLER[:3]])(0)
+    w.troops = ["Orbital Uplink", "Gold Titan", "Seraph"]
+    _garbled(w, 4)
+    for _ in range(6):
+        if b.ctl.stopped.is_set():
+            break
+        b.step()
+    assert w.got == ["Gold Titan"]
+
+
+def test_a_look_that_may_not_be_the_game_ends_nothing(play):
+    b, w = play([FILLER[:3]])(0)
+    w.troops = ["Orbital Uplink", "Titan", "Seraph"]
+    real, n = w.text, []
+
+    def text():
+        n.append(1)
+        return [t for t in real() if len(n) > 2 or t.text not in ("Rebirth", "AUTO: OFF", "FIGHT", "Roll Troops")]
+    w.text = text
+    assert b.game.look().marks < R.SURE_MARKS
+    assert [x.troop for x in b.game.read_names()[0]] == ["titan"]
+
+
+def test_a_wanted_name_first_seen_late_gets_its_second_look(play):
+    b, w = play([FILLER[:3]])(0)
+    w.troops = ["Orbital Uplink", "Gold Titan", "Seraph"]
+    # no price, odds or rarity over it: only a second look can confirm it
+    _garbled(w, 12, extra=lambda k, out: [t for t in out if t.text not in ("Divine", "1 in 750K", "$4.5Qa") or abs(t.cx - 0.5) > 0.05])
+    b.cfg["names_wait_s"] = 1.15                      # (looks take 0.1 s: the name shows as this ends)
+    assert [x.troop for x in b.game.read_names()[0]] == ["titan"]

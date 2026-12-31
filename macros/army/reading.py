@@ -86,6 +86,10 @@ def _is_troop(words, i: int):
         got = _is_troop(rest, 0) if cut >= 3 else None
         if got:
             return got[0], got[1], cut
+    # ...or none ("Goldtitan")
+    for troop in ("titan", "medevac"):
+        if w.endswith(troop) and len(w) >= len(troop) + 3:
+            return troop, 1, len(w) - len(troop)
     return None
 
 

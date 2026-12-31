@@ -133,10 +133,10 @@ class Bot(BaseBot):
 
     def _see(self, rolled: bool = False):
         g = self.game
-        if not rolled and not g.rolls:           # nothing rolled in this run: one look is enough
+        if not rolled and not g.rolls:           # nothing rolled in this run: the stands may well be empty
             lk = g.look()
-            sure = [w for i, w in enumerate(lk.wanted) if i in lk.sure]
-            self.left = g.targets(sure, stands(lk)) if lk.marks >= SURE_MARKS else []
+            up = lk.wanted or any(c.kinds & {"price", "odds", "rarity"} for c in lk.columns)
+            self.left = g.read_names()[0] if up else []
             return
         try:
             self.left, read = g.read_names()

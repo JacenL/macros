@@ -282,9 +282,12 @@ class Game:
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
             return sum(R.troops_in(n) for c in lk.columns for n in c.names) >= 3 and not covered(lk)
 
-        def covered(lk) -> bool:                         # high up, by the game's own lines: a price and no real name
-            return any(c.y < 0.26 and c.kinds & {"price", "odds", "rarity"} and not any(R.troops_in(n) for n in c.names)
-                       for c in lk.columns)
+        def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
+            return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
+                    and not any(R.troops_in(n) for n in c.names)]
+
+        def named(lk, x) -> bool:
+            return any(abs(c.x - x) < 0.05 and any(R.troops_in(n) for n in c.names) for c in lk.columns)
 
         def same(a, b) -> bool:
             return a.troop == b.troop and abs(a.x - b.x) < 0.08
@@ -314,6 +317,7 @@ class Game:
             if not done and (lk.columns or lk.wanted) and lk.frame.img is not None:      # in doubt: once more, sharper
                 near = R.read(lk.frame.ocr(NAMES), lk.frame.W, lk.frame.H)
                 done = clear(near) and not covered(lk)
+            done = done and lk.marks >= R.SURE_MARKS     # (else nothing of it was taken)
             take(*((lk,) if near is lk else (lk, near)))
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
@@ -329,12 +333,12 @@ class Game:
                     raise NeedRecovery("no troops came up")
             elif peeked:                                 # two looks from there
                 looks_up += 1
-                if looks_up >= 2:
+                if looks_up >= (3 if maybe else 2):
                     break
-            elif now - first >= self.cfg["names_wait_s"]:
+            elif now - first >= self.cfg["names_wait_s"] + (1.0 if maybe else 0.0):      # (a wanted name just seen: confirm it)
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
                 # (not when all three labels show and two names have run together: nothing is hidden then)
-                hidden = covered(lk) and covered(near) or len(up) < 3 and (
+                hidden = any(not named(near, c.x) for c in covered(lk)) or len(up) < 3 and (
                     len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns))
                 if not hidden or not self.cfg["peek_pts"]:
                     break
