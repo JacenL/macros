@@ -5,4 +5,4 @@
 #   ./run.sh --dry-run    100 lever pulls, never buys
 #   ./run.sh --once       one delivery of each food, then exit
 cd "$(dirname "$0")" || exit 1
-exec ./.venv/bin/python -m sandwich_bot.bot "$@"
+exec ./.venv/bin/python -m macros.sandwich.bot "$@"

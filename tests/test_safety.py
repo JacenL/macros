@@ -1,12 +1,15 @@
 """Safety gates: run the real Game logic on fixture frames with a dry input layer."""
 import pytest
 
-from sandwich_bot import config, game as game_mod
-from sandwich_bot.config import FOODS
-from sandwich_bot.game import Game, NeedRecovery
-from sandwich_bot.inputs import FORBIDDEN_KEYCODES, KEY, Controller, Inputs, Paused, Stopped
-from sandwich_bot.roblox import blocking_dialog as _real_blocking_dialog   # (before conftest stubs it)
-from sandwich_bot.scheduler import Scheduler
+from macros.sandwich import config, game as game_mod
+from macros.sandwich.config import FOODS
+from macros.sandwich.game import Game, NeedRecovery
+from macros.inputs import FORBIDDEN_KEYCODES, KEY, Controller, Inputs, Paused, Stopped
+from macros.roblox import blocking_dialog as _real_blocking_dialog   # (before conftest stubs it)
+from macros.sandwich.scheduler import Scheduler
+from macros.registry import MACROS
+
+ALLOW = MACROS["sandwicher"].allow
 
 CFG = config.load()
 SCREEN = (1512.0, 982.0)
@@ -16,7 +19,7 @@ SCREEN = (1512.0, 982.0)
 def g(tmp_path, monkeypatch):
     monkeypatch.setattr(game_mod, "notify", lambda *a, **k: None)
     ctl = Controller()
-    inp = Inputs(ctl, SCREEN, CFG["screen"]["no_click"], dry=True)
+    inp = Inputs(ctl, SCREEN, CFG["screen"]["no_click"], allow=ALLOW, dry=True)
     sched = Scheduler(str(tmp_path / "state.json"))
     gm = Game(CFG, inp, ctl, sched, {})
     gm.ensure_focus = lambda: None
@@ -40,29 +43,29 @@ def e_presses(gm):
 
 def test_no_forbidden_keys_mapped():
     assert not set(KEY.values()) & FORBIDDEN_KEYCODES
-    inp = Inputs(Controller(), SCREEN, [], dry=True)
+    inp = Inputs(Controller(), SCREEN, [], allow=ALLOW, dry=True)
     for code in FORBIDDEN_KEYCODES:
         with pytest.raises(ValueError):
             inp._key(code, True)
 
 
 def test_no_click_areas_refused():
-    inp = Inputs(Controller(), SCREEN, CFG["screen"]["no_click"], dry=True)
+    inp = Inputs(Controller(), SCREEN, CFG["screen"]["no_click"], allow=ALLOW, dry=True)
     for nx, ny in [(0.94, 0.38), (0.94, 0.65), (0.50, 0.95), (0.05, 0.05)]:   # Robux buttons, 2X, Trash, menu
         with pytest.raises(ValueError):
-            inp.click_norm(nx, ny)
-    inp.click_norm(0.65, 0.075)  # Home button is allowed
+            inp.click_norm(nx, ny, what="start part")
+    inp.click_norm(0.65, 0.075, what="Home button")  # Home button is allowed
     assert any(p[0] == "down" for p in inp.posted)
 
 
 def test_pause_and_stop_block_output():
     ctl = Controller()
-    inp = Inputs(ctl, SCREEN, [], dry=True)
+    inp = Inputs(ctl, SCREEN, [], allow=ALLOW, dry=True)
     ctl.pause("test")
     with pytest.raises(Paused):
-        inp.tap("e")
+        inp.press_prompt("Pull Lever")
     ctl.resume()
-    inp.tap("e")
+    inp.press_prompt("Pull Lever")
     ctl.stop("test")
     with pytest.raises(Stopped):
         inp.hold(["w"], 0.1)
@@ -180,7 +183,7 @@ def test_home_skips_the_teleport_when_nothing_moved(g, frame):
     g._home_post, g._home_moves = g.inp.last_post, g.inp.moves
     g.home()
     assert g.inp.posted == []                      # no Home click, no camera turn
-    g.inp.tap("e", 0.0)                            # pulling the lever or buying moves nobody
+    g.inp.press_prompt("Pull Lever", 0.0)                            # pulling the lever or buying moves nobody
     g.home()
     assert all(e[0] == "key" and e[1] == KEY["e"] for e in g.inp.posted)
     clicks = []
@@ -199,7 +202,7 @@ def test_home_trusts_a_tracked_camera_when_food_hides_the_plate(g, frame):
     g._plate_x = lambda fr: None                   # hidden by the food in hand
     g._yaw_drag = 0
     g._home_post, g._home_moves = g.inp.last_post, g.inp.moves
-    g.inp.tap("e", 0.0)                            # bought
+    g.inp.press_prompt("Pull Lever", 0.0)                            # bought
     g.home()
     g.yaw_drag(120)
     g.home()
@@ -208,25 +211,25 @@ def test_home_trusts_a_tracked_camera_when_food_hides_the_plate(g, frame):
     # a click (the floor button, say) moves the character: Home is clicked again
     clicks = []
     g.inp.click_norm = lambda *a, **k: clicks.append(a)
-    g.inp.click(g.inp.Wp * 0.5, g.inp.Hp * 0.5)
+    g.inp.click(g.inp.Wp * 0.5, g.inp.Hp * 0.5, what="start part")
     g.home()
     assert clicks
 
 
 def test_only_movement_keys_and_clicks_count_as_moves(g):
     m0 = g.inp.moves
-    g.inp.tap("e", 0.0)
+    g.inp.press_prompt("Pull Lever", 0.0)
     g.inp.right_drag(50, 0)
     g.inp.hold(["right"], 0.0)                     # turns the camera only
     assert g.inp.moves == m0
     g.inp.hold(["w", "d"], 0.0)
-    g.inp.click(g.inp.Wp * 0.5, g.inp.Hp * 0.5)
+    g.inp.click(g.inp.Wp * 0.5, g.inp.Hp * 0.5, what="start part")
     assert g.inp.moves == m0 + 3
 
 
 def test_quick_lever_check_matches_only_the_same_prompt(frame):
-    from sandwich_bot import vision as V
-    from sandwich_bot.capture import Frame
+    from macros.sandwich import vision as V
+    from macros.capture import Frame
     a = frame("rasp_home_label_raspberry")
     p = V.find_prompt(a)
     assert p and p.action == "Pull Lever"
@@ -263,7 +266,7 @@ def test_purchase_text_in_another_app_is_never_acted_on(g, frame, tmp_path):
     """While Roblox opens, the screen can show a browser or editor mentioning
     'purchase' or 'Buy': no click, no saved screenshot, and the bot is told
     Roblox is not in front."""
-    from sandwich_bot.inputs import NotFocused
+    from macros.inputs import NotFocused
     g.debug_dir = str(tmp_path)
     fr = _not_roblox(frame("robux_window"))
     with pytest.raises(NotFocused):
@@ -278,7 +281,7 @@ def test_purchase_text_in_another_app_is_never_acted_on(g, frame, tmp_path):
 
 def test_only_roblox_frames_are_saved(g, frame, tmp_path):
     import numpy as np
-    from sandwich_bot.capture import Frame
+    from macros.capture import Frame
     g.debug_dir = str(tmp_path)
     g.save_debug(Frame(np.full((1964, 3024, 3), 200, np.uint8)), "desktop")   # no Roblox top bar
     assert list(tmp_path.iterdir()) == []
@@ -317,7 +320,7 @@ def test_rejoin_is_capped_per_hour(g, monkeypatch):
 def test_a_dialog_over_the_game_is_waited_for_not_fought(g, monkeypatch):
     """A system dialog (e.g. macOS re-confirming screen recording) covers the lever:
     the bot must stop acting and wait, never retry Home over and over."""
-    from sandwich_bot.game import ScreenBlocked
+    from macros.sandwich.game import ScreenBlocked
     monkeypatch.setattr(game_mod.roblox, "blocking_dialog", lambda *a, **k: "UserNotificationCenter")
     g._blocked_checked = 0.0
     with pytest.raises(ScreenBlocked):
@@ -325,7 +328,7 @@ def test_a_dialog_over_the_game_is_waited_for_not_fought(g, monkeypatch):
 
 
 def test_blocking_dialog_finds_only_central_foreign_windows(monkeypatch):
-    from sandwich_bot import roblox as R
+    from macros import roblox as R
     wins = [
         {"kCGWindowOwnerName": "Window Server", "kCGWindowLayer": 24, "kCGWindowAlpha": 1.0,
          "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 1512, "Height": 33}},
@@ -353,7 +356,7 @@ def test_blocking_dialog_finds_only_central_foreign_windows(monkeypatch):
 def test_no_recovery_or_rejoin_under_a_dialog(g, monkeypatch):
     """Under a system dialog the game cannot be seen (nor its Reconnect button):
     recovering -- or quitting Roblox to rejoin -- would be blind."""
-    from sandwich_bot.game import ScreenBlocked
+    from macros.sandwich.game import ScreenBlocked
     quits = []
     monkeypatch.setattr(game_mod.roblox, "blocking_dialog", lambda *a, **k: "UserNotificationCenter")
     monkeypatch.setattr(game_mod.roblox, "quit_app", lambda: quits.append(1))
@@ -370,7 +373,7 @@ def test_the_lever_prompt_tells_where_a_hidden_plate_is(g, frame, monkeypatch, n
     """Food in hand hides the plate at Home. The 'Pull Lever' prompt then tells
     where it is (live, every restart with food in hand left the camera unsquared:
     no route could be used, and the food went by sight or nowhere)."""
-    from sandwich_bot import vision as V
+    from macros.sandwich import vision as V
     monkeypatch.setattr(V, "find_collect", lambda f: None)
     monkeypatch.setattr(V, "read_label", lambda f: None)
     x = g._plate_x(frame(name))
@@ -388,10 +391,60 @@ def test_an_empty_board_takes_the_kiwi_when_its_glow_is_hidden(g, frame):
     not (the food in hand hides it), and the prompt's own screen says PLACE FOOD
     -- which only boards say. Live, the bot passed an empty board by for want of
     the glow. Other food still needs the glow."""
-    from sandwich_bot import vision as V
-    from sandwich_bot.config import FOODS
+    from macros.sandwich import vision as V
+    from macros.sandwich.config import FOODS
     f = frame("kiwi_insert_prompt")
     p = V.find_prompt(f)
     assert p.action == "Insert" and not V.glow_at(f, g.cfg, p.x, p.y)
     assert g._takes_food(f, p, FOODS["kiwi"])
     assert not g._takes_food(f, p, FOODS["strudel"])
+
+
+# --------------------------------------------------------------- the allow list
+@pytest.mark.parametrize("macro", sorted(MACROS))
+def test_only_listed_keys_prompts_and_clicks_are_sent(macro):
+    allow = MACROS[macro].allow
+    assert "e" not in allow.keys and allow.masked <= allow.clicks
+    inp = Inputs(Controller(), SCREEN, [], allow=allow, dry=True)
+    for key in KEY:
+        if key in allow.keys:
+            inp.tap(key, 0.0)
+            continue
+        n = len(inp.posted)
+        for send in (lambda: inp.tap(key, 0.0), lambda: inp.hold([key], 0.0),
+                     lambda: inp.keys_down([key]).__enter__(), lambda: inp._key(KEY[key], True)):
+            with pytest.raises(ValueError):
+                send()
+        assert not [p for p in inp.posted[n:] if p[2]]                # nothing went down
+    for prompt in ("Finish Food", "Sandwich Info", "Auto Roll", "", "pull lever"):
+        with pytest.raises(ValueError):
+            inp.press_prompt(prompt, 0.0)
+    for what in ("Buy", "Shop", "Skip", ""):
+        with pytest.raises(ValueError):
+            inp.click_norm(0.5, 0.5, what=what)
+    if not allow.scroll:
+        with pytest.raises(ValueError):
+            inp.scroll(1)
+
+
+def test_e_is_refused_again_right_after_a_prompt():
+    ctl = Controller()
+    inp = Inputs(ctl, SCREEN, [], allow=ALLOW, dry=True)
+    inp.press_prompt("Insert", 0.0)
+    assert [p for p in inp.posted if p == ("key", KEY["e"], True)]
+    with pytest.raises(ValueError):
+        inp.tap("e", 0.0)
+    ctl.pause("test")
+    with pytest.raises(Paused):
+        inp.press_prompt("Insert", 0.0)
+    ctl.resume()
+    with pytest.raises(ValueError):                                   # nor after a press that was cut short
+        inp.tap("e", 0.0)
+
+
+def test_only_trash_may_be_clicked_inside_a_no_click_area():
+    inp = Inputs(Controller(), SCREEN, CFG["screen"]["no_click"], allow=ALLOW, dry=True)
+    for what in ALLOW.clicks - {"Trash"}:
+        with pytest.raises(ValueError):
+            inp.click_norm(0.50, 0.95, what=what)
+    inp.click_norm(0.50, 0.95, what="Trash")

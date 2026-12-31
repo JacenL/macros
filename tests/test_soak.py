@@ -4,8 +4,8 @@ anything that keeps a little per call adds up (live: the OCR kept every image,
 runs well past the warm-up; the footprint must stay flat."""
 import pytest
 
-from sandwich_bot import roblox, sysmon
-from sandwich_bot.ocr import ocr
+from macros import roblox, sysmon
+from macros.ocr import ocr
 
 
 def _fixture(frame, name):
@@ -56,7 +56,7 @@ def test_memory_readings_work():
 @pytest.mark.parametrize("w,h", [(3024, 1964)])
 def test_capture_sized_images_convert_without_keeping_them(w, h):
     """The OCR's image conversion alone, at full screen size."""
-    from sandwich_bot.ocr import _to_cgimage
+    from macros.ocr import _to_cgimage
     import numpy as np
     img = np.zeros((h, w, 3), np.uint8)
     for _ in range(5):

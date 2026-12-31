@@ -95,7 +95,7 @@
       else sub = `Roblox is open. Press Start or <kbd>${hk("toggle")}</kbd>; the bot takes over after a short countdown.`;
       if (missing.length) acts.push(`<button class="btn primary" data-action="setup"><i>${ICON.sparkle}</i>Continue setup</button>`);
       else {
-        if (!S.roblox.running) acts.push(`<button class="btn" data-action="${S.settings && S.settings.server_link ? "join" : "open-roblox"}">${ICON.gamepad}${S.robloxInstalled === false ? "Get Roblox" : (S.settings && S.settings.server_link ? "Join my server" : "Open Roblox")}</button>`);
+        if (!S.roblox.running) acts.push(`<button class="btn" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">${ICON.gamepad}${S.robloxInstalled === false ? "Get Roblox" : (SW.mine().server_link ? "Join my server" : "Open Roblox")}</button>`);
         acts.push(`<button class="btn" data-action="test-once">${ICON.flask}Test run</button>`);
       }
     } else if (ph === "countdown") {
@@ -117,7 +117,7 @@
     } else if (ph === "paused") {
       chipT = "Paused"; title = "Paused";
       const r = b.pause_reason || "";
-      sub = (/mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard. " : /from Sandwicher|hotkey/i.test(r) ? "You paused it. " :
+      sub = (/mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard. " : /from the app|hotkey/i.test(r) ? "You paused it. " :
         r ? `${SW.esc(r)}. ` : "") + `Resume with <kbd>${hk("toggle")}</kbd> or the button.`;
       acts.push(`<button class="btn primary" data-action="resume">${ICON.play}Resume</button>`, `<button class="btn danger" data-action="stop">${ICON.stop}Stop</button>`);
     } else if (ph === "stopping") {
@@ -341,7 +341,7 @@
       case "notify": return { ic: ICON.bell, cls: "warn", text: e.text || "", sub: "" };
       case "error": return { ic: ICON.alert, cls: "bad", text: e.text || "Error", sub: "" };
       case "crash": return { ic: ICON.alert, cls: "bad", text: "The bot quit unexpectedly", sub: e.text || "" };
-      case "paused": return { ic: ICON.pause, cls: "warn", text: "Paused", sub: /mouse|keyboard/i.test(e.text || "") ? "you used the mouse or keyboard" : /from Sandwicher|hotkey/i.test(e.text || "") ? "by you" : (e.text || "") };
+      case "paused": return { ic: ICON.pause, cls: "warn", text: "Paused", sub: /mouse|keyboard/i.test(e.text || "") ? "you used the mouse or keyboard" : /from the app|hotkey/i.test(e.text || "") ? "by you" : (e.text || "") };
       case "resumed": return { ic: ICON.play, cls: "good", text: "Resumed", sub: "" };
       case "session": return { ic: /stop|finish/i.test(e.text) ? ICON.stop : ICON.play, cls: "info", text: e.text, sub: "" };
       default: return { ic: ICON.info, cls: "", text: e.text || e.kind, sub: "" };
@@ -411,10 +411,10 @@
     rows.push(miss.length ? checkRow(false, `${3 - miss.length} of 3 permissions allowed`, `Missing: ${miss.map((k) => PERM[k].name).join(", ")}`,
       `<button class="btn sm" data-action="setup">Fix</button>`) : checkRow(true, "Permissions allowed", "Screen Recording, Accessibility, Input Monitoring"));
     if (S.robloxInstalled === false) rows.push(checkRow("bad", "Roblox is not installed", "", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`));
-    else if (!S.roblox.running) rows.push(checkRow(false, "Roblox is not open", S.settings && S.settings.server_link ? "Start opens your private server if needed." : "Open it and join your plot.",
-      `<button class="btn sm" data-action="${S.settings && S.settings.server_link ? "join" : "open-roblox"}">Open</button>`));
+    else if (!S.roblox.running) rows.push(checkRow(false, "Roblox is not open", SW.mine().server_link ? "Start opens your private server if needed." : "Open it and join your plot.",
+      `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open</button>`));
     else rows.push(checkRow(true, "Roblox is open", S.roblox.fullscreen === false ? "In a window: it is switched to full screen when the bot starts." : S.roblox.fullscreen ? "In full screen." : ""));
-    rows.push(S.settings && S.settings.server_link ? checkRow(true, "Private server link saved", "Used to rejoin after a disconnect.")
+    rows.push(SW.mine().server_link ? checkRow(true, "Private server link saved", "Used to rejoin after a disconnect.")
       : checkRow(false, "No private server link", "After a disconnect it would join a public server.", `<button class="btn sm" data-goto="settings">Add</button>`));
     rows.push(S.tapOk ? checkRow(true, "Hotkeys ready", `<kbd>${hk("toggle")}</kbd> start / pause · <kbd>${hk("stop")}</kbd> stop`)
       : checkRow(false, "Hotkeys need Input Monitoring", "Allow it in the setup window."));
@@ -440,7 +440,7 @@
     rr.push(S.robloxInstalled === false ? checkRow("bad", "Roblox is not installed", "Install it from roblox.com first.", `<button class="btn sm" data-action="open-roblox">Get Roblox</button>`)
       : checkRow(true, "Roblox is installed", ""));
     rr.push(S.roblox.running ? checkRow(true, "Roblox is open", "Join My Giant Sandwich and stand on your own plot.")
-      : checkRow(false, "Roblox is not open", "Open it and join My Giant Sandwich.", `<button class="btn sm" data-action="${S.settings && S.settings.server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
+      : checkRow(false, "Roblox is not open", "Open it and join My Giant Sandwich.", `<button class="btn sm" data-action="${SW.mine().server_link ? "join" : "open-roblox"}">Open Roblox</button>`));
     rr.push(checkRow(true, "Full screen: automatic", "If Roblox is in a window, the bot switches it to full screen."));
     rr.push(checkRow(true, "Camera: Classic", "Roblox Settings → Camera Mode → Classic. The bot sets the zoom and angle itself."));
     const rh = rr.join("");
@@ -486,9 +486,9 @@
     $$("[data-set]").forEach((b) => b.classList.toggle("on", !!getSetting(b.dataset.set)));
     $("#cd-range").value = S.settings.countdown_s;
     set($("#cd-val"), `${S.settings.countdown_s} s`);
-    if (document.activeElement !== $("#server-link")) $("#server-link").value = S.settings.server_link || "";
-    if (document.activeElement !== $("#setup-link")) $("#setup-link").value = S.settings.server_link || "";
-    const cb = S.settings.collect_below;
+    if (document.activeElement !== $("#server-link")) $("#server-link").value = SW.mine().server_link || "";
+    if (document.activeElement !== $("#setup-link")) $("#setup-link").value = SW.mine().server_link || "";
+    const cb = SW.mine().collect_below;
     $$("#collect-seg button").forEach((b) => b.classList.toggle("active", Number(b.dataset.v) === cb));
     set($("#key-state"), S.settings.rescue.has_key ? "A key is saved (hidden)." : "No key saved: Claude help stays off.");
     $$("[data-hk-rec]").forEach((b) => { if (!b.classList.contains("rec")) set(b, hk(b.dataset.hkRec)); });
@@ -640,7 +640,7 @@
   function saveLink(v) {
     v = (v || "").trim();
     if (v && !/^https:\/\/(www\.)?roblox\.com\/share\?/.test(v)) { toast("That doesn't look like a Roblox share link (https://www.roblox.com/share?code=…).", "warn"); return; }
-    SW.post("settings", { patch: { server_link: v } });
+    SW.post("settings", { patch: SW.minePatch({ server_link: v }) });
     toast(v ? "Private server link saved." : "Private server link removed.", "ok");
   }
 
@@ -672,7 +672,7 @@
       const po = e.target.closest("[data-perm-open]");
       if (po) { SW.post("perm", { action: "open", which: po.dataset.permOpen }); return; }
       const sg = e.target.closest("#collect-seg button");
-      if (sg) { saveSetting("collect_below", Number(sg.dataset.v)); $$("#collect-seg button").forEach((b) => b.classList.toggle("active", b === sg)); return; }
+      if (sg) { SW.post("settings", { patch: SW.minePatch({ collect_below: Number(sg.dataset.v) }) }); $$("#collect-seg button").forEach((b) => b.classList.toggle("active", b === sg)); return; }
       const lv = e.target.closest("#log-lvl button");
       if (lv) { logLvl = lv.dataset.l; $$("#log-lvl button").forEach((b) => b.classList.toggle("active", b === lv)); renderLogs(); return; }
       const tab = e.target.closest(".tab");
@@ -696,7 +696,7 @@
     $("#server-link").addEventListener("keydown", (e) => { if (e.key === "Enter") saveLink(e.target.value); });
     $("#setup-next").addEventListener("click", () => {
       if (step === STEPS - 1) { closeSetup(); SW.post("onboarded"); go("dashboard"); return; }
-      if (step === 2 && $("#setup-link").value.trim() !== ((S.settings && S.settings.server_link) || "")) saveLink($("#setup-link").value);
+      if (step === 2 && $("#setup-link").value.trim() !== (SW.mine().server_link || "")) saveLink($("#setup-link").value);
       step += 1; showStep(step, false);
     });
     $("#setup-back").addEventListener("click", () => { if (step > 0) { step -= 1; showStep(step, true); } });
@@ -756,6 +756,6 @@
   setInterval(refreshAgo, 30000);
   SW.post("ready");
   if (!window.webkit) {                              // opened in a plain browser: demo data
-    setTimeout(() => SW.recv({ kind: "init", data: { version: "1.0.0", settings: { onboarded: true, hotkeys: {}, countdown_s: 3, auto_pause: true, overlay: { enabled: true }, notifications: true, sounds: true, server_link: "", collect_below: 1e15, rescue: { enabled: false, has_key: false }, auto_restart: true, verbose: false }, perms: { screen: true, accessibility: true, input: true }, roblox: { running: true, fullscreen: true }, bot: { phase: "idle" }, status: {}, state: {}, logs: [], timeline: [], hotkeys: { toggle: "⌃⌥P", stop: "⌃⌥Q" }, robloxInstalled: true, tapOk: true, screen: { ok: true } } }), 50);
+    setTimeout(() => SW.recv({ kind: "init", data: { version: "1.0.0", settings: { onboarded: true, hotkeys: {}, countdown_s: 3, auto_pause: true, overlay: { enabled: true }, notifications: true, sounds: true, macro: "sandwicher", macros: { sandwicher: { server_link: "", collect_below: 1e15 } }, rescue: { enabled: false, has_key: false }, auto_restart: true, verbose: false }, perms: { screen: true, accessibility: true, input: true }, roblox: { running: true, fullscreen: true }, bot: { phase: "idle" }, status: {}, state: {}, logs: [], timeline: [], hotkeys: { toggle: "⌃⌥P", stop: "⌃⌥Q" }, robloxInstalled: true, tapOk: true, screen: { ok: true } } }), 50);
   }
 })();

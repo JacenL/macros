@@ -8,12 +8,14 @@ import time
 import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import screen_points  # noqa: E402
-from sandwich_bot.game import Game  # noqa: E402
-from sandwich_bot.inputs import Controller, Inputs  # noqa: E402
-from sandwich_bot.scheduler import Scheduler  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import config  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import screen_points  # noqa: E402
+from macros.sandwich.game import Game  # noqa: E402
+from macros.inputs import Controller, Inputs  # noqa: E402
+from macros.registry import MACROS  # noqa: E402
+from macros.sandwich.scheduler import Scheduler  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "debug", "probe_ins")
@@ -21,9 +23,9 @@ os.makedirs(OUT, exist_ok=True)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 cfg = config.load()
 ctl = Controller()
-inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"])
+inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=MACROS["sandwicher"].allow)
 inp.focus_check = roblox.frontmost_is_roblox
-sched = Scheduler(os.path.join(ROOT, "state.json"))
+sched = Scheduler(os.path.join(config.DATA, "state.json"))
 g = Game(cfg, inp, ctl, sched, config.load_env())
 machine, k = (sys.argv[1], int(sys.argv[2])) if len(sys.argv) > 2 else ("pan", 0)
 

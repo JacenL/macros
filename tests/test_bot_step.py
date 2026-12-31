@@ -3,9 +3,10 @@ import types
 
 import pytest
 
-from sandwich_bot import bot as B
-from sandwich_bot import config
-from sandwich_bot.scheduler import Scheduler
+from macros import runner as R
+from macros.sandwich import bot as B
+from macros.sandwich import config
+from macros.sandwich.scheduler import Scheduler
 
 NOW = 100_000.0
 
@@ -199,7 +200,7 @@ def test_the_other_row_is_read_before_trashing_for_it(b):
 
 # ------------------------------------------------------------ runaway guards
 def test_runaway_guard_slows_then_stops_a_fast_loop():
-    g = B.RunawayGuard()
+    g = R.RunawayGuard()
     t, actions = 0.0, []
     for _ in range(5 * 20):                      # a step every second, over and over
         t += 1.0
@@ -210,7 +211,7 @@ def test_runaway_guard_slows_then_stops_a_fast_loop():
 
 
 def test_runaway_guard_ignores_normal_steps():
-    g = B.RunawayGuard()
+    g = R.RunawayGuard()
     t = 0.0
     for _ in range(500):                         # a trip or a wait: several seconds each
         t += 4.0
@@ -218,7 +219,7 @@ def test_runaway_guard_ignores_normal_steps():
 
 
 def test_runaway_guard_calms_down():
-    g = B.RunawayGuard()
+    g = R.RunawayGuard()
     t = 0.0
     for _ in range(20):
         t += 0.5
@@ -230,8 +231,8 @@ def test_runaway_guard_calms_down():
 
 
 def test_recovery_gives_up_after_15_failures_in_a_row(b, monkeypatch):
-    from sandwich_bot.game import NeedRecovery
-    from sandwich_bot.inputs import Controller
+    from macros.sandwich.game import NeedRecovery
+    from macros.inputs import Controller
     b.ctl = Controller()
     b.inp = types.SimpleNamespace(release_all=lambda: None)
     b.rescue = types.SimpleNamespace(available=False)
@@ -239,6 +240,7 @@ def test_recovery_gives_up_after_15_failures_in_a_row(b, monkeypatch):
     b.exit_code = B.EXIT_OK
     b._nap = lambda s: None
     monkeypatch.setattr(B, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(R, "notify", lambda *a, **k: None)
     monkeypatch.setattr(B.roblox, "screen_locked", lambda: False)
 
     def fail(why):
@@ -248,7 +250,7 @@ def test_recovery_gives_up_after_15_failures_in_a_row(b, monkeypatch):
     while not b.ctl.stopped.is_set() and tries < 50:
         tries += 1
         b._safe_recover("lost")
-    assert tries == 15 and b.exit_code == B.EXIT_STUCK
+    assert tries == 15 and b.exit_code == R.EXIT_STUCK
 
 
 # ------------------------------------------------------------ a system dialog
@@ -257,7 +259,7 @@ def test_answering_a_dialog_does_not_pause_the_bot():
     it. Reaching for the dialog and clicking it is not the user taking over; keys
     and clicks elsewhere still are."""
     import Quartz
-    from sandwich_bot.inputs import Controller, InputMonitor
+    from macros.inputs import Controller, InputMonitor
     m = InputMonitor(Controller(), types.SimpleNamespace(last_post=0.0))
     move, click, key = Quartz.kCGEventMouseMoved, Quartz.kCGEventLeftMouseDown, Quartz.kCGEventKeyDown
     assert not m.answering_dialog(move, (700, 300))          # no dialog: everything counts
@@ -274,13 +276,14 @@ def test_answering_a_dialog_does_not_pause_the_bot():
 
 
 def test_dialog_wait_tells_the_monitor_and_leaves_a_paused_user_alone(b, monkeypatch):
-    from sandwich_bot.inputs import Controller, InputMonitor
+    from macros.inputs import Controller, InputMonitor
     b.ctl = Controller()
     b.inp = types.SimpleNamespace(release_all=lambda: None, last_post=0.0)
     b.monitor = InputMonitor(b.ctl, b.inp)
     b.status = types.SimpleNamespace(set=lambda **k: None, activity=lambda *a, **k: None)
     b.game.invalidate_home = lambda: None
     monkeypatch.setattr(B, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(R, "notify", lambda *a, **k: None)
     monkeypatch.setattr(B.time, "sleep", lambda s: None)
     seen, focused = [], []
     answers = iter([("UserNotificationCenter", (626, 169, 260, 364))] * 2 + [None])

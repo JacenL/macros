@@ -3,34 +3,20 @@
 Screen positions are *normalised* (0..1 of the full screen) so they do not
 depend on the capture resolution. Values measured from the user's recordings
 (3024x1964 fullscreen Roblox, Classic camera). Anything here can be overridden
-by a ``config.json`` file in the project root (same keys, nested dicts merge).
+by a ``config.json`` file in Sandwicher's data folder (same keys, nested dicts merge).
 """
 from __future__ import annotations
 
 import copy
 import json
 import os
-import sys
 from dataclasses import dataclass
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_NAME = "Sandwicher"
-FROZEN = bool(getattr(sys, "frozen", False))     # running inside the packaged Sandwicher.app
+from .. import paths
 
 
-def _data_dir() -> str:
-    """Where state.json, settings, logs and debug frames live: $SANDWICHER_HOME, else
-    ~/Library/Application Support/Sandwicher for the packaged app, else the project
-    folder (running from source)."""
-    d = os.environ.get("SANDWICHER_HOME")
-    if d:
-        return os.path.abspath(os.path.expanduser(d))
-    if FROZEN:
-        return os.path.join(os.path.expanduser("~/Library/Application Support"), APP_NAME)
-    return ROOT
 
-
-DATA = _data_dir()
+DATA = paths.macro_dir("sandwicher")          # state.json, logs/, debug/, config.json
 
 
 @dataclass(frozen=True)
@@ -163,26 +149,6 @@ def load(path: str | None = None) -> dict:
 
 
 def load_env() -> dict[str, str]:
-    """Secrets and links, without exporting them globally: KEY=VALUE pairs from
-    .env in the data folder, then the Sandwicher app's settings (server link,
-    Claude API key), then the process environment."""
-    env: dict[str, str] = {}
-    p = os.path.join(DATA, ".env")
-    if os.path.exists(p):
-        with open(p) as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                env[k.strip()] = v.strip().strip('"').strip("'")
-    from . import settings
-    st = settings.load()
-    if st.get("server_link"):
-        env["ROBLOX_SERVER_LINK"] = st["server_link"]
-    if st["rescue"].get("api_key"):
-        env["ANTHROPIC_API_KEY"] = st["rescue"]["api_key"]
-    for k in ("ROBLOX_SERVER_LINK", "ANTHROPIC_API_KEY"):
-        if os.environ.get(k):
-            env[k] = os.environ[k]
-    return env
+    """This macro's private server link and the Claude API key."""
+    from .. import settings
+    return settings.load_env("sandwicher")

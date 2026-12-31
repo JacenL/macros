@@ -1,5 +1,5 @@
 """Render Sandwicher's app icon and the installer (DMG) background from the app's
-own logo (sandwich_bot/app/web/common.js), using an offscreen web view.
+own logo (macros/app/web/common.js), using an offscreen web view.
 
     .venv/bin/python packaging/make_art.py
 
@@ -25,7 +25,7 @@ BUILD = os.path.join(ROOT, "build")
 
 
 def logo_svg() -> str:
-    src = open(os.path.join(ROOT, "sandwich_bot", "app", "web", "common.js")).read()
+    src = open(os.path.join(ROOT, "macros", "app", "web", "common.js")).read()
     m = re.search(r"SW\.LOGO = `(.*?)`;", src, re.S)
     return m.group(1)
 

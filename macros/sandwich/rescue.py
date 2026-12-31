@@ -13,6 +13,8 @@ import logging
 import cv2
 import numpy as np
 
+from ..spend import Spend
+
 log = logging.getLogger("bot.rescue")
 
 MODEL = "claude-opus-5-5"
@@ -59,7 +61,8 @@ SCHEMA = {
 class Rescue:
     def __init__(self, api_key: str | None, sched, daily_cap_usd: float = 1.0, enabled: bool = True):
         self.sched = sched
-        self.cap = daily_cap_usd
+        self.cap = daily_cap_usd             # for all macros together (spend.py)
+        self.spend = Spend()
         self.client = None
         if enabled and api_key:
             import anthropic
@@ -67,7 +70,11 @@ class Rescue:
 
     @property
     def available(self) -> bool:
-        return self.client is not None and self.sched.spent_today() < self.cap
+        return self.client is not None and self.spent_today() < self.cap
+
+    def spent_today(self) -> float:
+        # (the scheduler's own count too: money spent today by an older version)
+        return max(self.spend.today(), self.sched.spent_today())
 
     def ask(self, img: np.ndarray, context: str) -> tuple[str, str] | None:
         """Return (action, observation) or None if unavailable/failed."""
@@ -113,6 +120,7 @@ class Rescue:
         u = resp.usage
         cost = (u.input_tokens or 0) * PRICE_IN + (u.output_tokens or 0) * PRICE_OUT
         self.sched.add_spend(cost)
+        self.spend.add(cost)
         self.sched.count("rescues")
         if resp.stop_reason == "refusal":
             log.warning("rescue: request declined (%s)", getattr(resp.stop_details, "category", None))
@@ -126,6 +134,6 @@ class Rescue:
         action = data.get("action")
         if action not in ACTIONS:
             return None
-        log.warning("rescue (%.3f USD, today %.2f): %s -> %s", cost, self.sched.spent_today(),
+        log.warning("rescue (%.3f USD, today %.2f): %s -> %s", cost, self.spent_today(),
                     data.get("observation", "")[:200], action)
         return action, data.get("observation", "")

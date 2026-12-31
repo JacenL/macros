@@ -50,7 +50,7 @@
     if (ph === "paused") {
       a = "Paused";
       const r = b.pause_reason || "";
-      d = /mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard." : /from Sandwicher|hotkey/i.test(r) ? "You paused it." : r;
+      d = /mouse|keyboard|touch/i.test(r) ? "You used the mouse or keyboard." : /from the app|hotkey/i.test(r) ? "You paused it." : r;
       ic = "pause";
     } else if (ph === "stopping") { a = "Stopping…"; d = "Letting go of every key and saving."; ic = "stop"; }
     else if (ph === "idle") { a = b.stop_reason ? "Stopped by itself" : "Stopped"; d = b.stop_reason || ""; ic = "stop"; }

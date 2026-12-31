@@ -1,16 +1,18 @@
 """Start any loaded-but-unstarted ground machines (walk to the CLICK sign, click the part)."""
 import logging, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox
-from sandwich_bot.capture import screen_points
-from sandwich_bot.game import Game
-from sandwich_bot.inputs import Controller, Inputs
-from sandwich_bot.scheduler import Scheduler
+from macros import roblox
+from macros.sandwich import config
+from macros.capture import screen_points
+from macros.sandwich.game import Game
+from macros.inputs import Controller, Inputs
+from macros.registry import MACROS
+from macros.sandwich.scheduler import Scheduler
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 cfg = config.load(); ctl = Controller()
-inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"]); inp.focus_check = roblox.frontmost_is_roblox
-g = Game(cfg, inp, ctl, Scheduler(os.path.join(ROOT, "state.json")), config.load_env())
+inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=MACROS["sandwicher"].allow); inp.focus_check = roblox.frontmost_is_roblox
+g = Game(cfg, inp, ctl, Scheduler(os.path.join(config.DATA, "state.json")), config.load_env())
 roblox.focus(wait_visible=8)
 for i in range(3):
     fr = g.home()

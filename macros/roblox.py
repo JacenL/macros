@@ -179,6 +179,9 @@ def front_app():
 _came_from = None   # the app in front before we first switched to Roblox
 
 
+ready = None        # callable(Frame) -> bool: a macro's 'the game is on screen' (set when it loads)
+
+
 def focus(wait_visible: float = 6.0) -> bool:
     """Bring Roblox to the front and wait until its fullscreen space is really
     on screen (macOS slides between spaces; screenshots taken during the slide
@@ -189,8 +192,8 @@ def focus(wait_visible: float = 6.0) -> bool:
         if app is not None and str(app.bundleIdentifier() or "") != ROBLOX_BUNDLE:
             _came_from = app
     activate()
-    from . import vision
     from .capture import snap
+    from .dialogs import disconnected
     t0 = time.time()
     end = t0 + wait_visible
     time.sleep(0.4)
@@ -209,7 +212,7 @@ def focus(wait_visible: float = 6.0) -> bool:
                     end = max(end, time.time() + 3)
                     continue
             fr = snap()
-            if vision.in_game(fr) or vision.disconnected(fr) or vision.loading_screen(fr):
+            if ready is None or ready(fr) or disconnected(fr):
                 time.sleep(0.3)   # let the slide animation fully settle
                 return True
         time.sleep(0.25)

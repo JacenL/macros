@@ -2,7 +2,7 @@
 
 For developers: the Sandwicher app is the normal way to run the bot; this
 runs live checks and probes. Its Terminal window minimises itself. Lines typed in it
-(r / p / q + Return) go to the running job. See sandwich_bot/jobs.py.
+(r / p / q + Return) go to the running job. See macros/jobs.py.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import jobs  # noqa: E402
+from macros import jobs  # noqa: E402
 
 parse = jobs.parse          # kept for tests / callers
 

@@ -3,17 +3,17 @@ import os
 import re
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
-VERSION = re.search(r'VERSION = "([^"]+)"', open(os.path.join(ROOT, "sandwich_bot", "app", "controller.py")).read()).group(1)
+VERSION = re.search(r'VERSION = "([^"]+)"', open(os.path.join(ROOT, "macros", "app", "controller.py")).read()).group(1)
 
 a = Analysis(
     [os.path.join(SPECPATH, "sandwicher.py")],
     pathex=[ROOT],
     datas=[
-        (os.path.join(ROOT, "sandwich_bot", "assets"), "sandwich_bot/assets"),
-        (os.path.join(ROOT, "sandwich_bot", "app", "web"), "sandwich_bot/app/web"),
+        (os.path.join(ROOT, "macros", "assets"), "macros/assets"),
+        (os.path.join(ROOT, "macros", "app", "web"), "macros/app/web"),
     ],
     hiddenimports=[
-        "sandwich_bot.bot", "sandwich_bot.app.main", "sandwich_bot.rescue",
+        "macros.sandwich.bot", "macros.app.main", "macros.sandwich.rescue",
         "AppKit", "Foundation", "Quartz", "Vision", "WebKit", "ApplicationServices", "UserNotifications",
         "objc", "PyObjCTools.AppHelper", "anthropic",
     ],

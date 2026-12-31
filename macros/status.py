@@ -1,6 +1,6 @@
-"""Live status for the Sandwicher app.
+"""Live status for the app.
 
-The app starts the bot with ``SANDWICHER_STATUS_FD`` naming the write end of a
+The app starts the bot with ``MACROS_STATUS_FD`` naming the write end of a
 pipe. The bot writes one JSON object per line to it:
 
 * a *snapshot* (no ``event`` key) whenever something changes: the bot's state,
@@ -35,7 +35,7 @@ def machine_label(machine: str, k: int | None = None) -> str:
 class Status:
     def __init__(self, fd: int | None = None):
         if fd is None:
-            v = os.environ.get("SANDWICHER_STATUS_FD", "")
+            v = os.environ.get("MACROS_STATUS_FD", "")
             fd = int(v) if v.isdigit() else None
         self.fd = fd
         self.fields: dict = {"state": "starting", "activity": "Starting up", "detail": "",
@@ -84,7 +84,9 @@ class Status:
             d = dict(self.fields)
         d["t"] = time.time()
         s = self.sched
-        if s is not None:
+        if hasattr(s, "status_fields"):       # a macro that says itself what to show
+            d.update(s.status_fields())
+        elif s is not None:
             d["slots"] = {m: list(v) for m, v in s.slots.items()}
             d["margin"] = s.margin
             d["stats"] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in s.stats.items()}

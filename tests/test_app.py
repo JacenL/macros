@@ -7,9 +7,12 @@ import stat
 import pytest
 import Quartz
 
-from sandwich_bot import keys, status
-from sandwich_bot import settings as S
-from sandwich_bot.inputs import Controller as Ctl, InputMonitor, Inputs
+from macros import keys, status
+from macros import settings as S
+from macros.inputs import Controller as Ctl, InputMonitor, Inputs
+from macros.registry import MACROS
+
+ALLOW = MACROS["sandwicher"].allow
 
 
 # ------------------------------------------------------------------ hotkeys
@@ -35,7 +38,7 @@ def test_settings_clean_and_private(tmp_path):
                   "hotkeys": {"toggle": {"code": 11, "mods": []}, "stop": {"code": 12, "mods": ["ctrl", "alt"]}},
                   "rescue": {"enabled": True, "api_key": " sk-ant-x "}})
     assert st["countdown_s"] == 10 and st["auto_pause"] is True and "junk" not in st
-    assert st["collect_below"] == 1e15
+    assert st["macros"]["sandwicher"]["collect_below"] == 1e15
     assert st["hotkeys"]["toggle"] == keys.DEFAULT["toggle"]          # plain B refused
     assert st["rescue"]["api_key"] == "sk-ant-x"
     S.save(st, p)
@@ -52,12 +55,14 @@ def test_settings_same_hotkey_twice_resets():
 
 def test_settings_json_safe():
     for v in S.COLLECT_CHOICES:
-        json.dumps(S.clean({"collect_below": v}), allow_nan=False)
+        got = S.clean({"macros": {"sandwicher": {"collect_below": v}}})
+        assert got["macros"]["sandwicher"]["collect_below"] == v
+        json.dumps(got, allow_nan=False)
 
 
 # ------------------------------------------------------------------- status
 def test_status_pipe_lines(tmp_path):
-    from sandwich_bot.scheduler import Scheduler
+    from macros.sandwich.scheduler import Scheduler
     r, w = os.pipe()
     st = status.Status(fd=w)
     sched = Scheduler(str(tmp_path / "s.json"))
@@ -79,7 +84,7 @@ def test_status_pipe_lines(tmp_path):
 
 
 def test_status_is_a_no_op_without_the_app(monkeypatch):
-    monkeypatch.delenv("SANDWICHER_STATUS_FD", raising=False)
+    monkeypatch.delenv("MACROS_STATUS_FD", raising=False)
     st = status.Status()
     assert not st.enabled
     st.activity("x")
@@ -95,7 +100,7 @@ def _key(code, flags):
 
 def test_monitor_ignores_the_apps_hotkeys():
     ctl = Ctl()
-    inp = Inputs(ctl, (1512.0, 982.0), [], dry=True)
+    inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
     inp.last_post = 0.0
     ctrl_alt = keys.flags_of(["ctrl", "alt"])
     mon = InputMonitor(ctl, inp, own_hotkeys=False, ignore=[(35, ctrl_alt), (12, ctrl_alt)])
@@ -108,7 +113,7 @@ def test_monitor_ignores_the_apps_hotkeys():
 
 def test_monitor_own_hotkeys_still_work_from_a_terminal():
     ctl = Ctl()
-    inp = Inputs(ctl, (1512.0, 982.0), [], dry=True)
+    inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
     mon = InputMonitor(ctl, inp)
     mon._cb(None, Quartz.kCGEventKeyDown, _key(12, keys.flags_of(["ctrl", "alt"])), None)
     assert ctl.stopped.is_set()
@@ -121,7 +126,8 @@ class FakeProc:
         self.running = False
         self.started, self.sent, self.stopped = [], [], 0
 
-    def start(self, flags):
+    def start(self, macro, flags):
+        assert macro == "sandwicher"
         self.running = True
         self.started.append(flags)
         return True
@@ -171,8 +177,8 @@ class FakeUI:
 
 @pytest.fixture
 def ctl(tmp_path, monkeypatch):
-    from sandwich_bot.app import controller as C
-    monkeypatch.setattr(C, "DATA", str(tmp_path))
+    from macros.app import controller as C
+    monkeypatch.setattr(C, "macro_dir", lambda key: str(tmp_path))
     monkeypatch.setattr(S, "DATA", str(tmp_path))
     monkeypatch.setattr(C.perms, "status", lambda: {"screen": True, "accessibility": True, "input": True})
     monkeypatch.setattr(C.roblox, "is_running", lambda: True)
@@ -197,7 +203,7 @@ def test_start_counts_down_then_launches(ctl):
     assert True in ctl.ui.overlay
     ctl.proc.on_status({"state": "running", "stats": {"delivered": {"kiwi": 7}, "pulls": 40}})
     ctl.tick()
-    assert ctl.phase == "running" and ctl.session["delivered0"] == 7
+    assert ctl.phase == "running" and ctl.session["stats0"] == {"delivered": {"kiwi": 7}, "pulls": 40}
 
 
 def test_pause_resume_and_stop(ctl):
@@ -284,16 +290,16 @@ def test_reset_routes_keeps_timers(ctl, tmp_path):
 
 
 def test_bot_flags():
-    from sandwich_bot.app.botproc import bot_flags
+    from macros.app.botproc import bot_flags
     st = S.clean({})
     assert bot_flags(st) == ["--no-rescue"]
     st = S.clean({"auto_pause": False, "verbose": True, "rescue": {"enabled": True, "api_key": "k"}})
     assert bot_flags(st, "once") == ["--no-auto-pause", "-v", "--once"]
-    assert bot_flags(S.clean({}), "dry", 30)[-3:] == ["--dry-run", "--pulls", "30"]
+    assert bot_flags(S.clean({}), "dry")[-3:] == ["--dry-run", "--pulls", "30"]
 
 
 def test_parse_log():
-    from sandwich_bot.app.controller import parse_log
+    from macros.app.controller import parse_log
     e = parse_log("2026-12-10 02:30:00 WARNING bot.input: PAUSED: you used the mouse or keyboard")
     assert e == {"t": "02:30:00", "lvl": "warning", "src": "input", "msg": "PAUSED: you used the mouse or keyboard"}
     assert parse_log("2026-12-10 02:30:00 INFO    bot.game: saved debug frame x.jpg")["lvl"] == "debug"
@@ -301,7 +307,7 @@ def test_parse_log():
 
 
 def test_runner_bot_job_uses_the_usual_flags():
-    from sandwich_bot import jobs
+    from macros import jobs
     name, argv, out = jobs.bot_job()
     assert name == "bot" and out == "bot" and argv[-1].startswith("--")
 
@@ -353,7 +359,7 @@ def test_stuck_bot_is_never_restarted(ctl):
 
 
 def test_app_ends_a_bot_past_the_memory_cap(ctl):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     ctl.settings["countdown_s"] = 0
     ctl.start()
     ctl.inbox.put(("memkill", C.HARD_CAP_MB + 300))
@@ -364,7 +370,7 @@ def test_app_ends_a_bot_past_the_memory_cap(ctl):
 
 
 def test_no_start_or_restart_when_the_mac_is_short_of_memory(ctl, monkeypatch):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     monkeypatch.setattr(C.sysmon, "mac_is_short_of_memory", lambda: "only 4% of the Mac's memory is free")
     ctl.start()
     assert ctl.phase == "idle" and not ctl.proc.started and "4%" in ctl.exit_info["text"]
@@ -377,7 +383,7 @@ def test_no_start_or_restart_when_the_mac_is_short_of_memory(ctl, monkeypatch):
 
 
 def test_health_reaches_the_page(ctl, monkeypatch):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     monkeypatch.setattr(C.sysmon, "footprint_mb", lambda pid=None: 312.4)
     monkeypatch.setattr(C.sysmon, "free_memory_percent", lambda: 71)
     monkeypatch.setattr(C.sysmon, "swap_used_mb", lambda: 0.0)

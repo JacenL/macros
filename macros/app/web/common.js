@@ -141,6 +141,9 @@
     return best;
   };
   SW.tileText = (o) => ({ open: "OPEN", loaded: "START", unknown: "?" }[o.state] || SW.tiny(o.left));
+  // the chosen macro's own settings, and a settings patch for them
+  SW.mine = () => { const s = SW.state.settings; return (s && s.macros && s.macros[s.macro]) || {}; };
+  SW.minePatch = (p) => ({ macros: { [SW.state.settings.macro]: p } });
   SW.session = () => {
     const s = SW.state.bot.session;
     if (!s) return null;
@@ -149,8 +152,8 @@
     const total = Object.values(stats.delivered || {}).reduce((a, b) => a + b, 0);
     return {
       run, started: s.started,
-      delivered: s.delivered0 == null ? 0 : Math.max(0, total - s.delivered0),
-      pulls: s.pulls0 == null ? 0 : Math.max(0, (stats.pulls || 0) - s.pulls0),
+      delivered: !s.stats0 ? 0 : Math.max(0, total - Object.values(s.stats0.delivered || {}).reduce((a, b) => a + b, 0)),
+      pulls: !s.stats0 ? 0 : Math.max(0, (stats.pulls || 0) - (s.stats0.pulls || 0)),
     };
   };
 

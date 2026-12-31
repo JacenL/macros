@@ -2,8 +2,9 @@
 import os, sys, time
 import cv2, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox, vision as V
-from sandwich_bot.capture import snap
+from macros import roblox
+from macros.sandwich import config, vision as V
+from macros.capture import snap
 cfg = config.load()
 roblox.focus(wait_visible=8); time.sleep(0.5)
 fr = snap()

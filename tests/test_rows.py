@@ -6,10 +6,13 @@ import types
 import numpy as np
 import pytest
 
-from sandwich_bot import layout as L
-from sandwich_bot import vision as V
-from sandwich_bot.capture import Frame
-from sandwich_bot.scheduler import Scheduler
+from macros.sandwich import layout as L
+from macros.sandwich import vision as V
+from macros.capture import Frame
+from macros.sandwich.scheduler import Scheduler
+from macros.registry import MACROS
+
+ALLOW = MACROS["sandwicher"].allow
 
 
 @pytest.mark.parametrize("text,want", [
@@ -87,13 +90,13 @@ def test_per_machine_states(tmp_path):
 
 # --------------------------------------------------------------- the view
 def test_standard_view_passes(frame):
-    from sandwich_bot.game import Game
+    from macros.sandwich.game import Game
     assert Game.view_off(frame("home_view_standard")) is None
     assert Game.view_off(frame("after_home_1")) is None
 
 
 def test_zoomed_out_tilted_view_is_noticed(frame):
-    from sandwich_bot.game import Game
+    from macros.sandwich.game import Game
     why = Game.view_off(frame("home_view_zoomed_out"))      # the public-server session's view
     assert why is not None and "tilted" in why
 
@@ -107,8 +110,8 @@ def test_hud_present_only_on_roblox_frames(frame):
 
 
 def test_right_drag_refuses_to_start_on_paid_buttons():
-    from sandwich_bot.inputs import Controller, Inputs
-    inp = Inputs(Controller(), (1512.0, 982.0), [[0.885, 0.15, 1.0, 0.75]], dry=True)
+    from macros.inputs import Controller, Inputs
+    inp = Inputs(Controller(), (1512.0, 982.0), [[0.885, 0.15, 1.0, 0.75]], allow=ALLOW, dry=True)
     with pytest.raises(ValueError):
         inp.right_drag(0, 50, at=(0.95, 0.5))
     inp.right_drag(0, 57, at=(0.70, 0.62))
@@ -118,11 +121,11 @@ def test_right_drag_refuses_to_start_on_paid_buttons():
 
 # ---------------------------------------------------------- delivery choice
 def _game(tmp_path):
-    from sandwich_bot import config
-    from sandwich_bot.game import Game
-    from sandwich_bot.inputs import Controller, Inputs
+    from macros.sandwich import config
+    from macros.sandwich.game import Game
+    from macros.inputs import Controller, Inputs
     cfg = config.load()
-    gm = Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True),
+    gm = Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True),
               Controller(), Scheduler(str(tmp_path / "s.json")), {})
     gm.home = lambda *a, **k: None          # at the lever, camera squared precisely
     gm._yaw_drag = 0
@@ -130,8 +133,8 @@ def _game(tmp_path):
 
 
 def test_deliver_row_skips_a_machine_found_running(tmp_path):
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import MachineBusy
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import MachineBusy
     gm = _game(tmp_path)
     now = __import__("time").time()
     for k in range(5):
@@ -153,8 +156,8 @@ def test_deliver_row_skips_a_machine_found_running(tmp_path):
 
 def test_deliver_row_reads_the_row_before_giving_up(tmp_path):
     import pytest as _pytest
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import NoFreeMachine
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import NoFreeMachine
     gm = _game(tmp_path)
     now = __import__("time").time()
     for k in range(4):
@@ -176,7 +179,7 @@ def test_deliver_row_reads_the_row_before_giving_up(tmp_path):
     ("rasp_at_toaster_insert", False),     # raspberry held at a toaster: 'Insert' shows, nothing glows
 ])
 def test_insert_only_where_the_machine_glows(frame, name, glows):
-    from sandwich_bot import config
+    from macros.sandwich import config
     fr = frame(name)
     p = V.find_prompt(fr)
     assert p is not None and p.action == "Insert"
@@ -211,7 +214,7 @@ def test_toaster_and_pan_screens_told_apart(frame):
 def test_unsquared_camera_delivers_by_sight(tmp_path):
     """Held food hides the plate after a restart: no route is walked with a camera
     that may be degrees off; the food goes in by sight and the row is read later."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     gm._yaw_drag = None
     now = __import__("time").time()
@@ -233,7 +236,7 @@ def test_pan_row_with_running_pans(frame, tmp_path):
 
 
 def test_deliver_row_prefers_a_machine_with_a_route(tmp_path):
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     now = __import__("time").time()
     for k in range(5):
@@ -251,7 +254,7 @@ def test_no_route_yet_is_not_a_route_failure(tmp_path):
     """Holding food, with no route learned: find a free machine by sight from beside
     the row -- without counting it against that machine (routes are learned later,
     empty-handed; two failures would stop that for good)."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     now = __import__("time").time()
     gm.to_hub = lambda m: True
@@ -266,7 +269,7 @@ def test_a_route_that_misses_twice_in_a_row_is_dropped_and_counted(tmp_path):
     """Once can be the walk's spread (the hub spot varies by a stud or so; live, a
     replay of toaster 2's route ended at a neighbour once): the route is kept. A
     second miss in a row drops it, and counts against learning it again."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     now = __import__("time").time()
     gm._routes("pan")["2"] = {"turn_pts": 300, "walk": 1.1}
@@ -290,7 +293,7 @@ def test_an_unread_screen_is_not_a_route_failure(tmp_path, monkeypatch):
     No walk happened, so it is not the route's fault: not counted (two strikes stop
     learning for good) -- and that machine waits a while (never tried over and over)."""
     import numpy as np
-    from sandwich_bot.capture import Frame
+    from macros.capture import Frame
     gm = _game(tmp_path)
     now = __import__("time").time()
     for k in range(5):
@@ -388,7 +391,7 @@ def test_a_free_screen_behind_a_running_neighbours_prompt_is_not_running(tmp_pat
     showed while toaster 3's own screen said INSERT FOOD. Taken as 'toaster 3 is
     running', it stayed empty for hours and strudels were trashed. Now the route
     is dropped and the strudel goes into the free one by sight."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, _sign("free", text="INSERT FOOD"))
     gm._routes("toaster")["2"]["fail"] = 1                   # (missed before: dropped now)
     assert gm.deliver_to(FOODS["strudel"], 2) == now + 5400
@@ -401,7 +404,7 @@ def test_a_free_screen_behind_a_running_neighbours_prompt_is_not_running(tmp_pat
 def test_a_neighbours_timer_at_the_route_end_means_the_route_leads_there(tmp_path, monkeypatch):
     """Live: the routes to pans 2 and 3 both ended at pan 4 and read its timer;
     pans 2 and 3 were marked running with it and left empty."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, _sign("timer", 3900 - 20, "1:04:40"))
     gm.deliver_to(FOODS["strudel"], 2)
     assert by_sight == ["strudel"] and gm._routes("toaster")["2"]["fail"] == 1     # missed once
@@ -411,8 +414,8 @@ def test_a_neighbours_timer_at_the_route_end_means_the_route_leads_there(tmp_pat
 
 
 def test_its_own_timer_at_the_route_end_means_it_is_running(tmp_path, monkeypatch):
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import MachineBusy
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import MachineBusy
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, _sign("timer", 5000, "1:23:20"))
     with pytest.raises(MachineBusy):
         gm.deliver_to(FOODS["strudel"], 2)
@@ -425,8 +428,8 @@ def test_food_found_at_the_wrong_machine_puts_the_bookkeeping_right(tmp_path, mo
     free neighbour, the next trip to that neighbour finds it running the food
     meant for the other machine: that one never got it (it is free, and its route
     missed), and the food in hand goes to another free machine."""
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import MachineBusy
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import MachineBusy
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, _sign("timer", 5385, "1:29:45"))
     gm._routes("toaster")["1"] = {"turn_pts": -427, "walk": 1.6}
     gm.sched.set_machine("toaster", 1, now + 5390)            # booked to toaster 2 ...
@@ -459,7 +462,7 @@ def test_a_row_read_checks_every_delivery_not_checked_yet(tmp_path):
 
 def _clean_delivery(tmp_path, monkeypatch, sign_x=0.5, fail=0):
     """A strudel held; the route to toaster 3 ends at an Insert prompt by a glow."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     now = time.time()
     gm._routes("toaster")["2"] = {"turn_pts": -226, "walk": 1.955, "fail": fail}
@@ -479,7 +482,7 @@ def test_a_hidden_click_sign_is_looked_for_by_tracked_drags(tmp_path):
     """A CLICK sign out of view, with no part pulsing in view either, is looked for
     by tracked drags round the whole circle (Home undoes them exactly; the arrow-key
     sweep loses the tracked yaw), and the camera turns back when it is nowhere."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     gm.sleep = lambda s: None
     gm._yaw_drag = 91
@@ -513,7 +516,7 @@ def test_a_part_pulsing_in_view_is_clicked_before_any_turn(tmp_path, monkeypatch
     character stood in front of it): 26 arrow-key turns never read it, yet its lever
     pulsed in view. With no sign in view, a part already pulsing is clicked without
     turning; only with none does the camera look round."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     gm.sleep = lambda s: None
     gm._yaw_drag = 91
@@ -551,8 +554,8 @@ def test_a_sign_hidden_behind_the_character_is_not_waited_for(tmp_path):
     in front of it (live, toaster 5's INSERT FOOD read 'INS!' and '10D'): no waiting
     on for it. A sign still changing (INSERT FOOD), a whole sign, or pieces at the
     edge of the view are not that."""
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.ocr import TextBox
+    from macros.sandwich.config import FOODS
+    from macros.ocr import TextBox
     W, H = 1512, 982
 
     def fr_with(*boxes):
@@ -581,7 +584,7 @@ def test_a_click_with_no_sign_is_confirmed_by_the_part_stopping(tmp_path, monkey
     """With the sign (and so its timer) hidden, the clicked part that stops pulsing
     confirms the start at once (live: 7.0 s spent reading for a timer first); one
     that still pulses goes on to the timer reads and is not taken as started."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     gm.sleep = lambda s: None
     fr = Frame(np.zeros((982, 1512, 3), np.uint8))
@@ -598,7 +601,7 @@ def test_a_click_with_no_sign_is_confirmed_by_the_part_stopping(tmp_path, monkey
 def test_a_route_remembers_where_its_click_sign_was(tmp_path, monkeypatch):
     """The turn that found the sign is kept with the route, and the next delivery
     along it turns there straight after the insert."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm = _game(tmp_path)
     now = time.time()
     gm._routes("toaster")["4"] = {"turn_pts": 91, "walk": 2.601}
@@ -659,7 +662,7 @@ def test_a_doubtful_route_delivery_is_read_back_at_once(tmp_path, monkeypatch, s
 def test_running_but_an_empty_one_glows_nearby(tmp_path, monkeypatch):
     """k runs after all, but an empty toaster glows in view: it gets the food (by
     sight), k keeps its timer and its route, and the food is booked elsewhere."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, _sign("timer", 5000, "1:23:20"), glow=True)
     gm.deliver_to(FOODS["strudel"], 2)
     assert by_sight == ["strudel"] and "2" in gm._routes("toaster")
@@ -706,7 +709,7 @@ def test_a_neighbour_seen_taking_the_food_is_one_miss_not_two(tmp_path, monkeypa
     """The loaded machine's CLICK sign off to the side counts a miss at once; the
     row read that follows shows the same thing and must not count it again (two
     misses would drop the route over one trip)."""
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     gm, now, _ = _route_end(tmp_path, monkeypatch, None)
     fr = Frame(np.zeros((982, 1512, 3), np.uint8), ts=now)
     gm.go_to_machine = lambda m, k: (fr, _prompt_at(0.45, 0.5, raw="Insert"))
@@ -727,8 +730,8 @@ def test_a_hidden_screen_at_the_route_end_is_running_until_the_row_says_free(tmp
     """At a route's end the machine's screen is often hidden behind the character
     and the food. Its 'Finish Food' prompt then means k runs -- until the row read
     right after shows k free: then the prompt was a neighbour's, and the route goes."""
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import MachineBusy
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import MachineBusy
     gm, now, by_sight = _route_end(tmp_path, monkeypatch, None)
     gm._routes("toaster")["2"]["fail"] = 1                   # missed before
     with pytest.raises(MachineBusy):
@@ -760,7 +763,7 @@ def test_a_prompt_belongs_to_the_first_screen_right_of_it():
     """Measured live at the ends of walks (2026-12-11): a machine's screen is the
     first one right of its prompt's E key -- toasters +0.05..0.10 of the width,
     pans +0.04..0.19 (their screens stand on the counter behind them)."""
-    from sandwich_bot.game import prompt_owner
+    from macros.sandwich.game import prompt_owner
     fr = Frame(np.zeros((982, 1512, 3), np.uint8))
     t3, t4 = _at(0.37, 0.55, text="1:04:32"), _at(0.71, 0.50, text="11:07")
     assert prompt_owner(fr, _prompt_at(0.31, 0.38), [t3, t4]) == (t3, False)      # toaster 3's
@@ -785,7 +788,7 @@ def test_a_board_prompt_belongs_to_the_nearest_screen_up_from_it():
     prompt sinks from 0.62 to 0.90 of the height while the board's screen stays up
     at ~0.38, 0.10-0.23 of the width to the left of the E key -- where a toaster or
     pan prompt's screen never is. Both learning walks took them for others'."""
-    from sandwich_bot.game import prompt_owner
+    from macros.sandwich.game import prompt_owner
     fr = Frame(np.zeros((982, 1512, 3), np.uint8))
     b4 = _at(0.495, 0.369, text="1:08:19")
     assert prompt_owner(fr, _prompt_at(0.599, 0.624), [b4]) == (None, False)          # not as a pan's
@@ -831,7 +834,7 @@ def test_whose_prompt_shows_on_a_learning_walk(tmp_path, monkeypatch):
 
 
 def test_the_middle_of_its_own_prompts_stretch_is_kept():
-    from sandwich_bot.game import learn_zone
+    from macros.sandwich.game import learn_zone
     # live, toaster 3: a prompt at 1.0 s, hidden, hidden, its own, then toaster 4's --
     # the hidden ones before its own may be a neighbour's: from its first own on
     z = learn_zone(1.0, [(1.28, "hidden"), (1.38, "hidden"), (1.48, "own"), (1.58, "other")])
@@ -892,7 +895,7 @@ def test_a_learned_route_is_kept_only_if_replays_end_at_its_own_prompt(tmp_path,
 def test_a_route_stopped_before_its_replays_are_done_is_not_kept(tmp_path, monkeypatch):
     """Live: the bot was stopped during a replay; the walk being replayed (stored
     only to replay it) was saved with the state and would have been used unchecked."""
-    from sandwich_bot.inputs import Stopped
+    from macros.inputs import Stopped
     gm = _game(tmp_path)
     now = time.time()
     for k, left in enumerate((1000, 2000, 3000, 4000, 5000)):
@@ -945,23 +948,23 @@ def test_a_timer_misread_short_keeps_the_known_one(tmp_path):
 
 
 def test_routes_from_before_the_identity_check_are_learned_again(tmp_path):
-    from sandwich_bot import config
-    from sandwich_bot.game import ROUTES_VERSION, Game
-    from sandwich_bot.inputs import Controller, Inputs
+    from macros.sandwich import config
+    from macros.sandwich.game import ROUTES_VERSION, Game
+    from macros.inputs import Controller, Inputs
     cfg = config.load()
     s = Scheduler(str(tmp_path / "s.json"))
     s.learned["routes"] = {"pan": {"2": {"turn_pts": 200, "walk": 0.55}}}
     s.learned["route_fails"] = {"pan0": 2}
-    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True), Controller(), s, {})
+    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True), Controller(), s, {})
     assert "routes" not in s.learned and "route_fails" not in s.learned
     assert s.learned["routes_version"] == ROUTES_VERSION
     s.learned["routes"] = {"pan": {"2": {"turn_pts": 180, "walk": 1.2}}}    # learned since: kept
-    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True), Controller(), s, {})
+    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True), Controller(), s, {})
     assert s.learned["routes"] == {"pan": {"2": {"turn_pts": 180, "walk": 1.2}}}
 
 # ---------------------------------------------------------------- the tilt
 def _camera_game(tmp_path, monkeypatch, collect, prompt):
-    from sandwich_bot import game as G
+    from macros.sandwich import game as G
     gm = _game(tmp_path)
     blank = Frame(np.zeros((1964, 3024, 3), np.uint8))
     gm.home = lambda *a, **k: blank
@@ -1010,7 +1013,7 @@ def test_tilt_prefers_the_collect_label(tmp_path, monkeypatch):
 
 
 def test_view_off_uses_the_lever_prompt_when_the_label_is_hidden(frame):
-    from sandwich_bot.game import Game
+    from macros.sandwich.game import Game
     fr = frame("rasp_home_label_raspberry")       # food on the pedestal: no Collect label
     assert V.find_collect(fr) is None
     why = Game.view_off(fr)                       # its prompt sits low (0.638): a different tilt
@@ -1079,9 +1082,9 @@ def test_upstairs_a_free_sign_leads_when_no_glow_shows(tmp_path, monkeypatch):
     glow showed on two trips with a kiwi (the held food hides it until close).
     With no glow in view, the walk heads for the board under a free sign; E still
     needs its Insert prompt and glow."""
-    from sandwich_bot.config import FOODS
-    from sandwich_bot.game import NoFreeMachine
-    from sandwich_bot.ocr import TextBox
+    from macros.sandwich.config import FOODS
+    from macros.sandwich.game import NoFreeMachine
+    from macros.ocr import TextBox
     gm = _game(tmp_path)
     fr = Frame(np.zeros((982, 1512, 3), np.uint8), ts=time.time())
     gm.go_up = lambda: None
@@ -1111,16 +1114,16 @@ def test_routes_stored_before_precise_holds_keep_their_walks(tmp_path):
     """Before ``precise_sleep`` every key hold ran ~0.05 s long: stored walks are
     lengthened once, so the character still ends where it did."""
     import json
-    from sandwich_bot import config
-    from sandwich_bot.game import Game, ROUTES_VERSION
-    from sandwich_bot.inputs import Controller, Inputs
+    from macros.sandwich import config
+    from macros.sandwich.game import Game, ROUTES_VERSION
+    from macros.inputs import Controller, Inputs
     p = tmp_path / "s.json"
     p.write_text(json.dumps({"learned": {"routes_version": ROUTES_VERSION,
                                          "routes": {"toaster": {"0": {"turn_pts": -664, "walk": 0.944}}}}}))
     cfg = config.load()
     sched = Scheduler(str(p))
     for _ in range(2):                         # (only once)
-        gm = Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True),
+        gm = Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True),
                   Controller(), sched, {})
         assert gm._routes("toaster")["0"]["walk"] == pytest.approx(0.994)
 
@@ -1137,7 +1140,7 @@ def test_board_looks_settle_despite_the_knife():
     that differ settle on the one that ends when the board is expected to free,
     else the one nearest its progress bar. With the bar read, one look that ends
     when expected is enough."""
-    from sandwich_bot.game import _settle
+    from macros.sandwich.game import _settle
     t = 1000.0
     knife = [(_bsign(0.2, seconds=198, text="3:18"), t), (_bsign(0.2, seconds=198, text="3:18"), t + 0.3)]
     assert _settle(knife, t + 0.3, 3, 0.8) is None                  # too few, too close together
@@ -1281,7 +1284,7 @@ def test_boards_are_read_in_three_views_from_where_the_floor_button_lands(tmp_pa
             -700: [_bsign(0.21, seconds=1700, text="28:20"), _bsign(0.54, "free", text="PLACE FOOD")],
             700: [_bsign(0.46, seconds=200, text="3:20"), _bsign(0.79, seconds=5000, text="1:23:20")]}
     gm.yaw_drag = lambda pts, fr_=None: pts and (turns.append(pts), setattr(gm, "_yaw_drag", gm._yaw_drag + pts))
-    import sandwich_bot.game as game_mod
+    import macros.sandwich.game as game_mod
     orig = game_mod.V.machine_signs
     game_mod.V.machine_signs = lambda f, roi, min_h=0.0: list(seen[gm._yaw_drag])
     try:
@@ -1299,17 +1302,17 @@ def test_board_slots_from_the_group_days_start_unknown(tmp_path):
     """Before boards were told apart their slots held the group's timers in no
     order: once, they are forgotten (read again from the arrival spot)."""
     import json
-    from sandwich_bot import config
-    from sandwich_bot.game import Game
-    from sandwich_bot.inputs import Controller, Inputs
+    from macros.sandwich import config
+    from macros.sandwich.game import Game
+    from macros.inputs import Controller, Inputs
     p = tmp_path / "s.json"
     p.write_text(json.dumps({"slots": {"board": [time.time() + 600, None, time.time() + 60, None, None]}}))
     cfg = config.load()
     sched = Scheduler(str(p))
-    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True), Controller(), sched, {})
+    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True), Controller(), sched, {})
     assert sched.slots["board"] == [None] * 5
     sched.set_machine("board", 2, time.time() + 900)
-    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], dry=True), Controller(), sched, {})
+    Game(cfg, Inputs(Controller(), (1512.0, 982.0), cfg["screen"]["no_click"], allow=ALLOW, dry=True), Controller(), sched, {})
     assert sched.slots["board"][2] is not None              # only once
 
 

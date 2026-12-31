@@ -7,18 +7,20 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox  # noqa: E402
-from sandwich_bot import layout as L  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import screen_points  # noqa: E402
-from sandwich_bot.config import DATA  # noqa: E402
-from sandwich_bot.game import Game  # noqa: E402
-from sandwich_bot.inputs import Controller, Inputs  # noqa: E402
-from sandwich_bot.scheduler import Scheduler  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import config  # noqa: E402
+from macros.sandwich import layout as L  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import screen_points  # noqa: E402
+from macros.sandwich.config import DATA  # noqa: E402
+from macros.sandwich.game import Game  # noqa: E402
+from macros.inputs import Controller, Inputs  # noqa: E402
+from macros.registry import MACROS  # noqa: E402
+from macros.sandwich.scheduler import Scheduler  # noqa: E402
 
 cfg = config.load()
 ctl = Controller()
-inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"])
+inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=MACROS["sandwicher"].allow)
 inp.focus_check = roblox.frontmost_is_roblox
 g = Game(cfg, inp, ctl, Scheduler(os.path.join(DATA, "state.json")), config.load_env(), debug_dir=None)
 roblox.focus(wait_visible=8)

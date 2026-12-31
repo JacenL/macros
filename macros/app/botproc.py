@@ -1,13 +1,13 @@
-"""The bot as a child process of the Sandwicher app.
+"""The bot as a child process of the app.
 
 The child is the app's own executable (``--bot``) in the packaged app, or
-``python -m sandwich_bot.bot`` from source; either way macOS credits it to the
+``python -m macros.sandwich.bot`` from source; either way macOS credits it to the
 app, so the app's permissions (Screen Recording, Accessibility, Input
 Monitoring) apply. Three channels:
 
 * stdin   -- one-letter commands: p (pause), r (resume), q (quit), s (send status)
 * stdout  -- the bot's log lines
-* a pipe  -- JSON status lines (``SANDWICHER_STATUS_FD``, see sandwich_bot/status.py)
+* a pipe  -- JSON status lines (``MACROS_STATUS_FD``, see macros/status.py)
 
 Callbacks run on reader threads; the app hands them to its main thread.
 """
@@ -21,30 +21,27 @@ import sys
 import threading
 import time
 
-from ..config import DATA, FROZEN, ROOT
+from ..paths import FROZEN, HOME, ROOT
+from ..registry import MACROS
 
 
-def command(flags: list[str]) -> list[str]:
+def command(macro: str, flags: list[str]) -> list[str]:
     if FROZEN:
-        return [sys.executable, "--bot", "--app", *flags]
-    return [sys.executable, "-u", "-m", "sandwich_bot.bot", "--app", *flags]
+        return [sys.executable, "--bot", macro, "--app", *flags]
+    return [sys.executable, "-u", "-m", MACROS[macro].module, "--app", *flags]
 
 
-def bot_flags(settings: dict, mode: str = "normal", pulls: int = 30) -> list[str]:
+def bot_flags(settings: dict, mode: str = "normal", macro: str = "sandwicher") -> list[str]:
     """Command-line flags for the bot from the app's settings and the start mode
-    ('normal', 'once': one delivery of each food, 'dry': lever pulls only)."""
+    (see registry.MACROS)."""
     flags = []
     if not settings.get("auto_pause", True):
         flags.append("--no-auto-pause")
-    if not (settings["rescue"]["enabled"] and settings["rescue"]["api_key"]):
+    if macro == "sandwicher" and not (settings["rescue"]["enabled"] and settings["rescue"]["api_key"]):
         flags.append("--no-rescue")
     if settings.get("verbose"):
         flags.append("-v")
-    if mode == "once":
-        flags.append("--once")
-    elif mode == "dry":
-        flags += ["--dry-run", "--pulls", str(int(pulls))]
-    return flags
+    return flags + list(MACROS[macro].modes[mode][0])
 
 
 class BotProcess:
@@ -64,15 +61,15 @@ class BotProcess:
     def pid(self) -> int | None:
         return self.proc.pid if self.proc is not None else None
 
-    def start(self, flags: list[str]) -> bool:
+    def start(self, macro: str, flags: list[str]) -> bool:
         if self.running:
             return False
         r, w = os.pipe()
         env = dict(os.environ)
-        env.update({"SANDWICHER_HOME": DATA, "SANDWICHER_STATUS_FD": str(w), "PYTHONUNBUFFERED": "1"})
+        env.update({"MACROS_HOME": HOME, "MACROS_STATUS_FD": str(w), "PYTHONUNBUFFERED": "1"})
         try:
             self.proc = subprocess.Popen(
-                command(flags), cwd=ROOT if not FROZEN else DATA, env=env, pass_fds=(w,),
+                command(macro, flags), cwd=ROOT if not FROZEN else HOME, env=env, pass_fds=(w,),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, bufsize=1, start_new_session=True)
         except OSError as e:

@@ -6,11 +6,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=./.venv/bin/python
-VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' sandwich_bot/app/controller.py)
+VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' macros/app/controller.py)
 echo "== Sandwicher $VERSION"
 # the icon and installer art: rendered again only when the logo or the renderer changed
 if [[ ! -f build/Sandwicher.icns || ! -f packaging/icon.png || ! -f packaging/dmg_background.png \
-      || packaging/make_art.py -nt build/Sandwicher.icns || sandwich_bot/app/web/common.js -nt build/Sandwicher.icns ]]; then
+      || packaging/make_art.py -nt build/Sandwicher.icns || macros/app/web/common.js -nt build/Sandwicher.icns ]]; then
   $PY packaging/make_art.py
 else
   echo "art up to date"

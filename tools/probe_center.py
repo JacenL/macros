@@ -15,22 +15,24 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox  # noqa: E402
-from sandwich_bot import textmatch as tm  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import screen_points  # noqa: E402
-from sandwich_bot.game import Game  # noqa: E402
-from sandwich_bot.inputs import Controller, Inputs  # noqa: E402
-from sandwich_bot.scheduler import Scheduler  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import config  # noqa: E402
+from macros.sandwich import textmatch as tm  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import screen_points  # noqa: E402
+from macros.sandwich.game import Game  # noqa: E402
+from macros.inputs import Controller, Inputs  # noqa: E402
+from macros.registry import MACROS  # noqa: E402
+from macros.sandwich.scheduler import Scheduler  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "debug")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 cfg = config.load()
 ctl = Controller()
-inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"])
+inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=MACROS["sandwicher"].allow)
 inp.focus_check = roblox.frontmost_is_roblox
-g = Game(cfg, inp, ctl, Scheduler(os.path.join(ROOT, "state.json")), config.load_env())
+g = Game(cfg, inp, ctl, Scheduler(os.path.join(config.DATA, "state.json")), config.load_env())
 lo, hi = (np.array(v, np.uint8) for v in cfg["hover_hsv"])
 MODE = sys.argv[1] if len(sys.argv) > 1 else "map"
 
@@ -127,7 +129,7 @@ try:
             print("  part colour over ~2.4s:", " ".join(vals))
             print(f"clicking green part at ({p.cx / W:.3f},{p.cy / H:.3f})")
             g.guard()
-            inp.click(*inp.to_points(p.cx, p.cy, W, H))
+            inp.click(*inp.to_points(p.cx, p.cy, W, H), what="start part")
             park()
             roi = tuple(max(0.0, min(1.0, v)) for v in
                         ((b.cx - 5 * b.h) / W, (b.cy - 2 * b.h) / H, (b.cx + 5 * b.h) / W, (b.cy + 2 * b.h) / H))

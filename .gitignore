@@ -1,8 +1,9 @@
 # secrets
 .env
 # big recordings / screenshots
-data/
+data
 # runtime
+runtime/
 .venv/
 state.json
 logs/
@@ -11,7 +12,7 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 debug/
-tests/fixtures/
+tests/fixtures
 
 # control panel settings (hotkey)
 panel.json
@@ -21,3 +22,8 @@ settings.json
 
 # app builds
 build/
+
+# screen recordings never belong in the repo (it is public)
+*.mov
+*.mp4
+SCREEN RECORDING*

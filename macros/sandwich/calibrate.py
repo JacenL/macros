@@ -1,10 +1,10 @@
 """Live checks to run with Roblox open (fullscreen, at the lever).
 
-    .venv/bin/python -m sandwich_bot.calibrate test     # read the screen, print + save annotated image
-    .venv/bin/python -m sandwich_bot.calibrate input    # check event tagging / auto-pause / F8/F9
-    .venv/bin/python -m sandwich_bot.calibrate home     # click Home, confirm the lever prompt
-    .venv/bin/python -m sandwich_bot.calibrate camera   # does Right-arrow rotate the camera?
-    .venv/bin/python -m sandwich_bot.calibrate lever    # one lever pull + label read
+    .venv/bin/python -m macros.sandwich.calibrate test     # read the screen, print + save annotated image
+    .venv/bin/python -m macros.sandwich.calibrate input    # check event tagging / auto-pause / F8/F9
+    .venv/bin/python -m macros.sandwich.calibrate home     # click Home, confirm the lever prompt
+    .venv/bin/python -m macros.sandwich.calibrate camera   # does Right-arrow rotate the camera?
+    .venv/bin/python -m macros.sandwich.calibrate lever    # one lever pull + label read
 """
 from __future__ import annotations
 
@@ -17,19 +17,21 @@ import subprocess
 import cv2
 import numpy as np
 
-from . import config, roblox
+from .. import roblox
+from . import config
 from . import vision as V
-from .capture import screen_points, snap
+from ..capture import screen_points, snap
 from .config import DATA as ROOT   # state, logs and debug frames live in the data folder
 from .game import Game
-from .inputs import Controller, InputMonitor, Inputs
+from ..inputs import Controller, InputMonitor, Inputs
+from ..registry import MACROS
 from .scheduler import Scheduler
 
 
 def _setup():
     cfg = config.load()
     ctl = Controller()
-    inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"])
+    inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=MACROS["sandwicher"].allow)
     inp.focus_check = roblox.frontmost_is_roblox
     sched = Scheduler(os.path.join(ROOT, "state.json"), cfg["machines_per_type"])
     game = Game(cfg, inp, ctl, sched, config.load_env(), debug_dir=os.path.join(ROOT, "debug"))
@@ -118,7 +120,7 @@ def cmd_input():
         time.sleep(0.05)
     print("   your input was detected -> paused =", ctl.paused.is_set(), "(should be True)")
     beep()
-    from . import console
+    from .. import console
     console.start(ctl)
     print("4) NOW type  r  and press Return in this window to resume (within 30 s)...")
     t = time.time()

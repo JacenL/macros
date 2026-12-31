@@ -1,4 +1,5 @@
-"""Sandwicher's settings (``settings.json`` in the data folder).
+"""The app's settings (``settings.json`` in the data folder): shared ones, and one
+block per macro under ``macros``.
 
 Written by the app's Settings page, read by the app and the bot. Pure Python
 (no AppKit), and always valid: unknown keys are dropped, bad values fall back
@@ -11,7 +12,8 @@ import json
 import os
 
 from . import keys
-from .config import DATA
+from .paths import HOME as DATA, ROOT
+from .registry import MACROS
 
 DEFAULTS: dict = {
     "onboarded": False,
@@ -21,11 +23,14 @@ DEFAULTS: dict = {
     "overlay": {"enabled": True, "collapsed": False, "x": None, "y": None},
     "notifications": True,            # Mac notifications when the bot stops or needs help
     "sounds": True,
-    "server_link": "",                # private server share link (rejoins after a disconnect)
-    "collect_below": 1e15,            # walk to the Collect pad only below this balance (1 Qa)
     "rescue": {"enabled": False, "api_key": ""},
     "auto_restart": True,             # restart the bot if it ever quits unexpectedly
     "verbose": False,
+    "macro": "sandwicher",            # the one chosen in the sidebar
+    "macros": {                       # each macro's own; server_link: a private server's share link
+        "sandwicher": {"server_link": "",
+                       "collect_below": 1e15},      # walk to the Collect pad only below this balance (1 Qa)
+    },
 }
 
 COLLECT_CHOICES = (0.0, 1e12, 1e15, 1e18, 1e300)   # never, 1 T, 1 Qa, 1 Qi, always (JSON has no inf)
@@ -50,11 +55,20 @@ def clean(d: dict) -> dict:
             out[k] = d[k]
     if isinstance(d.get("countdown_s"), (int, float)) and not isinstance(d.get("countdown_s"), bool):
         out["countdown_s"] = int(max(0, min(10, d["countdown_s"])))
-    if isinstance(d.get("server_link"), str):
-        out["server_link"] = d["server_link"].strip()[:500]
-    cb = d.get("collect_below")
-    if isinstance(cb, (int, float)) and not isinstance(cb, bool) and cb >= 0:
-        out["collect_below"] = float(cb)
+    if d.get("macro") in MACROS:
+        out["macro"] = d["macro"]
+    per = d.get("macros") if isinstance(d.get("macros"), dict) else {}
+    # Sandwicher 1.x kept its own two at the top level
+    old = {k: d[k] for k in ("server_link", "collect_below") if k in d}
+    for key, dst in out["macros"].items():
+        src = per.get(key) if isinstance(per.get(key), dict) else {}
+        if key == "sandwicher":
+            src = {**old, **src}
+        if isinstance(src.get("server_link"), str):
+            dst["server_link"] = src["server_link"].strip()[:500]
+        cb = src.get("collect_below")
+        if "collect_below" in dst and isinstance(cb, (int, float)) and not isinstance(cb, bool) and cb >= 0:
+            dst["collect_below"] = float(cb)
     hk = d.get("hotkeys")
     if isinstance(hk, dict):
         for slot in ("toggle", "stop"):
@@ -105,4 +119,50 @@ def public(d: dict) -> dict:
     """The settings as shown in the app: never the API key itself."""
     out = copy.deepcopy(d)
     out["rescue"] = {"enabled": d["rescue"]["enabled"], "has_key": bool(d["rescue"]["api_key"])}
+    return out
+
+
+# ------------------------------------------------- secrets and links, never logged
+def _env_link(env, macro: str) -> str:
+    """A macro's server link among environment-style names: its own names first, then
+    any name that mentions both the game and a link (PLATOONER_SERVER_LINK,
+    SANDWICH_LINK, ...). One macro never gets another's."""
+    m = MACROS[macro]
+    for k in m.link_names:
+        if env.get(k):
+            return env[k]
+    for k in sorted(env):
+        u = k.upper()
+        if "LINK" in u and any(w in u for w in m.link_words) and "roblox.com" in str(env[k]):
+            return env[k]
+    return ""
+
+
+def _env_file(p: str) -> dict[str, str]:
+    env: dict[str, str] = {}
+    try:
+        with open(p) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    env[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return env
+
+
+def load_env(macro: str) -> dict[str, str]:
+    """{ROBLOX_SERVER_LINK, ANTHROPIC_API_KEY} for one macro, without exporting them:
+    from .env (in the data folder, or the project when running from source), then the
+    app's settings, then the process environment."""
+    st = load()
+    out = {}
+    files = {**_env_file(os.path.join(ROOT, ".env")), **_env_file(os.path.join(DATA, ".env"))}
+    link = _env_link(os.environ, macro) or st["macros"][macro]["server_link"] or _env_link(files, macro)
+    key = os.environ.get("ANTHROPIC_API_KEY") or st["rescue"]["api_key"] or files.get("ANTHROPIC_API_KEY")
+    if link:
+        out["ROBLOX_SERVER_LINK"] = link
+    if key:
+        out["ANTHROPIC_API_KEY"] = key
     return out

@@ -1,8 +1,8 @@
 """Detectors against frames from the user's recordings."""
 import pytest
 
-from sandwich_bot import config
-from sandwich_bot import vision as V
+from macros.sandwich import config
+from macros.sandwich import vision as V
 
 CFG = config.load()
 
@@ -144,7 +144,7 @@ def test_balance(frame):
 
 @pytest.mark.parametrize("text,want", [("$42.86", None), ("$43.24Qa", 43.24e15), ("$500", 500.0)])
 def test_balance_without_suffix_is_unread(text, want):
-    from sandwich_bot.ocr import TextBox
+    from macros.ocr import TextBox
 
     class F:
         def ocr(self, roi):
@@ -159,7 +159,7 @@ def _synthetic(vs_pulse: int, digit_on: bool):
     'timer digit' square that is green or black depending on ``digit_on``."""
     import cv2
     import numpy as np
-    from sandwich_bot.capture import Frame
+    from macros.capture import Frame
     hsv = np.zeros((982, 1512, 3), np.uint8)
     hsv[...] = (11, 200, 220)
     hsv[500:600, 300:420] = (62, 130, vs_pulse)       # the knob (pulses)
@@ -196,7 +196,7 @@ def test_pulsing_part_click_point_stays_clickable():
     """A long part reaching under the bottom limit is clicked on its visible upper end."""
     import cv2
     import numpy as np
-    from sandwich_bot.capture import Frame
+    from macros.capture import Frame
     frames = []
     for v in (70, 95, 120, 95, 70):
         hsv = np.zeros((982, 1512, 3), np.uint8)

@@ -1,7 +1,7 @@
-"""Sandwicher: the macOS app around the bot.
+"""Macros: the macOS app around the bots.
 
-    .venv/bin/python -m sandwich_bot.app        # from source (add --dev for job-file control)
-    Sandwicher.app                              # packaged
+    .venv/bin/python -m macros.app        # from source (add --dev for job-file control)
+    Macros.app                                  # packaged
 
 Two windows, both web pages (``web/``) in WKWebViews:
 
@@ -36,8 +36,9 @@ from Foundation import NSURL, NSEdgeInsets, NSMakeRect, NSMakeSize, NSObject, NS
 from WebKit import WKUserContentController, WKWebView, WKWebViewConfiguration
 
 from .. import roblox
-from ..config import DATA, FROZEN, ROOT
+from ..paths import FROZEN, HOME, ROOT, TITLE, bring_over, macro_dir
 from . import perms
+from ..registry import MACROS
 from .controller import VERSION, Controller
 from .hotkeys import HotkeyTap
 
@@ -172,7 +173,7 @@ class AppDelegate(NSObject):
 
 
 # =================================================================== the app
-class SandwicherApp:
+class MacrosApp:
     """Implements the ``ui`` the controller talks to, plus windows and menus."""
 
     def __init__(self, dev: bool = False):
@@ -211,16 +212,16 @@ class SandwicherApp:
         NSRunLoop.currentRunLoop().addTimer_forMode_(timer, NSRunLoopCommonModes)
         self.timer = timer
         app.activateIgnoringOtherApps_(True)
-        log.info("Sandwicher %s started (data: %s)", VERSION, DATA)
+        log.info("%s %s started (data: %s)", TITLE, VERSION, HOME)
 
     def should_terminate(self):
         if not self.ctrl.proc.running:
             return 1
         NSApp().activateIgnoringOtherApps_(True)
         alert = NSAlert.alloc().init()
-        alert.setMessageText_("Stop the bot and quit Sandwicher?")
+        alert.setMessageText_(f"Stop the bot and quit {TITLE}?")
         alert.setInformativeText_("The bot is still running. It lets go of every key and saves its "
-                                  "progress before Sandwicher quits.")
+                                  f"progress before {TITLE} quits.")
         alert.addButtonWithTitle_("Stop & Quit")
         alert.addButtonWithTitle_("Cancel")
         if alert.runModal() != 1000:
@@ -264,7 +265,7 @@ class SandwicherApp:
     def _main_window(self):
         win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(0, 0, 1100, 740), WINDOW_STYLE, NSBackingStoreBuffered, False)
-        win.setTitle_("Sandwicher")
+        win.setTitle_(TITLE)
         win.setTitlebarAppearsTransparent_(True)
         win.setTitleVisibility_(1)                      # hidden
         tb = NSToolbar.alloc().initWithIdentifier_("sandwicher.main")
@@ -359,6 +360,18 @@ class SandwicherApp:
                 js = "window.SW&&SW.recv(%s)" % json.dumps({"kind": kind, "data": data}, default=str)
             web.evaluateJavaScript_completionHandler_(js, None)
 
+    def macro_changed(self):
+        """Another macro was chosen: both pages start over with its data."""
+        for name in ("main", "overlay"):
+            if self.loaded[name]:
+                self._send_init(name)
+
+    def _send_init(self, name: str):
+        payload = self.ctrl.init_payload()
+        payload.update(self._env_info())
+        js = "window.SW&&SW.recv(%s)" % json.dumps({"kind": "init", "data": payload}, default=str)
+        (self.main_web if name == "main" else self.overlay_web).evaluateJavaScript_completionHandler_(js, None)
+
     def toast(self, text: str, kind: str = "info"):
         if text:
             self.send("toast", {"text": text, "kind": kind})
@@ -430,10 +443,9 @@ class SandwicherApp:
         c = self.ctrl
         if t == "ready":
             self.loaded[src] = True
-            payload = c.init_payload()
-            payload.update(self._env_info())
-            js = "window.SW&&SW.recv(%s)" % json.dumps({"kind": "init", "data": payload}, default=str)
-            (self.main_web if src == "main" else self.overlay_web).evaluateJavaScript_completionHandler_(js, None)
+            self._send_init(src)
+        elif t == "macro":
+            c.select_macro(str(m.get("key", "")))
         elif t == "start":
             c.start(m.get("mode", "normal"))
         elif t == "toggle":
@@ -505,8 +517,9 @@ class SandwicherApp:
             ws.openURL_(NSURL.URLWithString_("https://www.roblox.com/download"))
             return
         if action == "join":
-            link = roblox.deep_link_private(self.ctrl.settings.get("server_link", ""))
-            url = link or roblox.deep_link_public(self.ctrl_cfg_place())
+            from .. import settings
+            link = settings.load_env(self.ctrl.macro).get("ROBLOX_SERVER_LINK", "")
+            url = roblox.deep_link_private(link) or roblox.deep_link_public(MACROS[self.ctrl.macro].place_id)
             roblox.open_url(url)
         elif action == "fullscreen":
             def go():
@@ -517,22 +530,17 @@ class SandwicherApp:
         else:
             self.activate_roblox()
 
-    @staticmethod
-    def ctrl_cfg_place() -> int:
-        from .. import config
-        return config.load()["roblox"]["place_id"]
-
     def open_thing(self, what: str):
         ws = NSWorkspace.sharedWorkspace()
         if what == "data":
-            os.makedirs(DATA, exist_ok=True)
-            ws.openURL_(NSURL.fileURLWithPath_(DATA))
+            os.makedirs(HOME, exist_ok=True)
+            ws.openURL_(NSURL.fileURLWithPath_(HOME))
         elif what == "url":
             url = str(self._last_url or "")
             if url.startswith(("https://", "http://")):
                 ws.openURL_(NSURL.URLWithString_(url))
         elif what == "log":
-            p = os.path.join(DATA, "logs", "bot.log")
+            p = os.path.join(macro_dir(self.ctrl.macro), "logs", "bot.log")
             if os.path.exists(p):
                 ws.openURL_(NSURL.fileURLWithPath_(p))
             else:
@@ -543,7 +551,7 @@ class SandwicherApp:
             bundle = os.path.abspath(os.path.join(os.path.dirname(sys.executable), "..", ".."))
             cmd = f'sleep 1.2; open "{bundle}"'
         else:
-            argv = " ".join(f'"{a}"' for a in [sys.executable, "-m", "sandwich_bot.app", *sys.argv[1:]])
+            argv = " ".join(f'"{a}"' for a in [sys.executable, "-m", "macros.app", *sys.argv[1:]])
             cmd = f'sleep 1.2; cd "{ROOT}" && {argv} >/dev/null 2>&1'
         subprocess.Popen(["/bin/sh", "-c", cmd], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -617,7 +625,7 @@ class SandwicherApp:
         """--dev: one-line commands in <data>/debug/jobs/app*.job (for testing):
         start [normal|once|dry] | toggle | pause | resume | stop | page <name> |
         snapshot <main|overlay> | overlay <show|hide> | js <code> | quit"""
-        d = os.path.join(DATA, "debug", "jobs")
+        d = os.path.join(HOME, "debug", "jobs")
         try:
             names = sorted(n for n in os.listdir(d) if n.startswith("app") and n.endswith(".job"))
         except OSError:
@@ -653,7 +661,7 @@ class SandwicherApp:
 
     def snapshot(self, which: str):
         web = self.overlay_web if which == "overlay" else self.main_web
-        out = os.path.join(DATA, "debug", f"snap_{which}.png")
+        out = os.path.join(HOME, "debug", f"snap_{which}.png")
 
         def done(image, error):
             try:
@@ -690,16 +698,16 @@ class SandwicherApp:
             menu.addItem_(it)
             return it
         cmd = NSEventModifierFlagCommand
-        app_m = submenu("Sandwicher")
-        add(app_m, "About Sandwicher", "showAbout:")
+        app_m = submenu(TITLE)
+        add(app_m, f"About {TITLE}", "showAbout:")
         app_m.addItem_(NSMenuItem.separatorItem())
         add(app_m, "Settings…", "showPage:", ",", tag=3)
         app_m.addItem_(NSMenuItem.separatorItem())
-        add(app_m, "Hide Sandwicher", "hide:", "h", target=NSApp())
+        add(app_m, f"Hide {TITLE}", "hide:", "h", target=NSApp())
         add(app_m, "Hide Others", "hideOtherApplications:", "h", cmd | NSEventModifierFlagOption, target=NSApp())
         add(app_m, "Show All", "unhideAllApplications:", target=NSApp())
         app_m.addItem_(NSMenuItem.separatorItem())
-        add(app_m, "Quit Sandwicher", "terminate:", "q", target=NSApp())
+        add(app_m, f"Quit {TITLE}", "terminate:", "q", target=NSApp())
         edit = submenu("Edit")
         add(edit, "Undo", "undo:", "z", target=None)
         add(edit, "Redo", "redo:", "z", cmd | NSEventModifierFlagShift, target=None)
@@ -723,11 +731,11 @@ class SandwicherApp:
         add(win, "Close Window", "performClose:", "w", target=None)
         add(win, "Minimize", "performMiniaturize:", "m", target=None)
         add(win, "Zoom", "performZoom:", target=None)
-        add(win, "Sandwicher", "showMain:", "0")
+        add(win, TITLE, "showMain:", "0")
         win.addItem_(NSMenuItem.separatorItem())
         add(win, "Bring All to Front", "arrangeInFront:", target=NSApp())
         hlp = submenu("Help")
-        add(hlp, "Sandwicher User Guide", "showGuide:", "?")
+        add(hlp, f"{TITLE} User Guide", "showGuide:", "?")
         NSApp().setMainMenu_(bar)
         NSApp().setWindowsMenu_(win)
         NSApp().setHelpMenu_(hlp)
@@ -768,8 +776,8 @@ def _un_notify(title: str, text: str, ask: bool) -> bool:
 
 
 def _setup_logging():
-    os.makedirs(os.path.join(DATA, "logs"), exist_ok=True)
-    h = logging.handlers.RotatingFileHandler(os.path.join(DATA, "logs", "app.log"), maxBytes=2_000_000, backupCount=2)
+    os.makedirs(os.path.join(HOME, "logs"), exist_ok=True)
+    h = logging.handlers.RotatingFileHandler(os.path.join(HOME, "logs", "app.log"), maxBytes=2_000_000, backupCount=2)
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
     root = logging.getLogger()
     root.setLevel(logging.INFO)
@@ -780,12 +788,15 @@ def _setup_logging():
 
 def run(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    dev = "--dev" in argv or os.environ.get("SANDWICHER_DEV") == "1"
-    os.makedirs(DATA, exist_ok=True)
+    dev = "--dev" in argv or os.environ.get("MACROS_DEV") == "1"
+    os.makedirs(HOME, exist_ok=True)
     _setup_logging()
+    copied = bring_over()
+    if copied:
+        log.info("brought over from Sandwicher 1.x: %s", ", ".join(copied))
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyRegular)
-    sw = SandwicherApp(dev=dev)
+    sw = MacrosApp(dev=dev)
     app.setDelegate_(sw.delegate)
     from PyObjCTools import AppHelper
     AppHelper.runEventLoop(installInterrupt=not FROZEN)

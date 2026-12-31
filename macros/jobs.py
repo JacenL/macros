@@ -7,7 +7,7 @@ Monitoring) without opening new windows. A one-line job file dropped in
 ``debug/jobs/`` also starts work; only these run:
 
     bot [--flags]                 the bot (flags as for run.sh)
-    check <name>                  python -m sandwich_bot.calibrate <name>
+    check <name>                  python -m macros.sandwich.calibrate <name>
     probe <script> [args]         tools/<script>.py
     stop                          interrupt the running job (like Control-C)
 
@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 
-from .config import ROOT
+from .paths import ROOT
 
 DEBUG = os.path.join(ROOT, "debug")
 JOBS = os.path.join(DEBUG, "jobs")
@@ -47,9 +47,9 @@ def parse(line: str) -> Job | str:
     if not all(WORD.match(a) for a in args):
         return f"refused arguments {args!r} (plain words only)"
     if kind == "bot":
-        return "bot", [PY, "-u", "-m", "sandwich_bot.bot", *args], "bot"
+        return "bot", [PY, "-u", "-m", "macros.sandwich.bot", *args], "bot"
     if kind == "check" and len(args) == 1:
-        return f"check {args[0]}", [PY, "-u", "-m", "sandwich_bot.calibrate", args[0]], args[0]
+        return f"check {args[0]}", [PY, "-u", "-m", "macros.sandwich.calibrate", args[0]], args[0]
     if kind == "probe" and args and args[0] != "runner" \
             and os.path.isfile(os.path.join(ROOT, "tools", args[0] + ".py")):
         return f"probe {args[0]}", [PY, "-u", os.path.join("tools", args[0] + ".py"), *args[1:]], "probe"

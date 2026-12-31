@@ -1,0 +1,35 @@
+"""The macros the app offers. To add one: a package with a ``bot.py`` (a
+``runner.BaseBot``), an entry here, its block in ``settings.DEFAULTS["macros"]``, and
+its parts of the pages (``data-for="<key>"`` in ``app/web``)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .allow import Allow
+
+
+@dataclass(frozen=True)
+class Macro:
+    key: str                     # settings, data folder, pages
+    name: str                    # shown in the app
+    game: str                    # the Roblox game's name
+    place_id: int
+    module: str                  # its bot: python -m <module>, or --bot <key> in the packaged app
+    modes: dict                  # start mode -> (flags, what the timeline says)
+    allow: Allow                 # every key, prompt and click it may use
+    link_names: tuple            # environment names of its private server link
+    link_words: tuple            # ...or any *LINK* name with one of these
+
+
+MACROS: dict[str, Macro] = {m.key: m for m in (
+    Macro("sandwicher", "Sandwicher", "My Giant Sandwich", 139546619723000, "macros.sandwich.bot",
+          {"normal": ((), "Started"),
+           "once": (("--once",), "Started a test run (one of each food)"),
+           "dry": (("--dry-run", "--pulls", "30"), "Started a lever test (nothing is bought)")},
+          Allow(keys=frozenset({"w", "a", "s", "d", "left", "right", "i", "period"}),
+                prompts=frozenset({"Pull Lever", "Buy Food", "Insert"}),
+                clicks=frozenset({"Home button", "floor button", "start part", "Trash",
+                                  "purchase window X", "Reconnect"}),
+                masked=frozenset({"Trash"})),
+          ("SANDWICHER_SERVER_LINK", "ROBLOX_SERVER_LINK"), ("SANDWICH",)),
+)}

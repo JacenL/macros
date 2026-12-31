@@ -15,7 +15,9 @@ import time
 
 from .. import keys, roblox, sysmon
 from .. import settings as S
-from ..config import DATA, FOODS
+from ..paths import HOME, macro_dir
+from ..registry import MACROS
+from ..sandwich.config import FOODS
 from . import perms
 from .botproc import BotProcess, bot_flags
 from .hotkeys import matches
@@ -25,7 +27,7 @@ log = logging.getLogger("app")
 VERSION = "1.0.0"
 LIVE = ("countdown", "starting", "running", "paused", "stopping")     # a session is on
 
-# the bot's exit codes (sandwich_bot/bot.py)
+# the bot's exit codes (macros/runner.py)
 EXIT_SETUP, EXIT_MEMORY, EXIT_STUCK = 2, 3, 4
 HARD_CAP_MB = 2500               # the app ends a bot past this (the bot's own limit is 1500)
 RESTART_DELAYS = (10, 60, 300)   # after the 1st, 2nd, 3rd unexpected exit within 30 min
@@ -85,6 +87,38 @@ class Controller:
                                  on_exit=lambda code: self.inbox.put(("exit", code)))
         self._read_state_file()
 
+    # ================================================================ macros
+    @property
+    def macro(self) -> str:
+        """The chosen macro: what the window shows and what Start runs."""
+        return self.settings["macro"]
+
+    @property
+    def name(self) -> str:
+        return MACROS[self.macro].name
+
+    def _state_path(self) -> str:
+        return os.path.join(macro_dir(self.macro), "state.json")
+
+    def select_macro(self, key: str):
+        """Choose a macro. Only one can run, and the window shows the one that does:
+        while a session is on, the choice stays until it is stopped."""
+        if key not in MACROS or key == self.macro:
+            return
+        if self.phase in LIVE or self.proc.running:
+            self.ui.toast(f"{self.name} is still on. Stop it first, then switch to {MACROS[key].name}.", "warn")
+            self.ui.send("macro", {"macro": self.macro}, overlay=False)
+            return
+        self.settings = S.save({**self.settings, "macro": key})
+        self.status, self.session, self.exit_info, self.stop_reason = {}, None, None, ""
+        self.restarts, self.memory_restarts, self.quick_crashes = [], [], 0
+        self.state_file = {}
+        self._read_state_file()
+        self.timeline.clear()
+        self.logs.clear()
+        self._log_out = []
+        self.ui.macro_changed()
+
     # ============================================================ snapshots
     def bot_info(self) -> dict:
         return {"phase": self.phase, "mode": self.mode, "countdown": self.countdown, "session": self.session,
@@ -95,7 +129,9 @@ class Controller:
         return {"version": VERSION, "settings": S.public(self.settings), "perms": self.perms,
                 "roblox": self.roblox, "bot": self.bot_info(), "status": self.status, "state": self.state_file,
                 "logs": list(self.logs)[-600:], "timeline": list(self.timeline)[-200:],
-                "hotkeys": hotkey_names(self.settings), "dataDir": DATA, "health": self.health,
+                "hotkeys": hotkey_names(self.settings), "dataDir": HOME, "health": self.health,
+                "macro": self.macro,
+                "macros": [{"key": m.key, "name": m.name, "game": m.game} for m in MACROS.values()],
                 "foods": {k: {"name": f.name, "machine": f.machine, "cook_s": f.cook_s} for k, f in FOODS.items()}}
 
     def push_bot(self):
@@ -124,7 +160,7 @@ class Controller:
             self.ui.toast(self.exit_info["text"], "error")
             self.push_bot()
             return
-        self.mode = mode if mode in ("normal", "once", "dry") else "normal"
+        self.mode = mode if mode in MACROS[self.macro].modes else "normal"
         self.exit_info = None
         self.stop_reason = ""
         self.user_stop = False
@@ -145,22 +181,21 @@ class Controller:
 
     def _launch(self):
         self.countdown = None
-        flags = bot_flags(self.settings, self.mode)
-        if not self.proc.start(flags):
+        flags = bot_flags(self.settings, self.mode, self.macro)
+        if not self.proc.start(self.macro, flags):
             self.phase = "idle"
             self.ui.toast("The bot could not be started. See Activity for details.", "error")
             self.push_bot()
             return
         now = self.clock()
-        log.info("bot started (pid %s, flags %s)", self.proc.pid, " ".join(flags))
+        log.info("%s started (pid %s, flags %s)", self.name, self.proc.pid, " ".join(flags))
         self.launched_at = now
         self.killed_for_memory = False
         self.phase = "starting"
         self.pause_reason = ""
-        self.session = {"started": now, "run_s": 0.0, "seg": now, "delivered0": None, "pulls0": None}
+        self.session = {"started": now, "run_s": 0.0, "seg": now, "stats0": None}
         self.status = {}
-        self._event("session", text={"normal": "Started", "once": "Started a test run (one of each food)",
-                                     "dry": "Started a lever test (nothing is bought)"}[self.mode])
+        self._event("session", text=MACROS[self.macro].modes[self.mode][1])
         self.push_bot()
         self.ui.play("Pop")
 
@@ -226,6 +261,12 @@ class Controller:
                 cur["rescue"].update(v)
             elif k == "overlay" and isinstance(v, dict):
                 cur["overlay"].update(v)
+            elif k == "macro":
+                continue                                 # select_macro: not while one runs
+            elif k == "macros" and isinstance(v, dict):
+                for key, part in v.items():
+                    if key in cur["macros"] and isinstance(part, dict):
+                        cur["macros"][key].update(part)
             else:
                 cur[k] = v
         self.settings = S.save(cur)
@@ -257,11 +298,13 @@ class Controller:
         return None
 
     def reset(self, what: str):
-        """Forget learned routes/calibration or machine timers (state.json)."""
+        """Sandwicher: forget learned routes/calibration or machine timers (state.json)."""
+        if self.macro != "sandwicher":
+            return
         if self.proc.running:
             self.ui.toast("Stop the bot first.", "error")
             return
-        p = os.path.join(DATA, "state.json")
+        p = self._state_path()
         try:
             with open(p) as f:
                 st = json.load(f)
@@ -276,6 +319,7 @@ class Controller:
             st["slots"] = {m: [None] * 5 for m in ("toaster", "pan", "board")}
             st["own"] = {}
             st.setdefault("learned", {}).pop("holding", None)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
         tmp = p + ".tmp"
         with open(tmp, "w") as f:
             json.dump(st, f, indent=1)
@@ -386,7 +430,7 @@ class Controller:
             kind = obj.pop("event")
             if kind == "notify":
                 self.ui.toast(obj.get("text", ""), "warn")
-                self.ui.mac_notify("Sandwicher", obj.get("text", ""))
+                self.ui.mac_notify(self.name, obj.get("text", ""))
             elif kind == "error":
                 self.exit_info = {"code": None, "error": obj.get("code"), "text": obj.get("text", "")}
                 self.ui.toast(obj.get("text", ""), "error")
@@ -394,9 +438,8 @@ class Controller:
             return
         self.status = obj
         self._status_dirty = True
-        if self.session is not None and self.session.get("delivered0") is None and "stats" in obj:
-            self.session["delivered0"] = sum((obj["stats"].get("delivered") or {}).values())
-            self.session["pulls0"] = obj["stats"].get("pulls", 0)
+        if self.session is not None and self.session.get("stats0") is None and "stats" in obj:
+            self.session["stats0"] = json.loads(json.dumps(obj["stats"]))   # this session counts from here
         st = obj.get("state")
         if self.phase in ("stopping", "idle"):
             return
@@ -446,13 +489,13 @@ class Controller:
             why = "Stopped" if self.user_stop else (f"Stopped: {self.stop_reason}" if self.stop_reason else "Finished")
             self._event("session", text=why)
             if not self.user_stop and self.mode == "normal":
-                self.ui.mac_notify("Sandwicher stopped", self.stop_reason or "The bot stopped by itself.")
+                self.ui.mac_notify(f"{self.name} stopped", self.stop_reason or "The bot stopped by itself.")
             self.ui.play("Bottle")
         elif code == EXIT_STUCK:
             text = f"Stopped to be safe: {self.stop_reason or 'it kept failing'}. Check Roblox, then press Start."
             self.exit_info.update(error="stuck", text=text)
             self._event("crash", text=text)
-            self.ui.mac_notify("Sandwicher stopped", text)
+            self.ui.mac_notify(f"{self.name} stopped", text)
         elif code == EXIT_SETUP:
             self._event("crash", text=self.exit_info.get("text") or "The bot could not start.")
         elif memory:
@@ -462,7 +505,7 @@ class Controller:
                         "Press Start to run it again; if this repeats, send the log to the developer.")
                 self.exit_info.update(error="memory", text=text)
                 self._event("crash", text=text)
-                self.ui.mac_notify("Sandwicher stopped", text)
+                self.ui.mac_notify(f"{self.name} stopped", text)
             else:
                 self.memory_restarts.append(now)
                 text = "The bot was using too much memory, so it is starting fresh."
@@ -483,12 +526,12 @@ class Controller:
                        "it quit unexpectedly 3 times within 30 minutes" if self.settings["auto_restart"] else
                        "automatic restarts are off")
                 self.exit_info.update(error="crash", text=f"The bot stays stopped: {why}. Press Start to try again.")
-                self.ui.mac_notify("Sandwicher stopped", self.exit_info["text"])
+                self.ui.mac_notify(f"{self.name} stopped", self.exit_info["text"])
         if restart_in is not None:
             short = sysmon.mac_is_short_of_memory()
             if short:
                 self.exit_info.update(error="memory", text=f"Not restarted: {short}. Close some apps, then press Start.")
-                self.ui.mac_notify("Sandwicher stopped", self.exit_info["text"])
+                self.ui.mac_notify(f"{self.name} stopped", self.exit_info["text"])
             else:
                 self.phase = "countdown"
                 self.countdown = {"end": now + restart_in, "action": "restart", "total": restart_in}
@@ -520,12 +563,17 @@ class Controller:
             self.session["seg"] = None
 
     def _read_state_file(self) -> bool:
-        p = os.path.join(DATA, "state.json")
+        p = self._state_path()
         try:
             with open(p) as f:
                 st = json.load(f)
         except (OSError, ValueError):
             return False
+        if self.macro != "sandwicher":
+            new = {"stats": st.get("stats", {}), "saved_at": st.get("saved_at")}
+            changed = new != self.state_file
+            self.state_file = new
+            return changed
         learned = st.get("learned") or {}
         routes = learned.get("routes") or {}
         new = {"slots": st.get("slots", {}), "stats": st.get("stats", {}), "holding": learned.get("holding"),

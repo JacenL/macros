@@ -7,11 +7,11 @@ import subprocess
 log = logging.getLogger("bot.notify")
 
 
-def notify(message: str, title: str = "Sandwicher", sound: bool = True) -> None:
+def notify(message: str, title: str = "Macros", sound: bool = True) -> None:
     log.warning("NOTIFY: %s", message)
     from . import status
     if status.STATUS.enabled:
-        # run by the Sandwicher app: it shows the message (and a Mac notification
+        # run by the app: it shows the message (and a Mac notification
         # when the user wants them)
         status.event("notify", text=message, sound=sound)
         return

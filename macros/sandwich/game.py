@@ -13,18 +13,20 @@ import statistics
 import time
 
 from . import layout as L
-from . import roblox
-from . import status
+from .. import roblox
+from .. import status
 from . import textmatch as tm
 from . import vision as V
-from .capture import Frame, snap
+from ..capture import Frame, snap
+from ..errors import NeedRecovery, ScreenBlocked
 from .config import FOOD_BY_MACHINE, FOODS, Food
-from .inputs import Controller, Inputs, NotFocused
-from .notify import notify
+from ..inputs import Controller, Inputs, NotFocused
+from ..notify import notify
 from .scheduler import Scheduler
-from .status import machine_label
+from ..status import machine_label
 
 log = logging.getLogger("bot.game")
+roblox.ready = lambda fr: V.in_game(fr) or V.loading_screen(fr)      # what roblox.focus waits to see
 
 _STAMPED = __import__("re").compile(r"^\d{8}-\d{6}_[\w-]+\.jpg$")
 
@@ -57,17 +59,8 @@ def prune_debug(debug_dir: str, keep: int) -> int:
     return gone
 
 
-class NeedRecovery(Exception):
-    """Something unexpected: go Home / reconnect / rejoin, then retry."""
-
-
 class NoFreeMachine(Exception):
     """Holding food but no empty machine of that type could be found."""
-
-
-class ScreenBlocked(Exception):
-    """A system dialog covers the game: wait for the user to answer it (the bot
-    never does), without counting it as a failure."""
 
 
 class MachineBusy(Exception):
@@ -396,7 +389,7 @@ class Game:
             if V.on_prompt_panel(f, x, y):
                 log.warning("not clicking at (%.3f, %.3f): a prompt panel is there", x / fr.W, y / fr.H)
                 return False
-        self.inp.click(*self.px_to_pts(fr, x, y))
+        self.inp.click(*self.px_to_pts(fr, x, y), what="start part")
         return True
 
     def save_debug(self, fr: Frame, tag: str, boxes=(), stamp: bool = True):
@@ -468,7 +461,7 @@ class Game:
                 self.ctl.check()
             xp, yp = self.px_to_pts(fr, *pw.x_point)
             log.warning("closing purchase window via X at %s (attempt %d)", pw.x_point, attempt + 1)
-            self.inp.click(xp, yp)
+            self.inp.click(xp, yp, what="purchase window X")
             self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)  # park cursor away from the dialog
             time.sleep(1.0)
             fr = self.snap()
@@ -497,7 +490,7 @@ class Game:
                 if V.in_game(fr):
                     same, why = V.same_prompt_detail(fr, *self._lever_sig)
                     if same:
-                        self.inp.tap("e", hold_s=hold)
+                        self.inp.press_prompt(expected, hold)
                         self.last_input_time = time.time()
                         return True
                 if i < 3:
@@ -529,7 +522,7 @@ class Game:
                 return False
         if expected == "Pull Lever":
             self._lever_sig = (p, V.prompt_signature(fr, p))
-        self.inp.tap("e", hold_s=hold)
+        self.inp.press_prompt(expected, hold)
         self.last_input_time = time.time()
         return True
 
@@ -571,7 +564,7 @@ class Game:
             if not V.home_visible(fr):           # (off our plot the floor button goes; Home still works)
                 raise NeedRecovery("not in game")
             self.close_emote_wheel(fr)
-            self.inp.click_norm(*self.S["home_btn"])
+            self.inp.click_norm(*self.S["home_btn"], what="Home button")
             self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)   # cursor out of the way
             self.sleep(self.T["after_home_s"])
             fr = self.guard()
@@ -854,7 +847,7 @@ class Game:
         if V.floor(fr) == "top":
             return fr
         for attempt in range(3):
-            self.inp.click_norm(*self.S["floor_btn"])
+            self.inp.click_norm(*self.S["floor_btn"], what="floor button")
             self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)
             self.sleep(self.T["after_floor_s"])
             fr = self.guard()
@@ -1135,7 +1128,7 @@ class Game:
             b = labels[0]
             log.warning("trashing the held food: %s", why)
             status.activity("Throwing away the food in hand", detail=why)
-            self.inp.click(*self.px_to_pts(fr, b.cx, b.cy), allow_masked=True)
+            self.inp.click(*self.px_to_pts(fr, b.cx, b.cy), what="Trash")
             self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)
             for _ in range(5):
                 self.sleep(0.3)
@@ -2676,7 +2669,7 @@ class Game:
             log.warning("disconnected (%s) -> Reconnect", dc.text)
             self.ensure_focus()
             xp, yp = self.px_to_pts(fr, dc.reconnect.cx, dc.reconnect.cy)
-            self.inp.click(xp, yp)
+            self.inp.click(xp, yp, what="Reconnect")
             if self.wait_in_game(90):
                 self.sched.count("rejoins")
                 self.sleep(4)  # let the mic toast clear

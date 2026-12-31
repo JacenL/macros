@@ -2,7 +2,10 @@
 
 Safety properties enforced here, independent of any game logic:
   * Enter/Return/Space/Escape and any modifier combos are never sent.
-  * Clicks inside the configured no-click rectangles are refused.
+  * Only the keys, prompts and clicks on the macro's allow list (``allow.Allow``)
+    are sent. E goes out only through ``press_prompt``, for a listed prompt.
+  * Clicks inside the configured no-click rectangles are refused, except on the few
+    listed targets that lie in one (``Allow.masked``).
   * Every synthetic event carries a magic tag so the monitor can tell the
     user's own keyboard/trackpad input apart and pause the bot instantly.
   * While paused or stopped, every output call raises instead of acting.
@@ -15,6 +18,8 @@ import time
 from contextlib import contextmanager
 
 import Quartz
+
+from .allow import Allow
 
 log = logging.getLogger("bot.input")
 
@@ -106,10 +111,14 @@ class Controller:
 
 
 class Inputs:
-    def __init__(self, controller: Controller, screen_pts: tuple[float, float], no_click: list, dry: bool = False):
+    def __init__(self, controller: Controller, screen_pts: tuple[float, float], no_click: list, *,
+                 allow: Allow, dry: bool = False):
         self.ctl = controller
         self.Wp, self.Hp = screen_pts
         self.no_click = no_click
+        self.allow = allow
+        self._key_codes = {KEY[k] for k in allow.keys} - {KEY["e"]}
+        self._e_granted = False          # only while press_prompt presses it
         self.dry = dry                   # dry=True: log only, post nothing (tests)
         self._src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
         self._held: set[int] = set()
@@ -149,6 +158,8 @@ class Inputs:
     def _key(self, code: int, down: bool):
         if code in FORBIDDEN_KEYCODES:
             raise ValueError(f"refusing to send forbidden key code {code}")
+        if down and code not in self._key_codes and not (code == KEY["e"] and self._e_granted):
+            raise ValueError(f"refusing key code {code}: not on this macro's allow list")
         ev = Quartz.CGEventCreateKeyboardEvent(self._src, code, down)
         self._post(ev, ("key", code, down))
         (self._held.add if down else self._held.discard)(code)
@@ -173,6 +184,17 @@ class Inputs:
             self._sleep(hold_s)
         finally:
             self._key(code, False)
+
+    def press_prompt(self, prompt: str, hold_s: float = 0.06):
+        """Press E on a prompt the caller just read on the screen. The only way E is
+        ever sent, and only for the prompts on the macro's allow list."""
+        if prompt not in self.allow.prompts:
+            raise ValueError(f"refusing E on {prompt!r}: not on this macro's allow list")
+        self._e_granted = True
+        try:
+            self.tap("e", hold_s)
+        finally:
+            self._e_granted = False
 
     def hold(self, keys: list[str], seconds: float):
         """Hold several movement keys together (e.g. ['w','d']) for a while."""
@@ -226,11 +248,14 @@ class Inputs:
         ev = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventMouseMoved, (xp, yp), Quartz.kCGMouseButtonLeft)
         self._post(ev, ("move", round(xp), round(yp)))
 
-    def click(self, xp: float, yp: float, *, allow_masked: bool = False):
-        """Left click at a point (in *points*). Refuses the no-click areas."""
+    def click(self, xp: float, yp: float, *, what: str):
+        """Left click at a point (in *points*) on ``what``, a target on the macro's
+        allow list. Refuses the no-click areas."""
         self.ctl.check()
+        if what not in self.allow.clicks:
+            raise ValueError(f"refusing a click on {what!r}: not on this macro's allow list")
         nx, ny = xp / self.Wp, yp / self.Hp
-        if not allow_masked and self.in_no_click(nx, ny):
+        if what not in self.allow.masked and self.in_no_click(nx, ny):
             raise ValueError(f"refusing click inside a no-click area at ({nx:.3f},{ny:.3f})")
         self.move(xp, yp)
         self._sleep(0.05)
@@ -279,6 +304,8 @@ class Inputs:
 
     def scroll(self, lines: int):
         self.ctl.check()
+        if not self.allow.scroll:
+            raise ValueError("refusing to scroll: not on this macro's allow list")
         self._ensure_focus()
         ev = Quartz.CGEventCreateScrollWheelEvent(self._src, Quartz.kCGScrollEventUnitLine, 1, int(lines))
         self._post(ev, ("scroll", int(lines)))
@@ -302,7 +329,7 @@ class InputMonitor(threading.Thread):
     def __init__(self, controller: Controller, inputs: Inputs, auto_pause: bool = True,
                  own_hotkeys: bool = True, ignore=()):
         """``own_hotkeys``: F8/F9 and Control+Option+P/Q work (off when the
-        Sandwicher app owns the hotkeys). ``ignore``: (key code, modifier flags)
+        app owns the hotkeys). ``ignore``: (key code, modifier flags)
         presses that never count as the user touching the keyboard -- the app's
         own hotkeys, which it handles itself."""
         super().__init__(daemon=True, name="input-monitor")

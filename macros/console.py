@@ -1,5 +1,5 @@
 """Commands on the bot's standard input: r = resume, p = pause, q = quit
-(typed in its Terminal window, or sent by the Sandwicher app)."""
+(typed in its Terminal window, or sent by the app)."""
 from __future__ import annotations
 
 import sys

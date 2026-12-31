@@ -37,7 +37,7 @@ It only looks at the screen (screenshots kept in memory, Apple's built-in text r
 - **Dashboard:** the session's running time, deliveries and lever pulls, the next machine to free up, and a live board of all 15 machines.
 - **Machines, Activity, Settings:** every machine in detail; a timeline and the full log; hotkeys, overlay, private server link, money collection, notifications, auto-restart and optional Claude help.
 - **User guide:** everything in detail, one click away (**⌘?**).
-- **Your data:** timers, settings and logs live in `~/Library/Application Support/Sandwicher`.
+- **Your data:** timers, settings and logs live in `~/Library/Application Support/Macros`.
 
 ## How it works
 
@@ -46,7 +46,7 @@ It only looks at the screen (screenshots kept in memory, Apple's built-in text r
   - tilt: look all the way up (the game stops the camera there, so it is the same angle every time), then down by a measured amount, fine-tuned on the plate's Collect label (or on the lever's prompt when food on the plate hides the label);
   - square the yaw on the plate to under a degree with small drags.
 
-  Every screen position the bot uses is measured in this view (`sandwich_bot/layout.py`). If Roblox is in a window, the bot switches it to full screen.
+  Every screen position the bot uses is measured in this view (`macros/sandwich/layout.py`). If Roblox is in a window, the bot switches it to full screen.
 - **Each machine tracked:** every machine is numbered 1–5 from left to right: toasters and pans along their row, boards as seen from where the upstairs button lands.
   - The bot reads a whole row in one look from a fixed spot beside the sandwich (left for toasters, right for pans), and the boards in three looks upstairs. It keeps each machine's timer.
   - A board's knife sweeps over its screen and changes the digits it shows, so the bot looks several times and checks each reading against the screen's progress bar.
@@ -104,7 +104,7 @@ It only looks at the screen (screenshots kept in memory, Apple's built-in text r
 Python 3.11 with pyobjc, in `.venv/` (`requirements.txt`; packaging tools in `requirements-build.txt`).
 
 ```zsh
-.venv/bin/python -m sandwich_bot.app       # the app from source (= double-click "Sandwich Bot.command")
+.venv/bin/python -m macros.app       # the app from source (= double-click "Sandwich Bot.command")
 ./run.sh [--dry-run [--pulls N]] [--once]  # the bot alone, in a terminal (r / p / q + Return)
 .venv/bin/python -m pytest -q              # tests
 packaging/build.sh                         # build/dist/Sandwicher.app and build/Sandwicher-<version>.dmg
@@ -112,13 +112,13 @@ packaging/build.sh                         # build/dist/Sandwicher.app and build
 
 - **Permissions from source:** run from source, the app and bot use the permissions of the app that launched them (Terminal, or your editor).
 - **Data folder:** the project folder (`state.json`, `logs/`, `debug/`), unless `SANDWICHER_HOME` is set.
-- **Settings:** any key of `sandwich_bot/config.py` can be overridden in a `config.json` in the data folder.
+- **Settings:** any key of `macros/sandwich/config.py` can be overridden in a `config.json` in the data folder.
 - **Live checks** (Roblox open, fullscreen, at the lever):
 
   ```zsh
-  .venv/bin/python -m sandwich_bot.calibrate test     # what the bot sees (saves an annotated Roblox frame)
-  .venv/bin/python -m sandwich_bot.calibrate input    # synthetic input must NOT pause; your touch MUST pause
-  .venv/bin/python -m sandwich_bot.calibrate home     # clicks Home, confirms the Pull Lever prompt
-  .venv/bin/python -m sandwich_bot.calibrate lever    # one lever pull + label reads
+  .venv/bin/python -m macros.sandwich.calibrate test     # what the bot sees (saves an annotated Roblox frame)
+  .venv/bin/python -m macros.sandwich.calibrate input    # synthetic input must NOT pause; your touch MUST pause
+  .venv/bin/python -m macros.sandwich.calibrate home     # clicks Home, confirms the Pull Lever prompt
+  .venv/bin/python -m macros.sandwich.calibrate lever    # one lever pull + label reads
   ```
 - **Test fixtures:** `tools/extract_fixtures.py` cuts the test fixtures from recordings in `data/*.mov` (git-ignored).
