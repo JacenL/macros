@@ -58,8 +58,7 @@
     if (!["dashboard", "activity", "settings", "guide"].includes(p)) return;
     page = p;
     $$(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
-    const shown = p === "dashboard" && !SW.macro().ready ? "soon" : p;      // not built yet: says so, no controls
-    $$(".page").forEach((s) => s.classList.toggle("active", s.id === `page-${shown}`));
+    $$(".page").forEach((s) => s.classList.toggle("active", s.id === `page-${p}`));
     if (p === "activity") { seenErrors = 0; set($("#act-badge"), ""); scrollLogEnd(true); }
     if (section) { const el = document.getElementById(section); if (el) el.scrollIntoView(); }
   }
@@ -85,7 +84,7 @@
     const cur = SW.macro(), to = (S.macros || []).find((m) => m.key === key);
     if (!to || key === cur.key) return;
     if (S.bot.phase === "idle") { SW.post("macro", { key }); return; }
-    ask(`Stop ${cur.name}?`, `Only one macro can run at a time. ${cur.name} saves its timers before it stops.`,
+    ask(`Stop ${cur.name}?`, "Only one macro can run at a time.",
       `Stop and open ${to.name}`, () => SW.post("macro", { key, stop: true }));
   }
 
@@ -109,7 +108,7 @@
         title = k.open ? `${n(k.open, "machine")} ${k.open > 1 ? "are" : "is"} empty` : k.next && !k.unknown && !k.loaded ? `All cooking until ${SW.clock(k.next.ready_at)}` : "Ready to start";
         sub = S.robloxInstalled === false ? `Roblox isn't installed. <a href="#" data-action="open-roblox" style="color:inherit">Get it</a>`
           : !S.roblox.running ? `Roblox isn't open. <a href="#" data-action="${SW.mine().server_link ? "join" : "open-roblox"}" style="color:inherit">${SW.mine().server_link ? "Join your server" : "Open it"}</a>`
-            : "Stand on your own plot, then press Start.";
+            : `${sand ? "Stand on your own plot" : "Stand at the Roll button"}, then press Start.`;
       }
     } else if (ph === "countdown") {
       title = "Hands off the mouse"; key = "";
@@ -162,7 +161,7 @@
   }
   function renderFigures() {
     const el = $("#figs");
-    if (SW.macro().key !== "sandwicher") return;
+    if (SW.macro().key !== "sandwicher") { show(el, armyFigures()); return; }
     const ses = SW.session(), all = allStats(), total = totalDelivered(all), pulls = all.pulls || 0, k = board();
     const num = (v) => v.toLocaleString(), per = (p, d) => (d ? `${(p / d).toFixed(1)} per food` : "");
     const out = [];
@@ -178,13 +177,50 @@
         ["Delivered", num(total), "in all", "d"], ["Lever pulls", num(pulls), "in all", "p"],
         ["Pulls per food", total ? (pulls / total).toFixed(1) : "—", "on average", "a"], nextFig(k));
     }
+    show(el, out);
+    if (k.next && $("#fig-next")) set($("#fig-next"), SW.hms(k.next.left));
+  }
+  function show(el, out) {
     const sig = JSON.stringify(out.map((o) => (o[3] ? o : o[0])));
     if (el._sig === sig) { set($("#fig-run"), out[0][1]); }
     else { el._sig = sig; el.innerHTML = out.map((o) => fig(...o)).join(""); }
-    if (k.next && $("#fig-next")) set($("#fig-next"), SW.hms(k.next.left));
   }
+  function armyFigures() {
+    const ses = SW.session(), all = allStats(), rolls = all.rolls || 0, num = (v) => v.toLocaleString();
+    const got = Object.values(all.bought || {}).reduce((a, b) => a + b, 0), f = SW.finds().slice(-1)[0];
+    const last = ["Last buy", f ? SW.esc(SW.troop(f)) : "—", f ? when(f.t) : "none yet", "h"];
+    if (!ses) {
+      shown = {};
+      return [["Rolls", num(rolls), "in all", "r"], ["Bought", num(got), "in all", "g"], ["Rolls per buy", got ? (rolls / got).toFixed(1) : "—", "on average", "a"],
+        ["Not read", num(all.unread || 0), rolls ? `${(100 * (all.unread || 0) / rolls).toFixed(1)}% of rolls` : "no rolls yet", "u"], last];
+    }
+    return [[S.bot.phase === "idle" ? "Last run" : "Running", SW.hms(ses.run), `since ${SW.clock(ses.started)}`],
+      ["Rolls", num(ses.rolls), `${num(rolls)} in all`, "r"], ["Bought", num(ses.bought), `${num(got)} in all`, "g"],
+      ["Rolls a minute", ses.rolls > 4 ? (60 * ses.rolls / ses.run).toFixed(1) : "—", ses.rolls > 4 ? "this run" : "after 5 rolls"], last];
+  }
+  const when = (t) => (new Date(t * 1000).toDateString() === new Date().toDateString() ? SW.clock(t) : new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" }));
   const who = (o) => (o.mk === "board" && !(SW.live() ? S.status : S.state).boards_positional ? "a board" : `${o.one.toLowerCase()} ${o.k + 1}`);
   const nextFig = (k) => (k.next ? ["Next one done", `<span id="fig-next" style="all:unset"></span>`, `${who(k.next)}, ${SW.clock(k.next.ready_at)}`, "n"] : ["Next one done", "—", "nothing is cooking", "n"]);
+
+  // ================================================== Platooner: stands and troops
+  function renderArmy() {
+    if (SW.macro().key !== "platooner") return;
+    const last = (S.status && S.status.last) || [], all = allStats(), box = $("#stands");
+    const sig = JSON.stringify(last) + ((S.status && S.status.stats) || {}).rolls;
+    if (box._sig !== sig) {
+      box._sig = sig;
+      const cells = [0, 1, 2].map((i) => last[i] || { name: "Not read", none: true });
+      box.innerHTML = cells.map((c) => `<div class="stand${c.want ? " want" : c.none ? " none" : ""}">${c.want ? SW.TROOP_ART[c.want] : ""}<b>${SW.esc(c.name)}</b><span>${c.want ? "wanted" : c.none ? "" : "passed"}</span></div>`).join("");
+    }
+    $("#roll-sec").hidden = !last.length;
+    set($("#roll-note"), `number ${(all.rolls || 0).toLocaleString()}`);
+    html($("#troops"), Object.keys(SW.TROOPS).map((k) => {
+      const count = (all.bought || {})[k] || 0, by = Object.entries((all.versions || {})[k] || {}).sort((a, b) => b[1] - a[1]);
+      const plain = count - by.reduce((a, b) => a + b[1], 0);
+      const text = by.length ? [...by.map(([v, c]) => `${c} ${v}`), ...(plain > 0 ? [`${plain} normal`] : [])].join(", ") : "";
+      return `<div class="nx tr">${SW.TROOP_ART[k]}<span>${SW.TROOPS[k]}${text ? `<i>${SW.esc(text)}</i>` : ""}</span><b>${count.toLocaleString()}</b></div>`;
+    }).join(""));
+  }
 
   // ============================================================ the machines
   function buildBoard() {
@@ -238,21 +274,23 @@
       case "started": return [`Started ${machineName(e.machine, e.k)}`, "it already had food in it"];
       case "collected": return ["Collected money", `${SW.money(e.before)} to ${SW.money(e.after)}`];
       case "trashed": return ["Threw the food away", why];
-      case "recover": return ["Lost its place, starting over from home", why];
+      case "bought": return [`Bought ${SW.troop(e)}`, ""];
+      case "missed": return [`Couldn't buy ${SW.troop(e)}`, "", "bad"];
+      case "recover": return [SW.macro().key === "platooner" ? "Lost its way" : "Lost its place, starting over from home", why];
       case "rejoin": return [`Rejoined ${e.public ? "a public server" : "your private server"}`, ""];
       case "crash": return ["Quit by itself", why, "bad"];
       case "error": return [why || "Error", "", "bad"];
-      case "paused": return ["Paused", /mouse|keyboard/i.test(why) ? "you touched the mouse or keyboard" : /from the app|hotkey/i.test(why) ? "" : why];
+      case "paused": return ["Paused", /mouse|keyboard/i.test(why) ? "mouse or keyboard" : /from the app|hotkey/i.test(why) ? "" : why];
       case "resumed": return ["Resumed", ""];
       default: return [why || e.kind, ""];
     }
   }
   const GLYPH = { session: "M6 4v10l8-5z", resumed: "M6 4v10l8-5z", paused: "M6 4.500v9M12 4.500v9", collected: "M9 3v12M12 5.500C9.500 3.800 6 5 6.200 7c.3 2.400 5.800 1.700 5.800 4.300 0 2-3.500 2.800-6 1",
-    recover: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", rejoin: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", error: "M9 4v6M9 13.500v.1", crash: "M9 4v6M9 13.500v.1", other: "M5 9h8" };
+    recover: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", rejoin: "M14 9a5 5 0 1 1-1.500-3.600M14 3v3h-3", error: "M9 4v6M9 13.500v.1", missed: "M9 4v6M9 13.500v.1", crash: "M9 4v6M9 13.500v.1", other: "M5 9h8" };
   function eventRow(e, fresh) {
     const [text, more, cls] = eventText(e);
     const day = new Date(e.t * 1000), today = day.toDateString() === new Date().toDateString();
-    return `<div class="ev ${cls || ""}${fresh ? " new" : ""}">${SW.FOOD_ART[e.food] || `<svg class="gy" viewBox="0 0 18 18"><path d="${GLYPH[e.kind] || GLYPH.other}"/></svg>`}<span>${SW.esc(text)}${more ? `<i>, ${SW.esc(more)}</i>` : ""}</span><time title="${SW.esc(day.toLocaleString())}">${today ? SW.clock(e.t) : day.toLocaleDateString([], { month: "short", day: "numeric" })}</time></div>`;
+    return `<div class="ev ${cls || ""}${fresh ? " new" : ""}">${SW.FOOD_ART[e.food] || (e.kind === "bought" && SW.TROOP_ART[e.troop]) || `<svg class="gy" viewBox="0 0 18 18"><path d="${GLYPH[e.kind] || GLYPH.other}"/></svg>`}<span>${SW.esc(text)}${more ? `<i>, ${SW.esc(more)}</i>` : ""}</span><time title="${SW.esc(day.toLocaleString())}">${today ? SW.clock(e.t) : day.toLocaleDateString([], { month: "short", day: "numeric" })}</time></div>`;
   }
   const LISTS = [["#dash-tl", 6], ["#full-tl", 300]];
   function renderTimeline() {
@@ -479,9 +517,9 @@
   }
 
   // ================================================================ messages
-  function render() { renderMacros(); renderHero(); renderBoard(); }
+  function render() { renderMacros(); renderHero(); renderBoard(); renderArmy(); }
   SW.on("init", () => {
-    cdShown = null; shown = {}; $("#figs")._sig = null; $("#next")._sig = null;
+    cdShown = null; shown = {}; $("#figs")._sig = null; $("#next")._sig = $("#stands")._sig = null;
     render(); renderSettings(); renderChecks(); renderHealth(); renderTimeline(); renderLogs();
     seenErrors = 0; set($("#act-badge"), "");
     go(page);

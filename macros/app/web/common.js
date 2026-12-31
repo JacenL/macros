@@ -85,7 +85,7 @@
   SW.FOOD_NAME = { strudel: "Toaster Strudel", raspberry: "Raspberry", kiwi: "Kiwi" };
   SW.COOK = { toaster: 90 * 60, pan: 120 * 60, board: 105 * 60 };
 
-  SW.live = () => ["starting", "running", "paused", "stopping"].includes(SW.state.bot.phase) && SW.state.status && SW.state.status.slots;
+  SW.live = () => ["starting", "running", "paused", "stopping"].includes(SW.state.bot.phase) && SW.state.status && (SW.state.status.slots || SW.state.status.finds);
 
   /* Every machine's state: unknown | open | cooking | loaded, with time left. Toasters
      and pans are numbered along their row, boards from the left as seen where the
@@ -141,12 +141,24 @@
     if (!s) return null;
     const run = s.run_s + (s.seg ? SW.now() - s.seg : 0);
     const stats = (SW.state.status && SW.state.status.stats) || {};
-    const total = Object.values(stats.delivered || {}).reduce((a, b) => a + b, 0);
+    const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0), total = sum(stats.delivered), s0 = s.stats0;
     return {
       run, started: s.started,
-      delivered: !s.stats0 ? 0 : Math.max(0, total - Object.values(s.stats0.delivered || {}).reduce((a, b) => a + b, 0)),
+      delivered: !s0 ? 0 : Math.max(0, total - sum(s0.delivered)),
+      rolls: !s0 ? 0 : Math.max(0, (stats.rolls || 0) - (s0.rolls || 0)),
+      bought: !s0 ? 0 : Math.max(0, sum(stats.bought) - sum(s0.bought)),
       pulls: !s.stats0 ? 0 : Math.max(0, (stats.pulls || 0) - (s.stats0.pulls || 0)),
     };
+  };
+
+  // ------------------------------------------------------------- Platooner's troops
+  SW.TROOPS = { medevac: "Medevac", titan: "Titan", atlas: "Atlas Walker" };
+  SW.troop = (f) => [f.version, SW.TROOPS[f.troop]].filter(Boolean).join(" ");
+  SW.finds = () => ((SW.live() ? SW.state.status : SW.state.state) || {}).finds || [];
+  SW.TROOP_ART = {
+    medevac: `<svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="8" fill="#5d9c94"/><path d="M16 10v12M10 16h12" stroke="#fff" stroke-width="4.200" stroke-linecap="round"/></svg>`,
+    titan: `<svg viewBox="0 0 32 32"><path d="M7 13a9 9 0 0 1 18 0v11a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#8592a3"/><rect x="10" y="13" width="12" height="4.600" rx="2.300" fill="#262a31"/><path d="M13 22.500h6" stroke="#5c6776" stroke-width="2" stroke-linecap="round"/></svg>`,
+    atlas: `<svg viewBox="0 0 32 32"><path d="M11 17l-4 5.500 2 5.500M21 17l4 5.500-2 5.500" fill="none" stroke="#7a6a4c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="7" y="5" width="18" height="13" rx="5" fill="#c0a063"/><circle cx="16" cy="11.500" r="2.600" fill="#3a3122"/></svg>`,
   };
 
   // ------------------------------------------------------------- drawings: flat, no outlines, no gradients
@@ -159,7 +171,7 @@
     <g fill="#fff1cf"><ellipse cx="22" cy="20" rx="2" ry="1.200" transform="rotate(-25 22 20)"/><ellipse cx="32" cy="16.500" rx="2" ry="1.200"/><ellipse cx="42" cy="20.500" rx="2" ry="1.200" transform="rotate(25 42 20.500)"/><ellipse cx="30" cy="25" rx="2" ry="1.200"/></g>
     <path d="M6 32h52v3.500c-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-3 4-6 4-9 0-2.500 3.300-5 3.500-7 1.200z" fill="#5f9a34"/>
     <path d="M9 39.500h46v5H9z" fill="#5b2c17"/><path d="M9 38h46l-9 6.500L37 38z" fill="#f8d147"/><path d="M9 46.500h46c0 5-3 7.500-7 7.500H16c-4 0-7-2.500-7-7.500z" fill="#cd7f22"/></svg>`;
-  const STRIPES = `<svg viewBox="0 0 64 64"><path d="M11 6h42v35L32 58 11 41z" fill="#56683a"/><g fill="none" stroke="#f0b429" stroke-width="6"><path d="M18.500 25.500 32 15.500l13.500 10"/><path d="M18.500 36 32 26l13.500 10"/><path d="M18.500 46.500 32 36.500l13.500 10"/></g></svg>`;
+  const STRIPES = `<svg viewBox="0 0 64 64"><path d="M17 8h30a6 6 0 0 1 6 6v25a6 6 0 0 1-2.700 5L35.300 54a6 6 0 0 1-6.600 0L13.700 44a6 6 0 0 1-2.700-5V14a6 6 0 0 1 6-6z" fill="#7f9b6c"/><g fill="none" stroke="#fbfaf4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.500 27.500 32 20l10.500 7.500"/><path d="M21.500 39.500 32 32l10.500 7.500"/></g></svg>`;
   // the app: one key, pressed by nobody
   SW.LOGO = `<svg viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3c42"/><stop offset="1" stop-color="#212226"/></linearGradient></defs><rect width="64" height="64" rx="14.400" fill="url(#lg)"/><path d="M18.200 43V21.800L32 35.800 45.800 21.800V43" fill="none" stroke="#fff" stroke-width="5.400" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   SW.MACRO_ART = { sandwicher: BURGER, platooner: STRIPES };

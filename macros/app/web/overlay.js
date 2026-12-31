@@ -55,13 +55,16 @@
         if (o.state === "open") open += 1;
       });
       const bal = st.balance, figs = !ses ? [] : [["Delivered", ses.delivered], ["Pulls", ses.pulls], ["Balance", bal == null ? "—" : SW.money(bal)]];
-      const h = figs.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
-      if ($("#figs")._h !== h) { $("#figs")._h = h; $("#figs").innerHTML = h; }
+      figures(figs);
       const nf = SW.nextFree(ms), parts = [], held = SW.live() && SW.FOOD_NAME[S.status.holding];
       if (held) parts.push(`Holding ${held}`);
       if (open) parts.push(`${open} empty`);
       else if (nf) parts.push(`${nf.mk === "board" && !(SW.live() ? S.status : S.state).boards_positional ? "A board" : `${nf.one} ${nf.k + 1}`} done in ${SW.hms(nf.left)}`);
       set($("#facts"), parts.join(", "));
+    } else {
+      const f = SW.finds().slice(-1)[0];
+      figures(!ses ? [] : [["Rolls", ses.rolls.toLocaleString()], ["Bought", ses.bought], ["A minute", ses.rolls > 4 ? (60 * ses.rolls / ses.run).toFixed(1) : "—"]]);
+      set($("#facts"), f ? `Last buy: ${SW.troop(f)}, ${SW.clock(f.t)}` : "Nothing bought yet");
     }
     // the keys
     const bp = $("#b-pause"), cd = ph === "countdown" && b.countdown;
@@ -77,6 +80,10 @@
       dr.style.transition = "none"; dr.style.transform = `scaleX(${1 - left / total})`;
       requestAnimationFrame(() => requestAnimationFrame(() => { dr.style.transition = `transform ${left}s linear`; dr.style.transform = "scaleX(1)"; }));
     } else if (!cd && cdShown) { cdShown = null; dr.style.transition = "none"; dr.style.transform = "scaleX(0)"; }
+  }
+  function figures(list) {
+    const h = list.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
+    if ($("#figs")._h !== h) { $("#figs")._h = h; $("#figs").innerHTML = h; }
   }
   function banner(text, kind) {
     const el = $("#banner");

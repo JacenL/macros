@@ -65,6 +65,9 @@ def test_prompts():
     assert R.read([box("Roll", 0.47, 0.50), box("Troops", 0.505, 0.50)]).roll is None
     assert R.read([box("Buy!", 0.5, 0.52)]).buy and R.read([box("Duy!", 0.5, 0.52)]).buy
     assert not R.read([box("Buy!", 0.9, 0.52)]).buy                        # a shop button
+    assert not R.read([box("Boy", 0.5, 0.52)]).buy
+    both = R.read([box("Buy!", 0.5, 0.52), box("Roll!", 0.5, 0.56)])
+    assert not both.buy and not both.roll                                  # one of them is something else
 
 
 def test_messages():
@@ -74,6 +77,8 @@ def test_messages():
     assert R.read([box("Disconnected", 0.5, 0.4)]).alert
     assert R.read([box("Are you still there?", 0.5, 0.4)]).alert
     assert R.read([box("Warning: suspicious activity", 0.5, 0.4)]).alert
+    assert R.read([box("Are you still", 0.5, 0.40), box("there?", 0.5, 0.43)]).alert           # over two lines
+    assert R.read([box("Kicked", 0.5, 0.4)]).alert
     assert not R.read([box("xx_afk_macro", 0.5, 0.3)]).alert               # a name on the boards
     assert not R.read([box("are you there", 0.1, 0.2)]).alert              # the chat
 
@@ -200,6 +205,7 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(B.config, "DATA", str(tmp_path))
         monkeypatch.setattr(roblox, "frontmost_is_roblox", lambda: True)
         monkeypatch.setattr(roblox, "is_running", lambda: True)
+        monkeypatch.setattr(roblox, "blocking_dialog", lambda **k: None)
         monkeypatch.setattr(B, "screen_points", lambda: (1512.0, 982.0))
 
         def snap():
@@ -240,7 +246,7 @@ def test_only_the_wanted_troops_are_bought(play):
                  ["Gold Atlas Walker", "Tesla Tank", "Behemoth"], ["Dawnstar", "Tesla Tank", "Rainbow Medevac"]])()
     assert w.got == ["Titan", "Gold Atlas Walker", "Rainbow Medevac"] and w.rolled == 4 and not w.wasted
     assert b.sched.stats["bought"] == {"medevac": 1, "titan": 1, "atlas": 1}
-    assert b.sched.stats["versions"] == {"Gold": 1, "Rainbow": 1} and b.sched.stats["rolls"] == 4
+    assert b.sched.stats["versions"] == {"medevac": {"Rainbow": 1}, "titan": {}, "atlas": {"Gold": 1}} and b.sched.stats["rolls"] == 4
     assert b.exit_code == 0 and not b.inp._held
 
 
@@ -292,6 +298,38 @@ def test_starting_off_to_one_side(play):
     assert w.got == ["Titan"]
 
 
+def test_a_second_wanted_troop_hidden_behind_the_games_buttons(play):
+    _b, w = play([["Titan", "Tesla Tank", "Medevac"], FILLER[:3]], tall=(2,))()
+    assert sorted(w.got) == ["Medevac", "Titan"] and w.tilt == 0
+
+
+def test_a_buy_prompt_under_another_name_is_left_alone():
+    lk = R.read([box("Tesla Tank", 0.50, 0.33), box("Titan", 0.58, 0.33), box("Buy!", 0.50, 0.52)])
+    assert lk.buy and lk.wanted and not G.Game._is_at(lk, "titan")
+    assert G.Game._is_at(R.read([box("Titan", 0.51, 0.33), box("Tesla Tank", 0.7, 0.33), box("Buy!", 0.50, 0.52)]), "titan")
+
+
+@pytest.mark.parametrize("at", ["buying", "reading"])
+def test_a_pause_loses_nothing_and_rolls_no_more(play, at):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], stop_after=1)
+    b, w = run(0)
+    name = {"buying": "buy", "reading": "read_names"}[at]
+    real, hit = getattr(b.game, name), []
+
+    def once(*a):
+        if not hit:
+            hit.append(1)
+            b.game.invalidate_home()
+            raise inputs.Paused("mouse")
+        return real(*a)
+    setattr(b.game, name, once)
+    with pytest.raises(inputs.Paused):
+        b.step()
+        b.step()
+    run()
+    assert w.got == ["Titan"] and w.rolled == 1 and b.exit_code == 0
+
+
 # ----------------------------------------------------------------- when it stops
 def test_a_kick_or_a_check_stops_it(play):
     run = play([FILLER[:3]] * 5)
@@ -306,6 +344,57 @@ def test_a_kick_or_a_check_stops_it(play):
 def test_rolls_it_cannot_read_stop_it(play):
     b, w = play([["zz", "zz", "zz"]] * 30)()
     assert b.exit_code == 4 and "couldn't read" in b.ctl.reason and w.rolled == 10
+
+
+def test_a_name_that_never_can_be_read_stops_it(play):
+    b, w = play([["Tesla Tank", "zz", "Dawnstar"]] * 30)()
+    assert b.exit_code == 4 and "all three names" in b.ctl.reason and w.rolled == 10
+
+
+def test_a_message_seen_once_is_looked_at_again(play):
+    run = play([FILLER[:3]] * 3)
+    b, w = run(1)
+    n, real = [0], w.text
+
+    def text():
+        n[0] += 1
+        return real() + ([box("Kicked", 0.5, 0.42)] if n[0] == 3 else [])
+    w.text = text
+    run()
+    assert b.exit_code == 0 and w.rolled == 3
+
+
+def test_no_click_and_no_key_under_a_macos_dialog(play, monkeypatch):
+    run = play([FILLER[:3]] * 3)
+    b, w = run(1)
+    lk = b.game.look()
+    monkeypatch.setattr(roblox, "blocking_dialog", lambda **k: "UserNotificationCenter")
+    n = len(b.inp.posted)
+    with pytest.raises(G.ScreenBlocked):
+        b.game._press(lk, "Roll!")
+    monkeypatch.setattr(dialogs, "purchase_window", lambda fr, cues="": types.SimpleNamespace(x_point=(0.62, 0.3)))
+    with pytest.raises(G.ScreenBlocked):
+        b.game._close_purchase(lk.frame)
+    assert len(b.inp.posted) == n
+
+
+def test_a_look_interrupted_while_tilted_leaves_the_mouse_alone(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))
+    b, w = run(0)
+    real, seen = b.game.look, []
+
+    def look(safe=True):
+        if b.game.tilted and not seen:
+            seen.append(len(b.inp.posted))
+            raise G.ScreenBlocked("UserNotificationCenter")
+        return real(safe)
+    b.game.look = look
+    with pytest.raises(G.ScreenBlocked):
+        b.step()
+    assert len(b.inp.posted) == seen[0] and w.tilt != 0
+    b.game.invalidate_home()
+    run()
+    assert w.tilt == 0 and w.got == ["Titan"]
 
 
 def test_buys_that_do_not_go_through_stop_it(play):
@@ -375,13 +464,14 @@ def test_a_dry_run_presses_nothing(play):
     b, w = run(0)
     w.troops = ["Gold Titan", "Tesla Tank", "Dawnstar"]
     b.dry_run()
-    assert not b.inp.posted and b.sched.last == ["Gold Titan", "Tesla Tank", "Dawnstar"]
+    assert not b.inp.posted and b.sched.last == [{"name": "Gold Titan", "want": "titan"}, {"name": "Tesla Tank", "want": ""},
+                                                   {"name": "Dawnstar", "want": ""}]
 
 
 def test_the_tally_survives_a_restart(tmp_path):
     t = Tally(str(tmp_path / "state.json"))
     t.bought("titan", "Gold")
     t2 = Tally(str(tmp_path / "state.json"))
-    assert t2.stats["bought"]["titan"] == 1 and t2.finds[0]["version"] == "Gold"
+    assert t2.stats["bought"]["titan"] == 1 and t2.stats["versions"]["titan"] == {"Gold": 1} and t2.finds[0]["version"] == "Gold"
     (tmp_path / "state.json").write_text("[1")
     assert Tally(str(tmp_path / "state.json")).stats["rolls"] == 0

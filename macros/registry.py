@@ -20,6 +20,7 @@ class Macro:
     allow: Allow                 # every key, prompt and click it may use
     link_names: tuple            # environment names of its private server link
     link_words: tuple            # ...or any *LINK* name with one of these
+    hands_off: tuple = ()        # modes that press nothing at all
 
     @property
     def ready(self) -> bool:
@@ -45,5 +46,5 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
                 prompts=frozenset({"Roll!", "Buy!"}),
                 clicks=frozenset({"purchase window X"})),
           ("PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
-          ("PLATOON", "ARMY")),
+          ("PLATOON", "ARMY"), hands_off=("dry",)),
 )}

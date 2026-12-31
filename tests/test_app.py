@@ -1,5 +1,6 @@
 """The Sandwicher app without windows: hotkeys, settings, the status pipe, the
 bot's life cycle in the controller, and the input monitor ignoring app hotkeys."""
+import dataclasses
 import json
 import os
 import stat
@@ -433,7 +434,20 @@ def test_switching_macros_when_nothing_runs(ctl):
     assert [e["text"] for e in ctl.timeline] == ["Started"]           # its own timeline is back
 
 
-def test_a_macro_that_is_not_built_never_starts(ctl):
+def test_keys_are_let_go_after_a_kill_but_not_after_only_watching(ctl, monkeypatch):
+    let_go = []
+    monkeypatch.setattr(ctl.ui, "release_keys", lambda: let_go.append(ctl.mode), raising=False)
+    ctl.user_stop = True
+    ctl._on_exit(-9)                                                  # stopped by the user, ended by force
+    assert let_go == ["normal"]
+    ctl.select_macro("platooner")
+    ctl.mode, ctl.user_stop = "dry", False
+    ctl._on_exit(2)
+    assert let_go == ["normal"]
+
+
+def test_a_macro_that_is_not_built_never_starts(ctl, monkeypatch):
+    monkeypatch.setitem(MACROS, "platooner", dataclasses.replace(MACROS["platooner"], module=""))
     ctl.select_macro("platooner")
     ctl.start()
     ctl.toggle()                                                      # (the hotkey)

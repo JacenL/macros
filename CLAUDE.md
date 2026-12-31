@@ -6,8 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Macros**: a macOS app that houses macros for Roblox games. One runs at a time (there is one screen, one mouse, one Roblox).
 - `macros/` is the shared core: screen, input, Roblox, settings, status, the bot runner and the app.
-- Each game has its own package. `macros/registry.py` lists them; Sandwicher (`macros/sandwich/`), and Platooner for *Build an Army!*, which is not built yet: with an empty `module` the app says so and never starts it.
+- Each game has its own package. `macros/registry.py` lists them; Sandwicher (`macros/sandwich/`), and Platooner (`macros/army/`) for *Build an Army!*. With an empty `module` the app says a macro can't run yet and never starts it.
 - See `docs/STATUS.md` for where the work stands.
+
+**Platooner** rolls for troops and buys only Medevac, Titan and Atlas Walker, in any version. How it plays and what stops it: `docs/PLATOONER.md`. Most of this file is about Sandwicher and the shared core.
 
 **Sandwicher** plays *My Giant Sandwich*. It keeps 15 machines cooking:
 - 5 toasters take Toaster Strudel and 5 pans take Raspberry, all on the ground floor.

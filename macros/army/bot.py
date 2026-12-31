@@ -21,7 +21,7 @@ from ..inputs import Controller, InputMonitor, Inputs, NotFocused, Paused, Stopp
 from ..registry import MACROS
 from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
 from . import config
-from .game import Game, Stuck
+from .game import Game, Stuck, stands
 from .reading import TROOPS
 from .tally import Tally
 
@@ -56,9 +56,9 @@ class Bot(BaseBot):
         self.failures = self.not_focused = 0
         self._dialog_notified = 0.0
         self.started_up = False
-        self.unread = self.failed_buys = self.rolls = 0      # in a row, in a row, in this run
+        self.unread = self.failed_buys = 0       # in a row
         self.left: list | None = None            # wanted troops on the stands, still to buy (None: not looked yet)
-        self.lost = False                        # it had to find its way since they were read
+        self.moved = self.lost = False           # since they were read: it walked; it had to find its way
 
     # ---------------------------------------------------------------- start
     def preflight(self) -> bool:
@@ -79,6 +79,9 @@ class Bot(BaseBot):
             self._round()
         except Stuck as e:
             self._stop_stuck(str(e))
+        except Exception:                        # a pause, a dialog, lost: the view may be another one now
+            self.lost = self.moved = True
+            raise
 
     def _round(self):
         g = self.game
@@ -95,48 +98,57 @@ class Bot(BaseBot):
             if g.aside(g.look()):                # started off to one side
                 g.go_back()
                 g.square()
-        if self.left is None:                    # just started: is something wanted up already?
-            lk = g.look()
-            self.left = [w for i, w in enumerate(lk.wanted) if i in lk.sure]
-        if not self.left:
-            self._roll()
-        first = True
+        if self.left is None:                    # just started, or interrupted: what is up already?
+            self._see()
         while self.left:
-            w = self.left.pop(0)
-            if not first or self.lost:           # it has walked since: where is this one now?
-                lk = g.look()
-                now = [m for m in lk.wanted if m.troop == w.troop]
-                if not now and self.lost:
+            w = self.left[0]                     # (it stays on the list until it is known what became of it)
+            if self.moved:                       # it has walked since: where is this one now?
+                lk = g._until(lambda k: any(m.troop == w.troop for m in k.wanted), 0.4)
+                if lk is None and self.lost:
                     log.info("%s is not in sight any more", w.troop)
-                    self.sched.count("missed")
+                    self.left.pop(0)
                     continue
-                w = now[0] if now else w
-            first = False
+                w = next((m for m in lk.wanted if m.troop == w.troop), w) if lk else w
+            self.moved = True
             self._buy(w)
         self.lost = False
-        if self.args.rolls and self.rolls >= self.args.rolls:
+        if self.args.rolls and g.rolls >= self.args.rolls:
             self.ctl.stop("done")
-
-    def _roll(self):
-        g = self.game
+            return
+        self.left = None                         # (a pause from here on: look again what is up)
         self.status.activity("Rolling")
         g.roll()
-        self.rolls += 1
-        self.status.activity("Reading the names")
-        self.left, read = g.read_names()
-        if read or self.left:
+        self._see(rolled=True)
+        if self.args.rolls and g.rolls >= self.args.rolls and not self.left:
+            self.ctl.stop("done")
+
+    def _see(self, rolled: bool = False):
+        g = self.game
+        if not rolled and not g.rolls:           # nothing rolled in this run: one look is enough
+            lk = g.look()
+            self.left, self.moved = [w for i, w in enumerate(lk.wanted) if i in lk.sure], False
+            return
+        try:
+            self.left, read = g.read_names()
+        except NeedRecovery:
+            if rolled:
+                raise
+            self.left, read = [], 3              # interrupted, and the stands are empty now
+        self.moved = False
+        if read >= 3:
             self.unread = 0
         else:
             self.unread += 1
             self.sched.count("unread")
             if self.unread >= self.cfg["max_unread"]:
-                raise Stuck(f"it couldn't read {self.unread} rolls in a row")
+                raise Stuck(f"it couldn't read all three names in {self.unread} rolls in a row")
         self.sched.save()
 
     def _buy(self, w):
         g, name = self.game, full_name(w.troop, w.variant)
         self.status.activity(f"Buying {name}")
         version = g.buy(w)
+        self.left.pop(0)
         if version is None:
             self.failed_buys += 1
             self.sched.count("missed")
@@ -162,7 +174,6 @@ class Bot(BaseBot):
         if owner:
             raise ScreenBlocked(owner)
         self.failures += 1
-        self.lost = True
         self.inp.release_all()
         log.warning("lost: %s", why)
         if self.failures >= self.cfg["max_lost"]:
@@ -203,7 +214,7 @@ class Bot(BaseBot):
                     log.info("%.2f %s", lk.t % 1000, line)
                 if names and names != seen:
                     seen, shots = names, shots + 1
-                    self.sched.last = list(names)
+                    self.sched.last = [{"name": c["name"], "want": c["want"]} for c in stands(lk)]
                     self.status.activity(f"Would buy {want[0]}" if want else "Nothing to buy in this roll")
                     if shots <= 30:
                         self.game.save_debug(lk, "names")

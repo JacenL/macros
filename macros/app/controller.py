@@ -493,7 +493,7 @@ class Controller:
         ran = now - self.launched_at if self.launched_at else 0.0
         self.phase = "idle"
         self.countdown = None
-        if code != 0 and not self.user_stop:
+        if code != 0 and (code < 0 or not self.user_stop) and self.mode not in MACROS[self.macro].hands_off:
             self.ui.release_keys()             # a killed bot cannot let go of keys itself
         if self.user_stop:
             self.stop_reason = ""
@@ -588,7 +588,7 @@ class Controller:
         except (OSError, ValueError):
             return False
         if self.macro != "sandwicher":
-            new = {"stats": st.get("stats", {}), "saved_at": st.get("saved_at")}
+            new = {"stats": st.get("stats", {}), "finds": st.get("finds", []), "saved_at": st.get("saved_at")}
             changed = new != self.state_file
             self.state_file = new
             return changed

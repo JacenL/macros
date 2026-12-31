@@ -13,9 +13,9 @@ KEEP = 60
 class Tally:
     def __init__(self, path: str):
         self.path = path
-        self.stats = {"rolls": 0, "bought": {k: 0 for k in TROOPS}, "versions": {}, "unread": 0, "missed": 0}
+        self.stats = {"rolls": 0, "bought": {k: 0 for k in TROOPS}, "versions": {k: {} for k in TROOPS}, "unread": 0, "missed": 0}
         self.finds: list[dict] = []            # newest last: {t, troop, version}
-        self.last: list[str] = []              # the names of the last roll, left to right
+        self.last: list[dict] = []             # the last roll, left to right: {name, want (a TROOPS key or "")}
         self.on_save = None                    # the app's live status
         self.load()
 
@@ -34,7 +34,9 @@ class Tally:
         for k, v in (st.get("bought") or {}).items():
             if k in TROOPS and isinstance(v, int):
                 self.stats["bought"][k] = v
-        self.stats["versions"] = {str(k): v for k, v in (st.get("versions") or {}).items() if isinstance(v, int)}
+        for k, by in (st.get("versions") or {}).items():
+            if k in TROOPS and isinstance(by, dict):
+                self.stats["versions"][k] = {str(v): n for v, n in by.items() if isinstance(n, int)}
         self.finds = [f for f in d.get("finds") or [] if isinstance(f, dict) and f.get("troop") in TROOPS][-KEEP:]
 
     def save(self) -> None:
@@ -52,7 +54,8 @@ class Tally:
     def bought(self, troop: str, version: str) -> None:
         self.stats["bought"][troop] += 1
         if version:
-            self.stats["versions"][version] = self.stats["versions"].get(version, 0) + 1
+            by = self.stats["versions"][troop]
+            by[version] = by.get(version, 0) + 1
         self.finds = (self.finds + [{"t": time.time(), "troop": troop, "version": version}])[-KEEP:]
         self.save()
 

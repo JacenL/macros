@@ -176,13 +176,15 @@ class Look:
 
 _BOUGHT = re.compile(r"[pf][uüú]r\S{0,2}[hn]\S{0,2}[aseo]{1,2}d", re.I)
 _ROLL = re.compile(r"^\W*(?:[eEＥ]\s)?\W*r[ou0][l1i|!]{1,3}[i1l!|]?\W*$", re.I)
-_BUY = re.compile(r"^\W*(?:[eE]\s)?\W*[bd8][uo]y\W*$", re.I)
+_BUY = re.compile(r"^\W*(?:[eE]\s)?\W*[bd8]uy\W*$", re.I)
 _HUD = (r"\bfight\b", r"auto:? ?o(ff|n)", r"your ?army", r"roll ?troops|^troops$", r"^rebirth$", r"^teleport$", r"^upgrades$",
         r"build ?\(b\)|^build$", r"auto ?roll")
 # In the middle of the screen only: the chat is at the top left.
 _ALERT = re.compile(r"disconnect|error code|you (have been|were|are being) kick|are you (still )?(there|here|playing)|captcha", re.I)
 # ...these only in a sentence: a player on the boards behind the stands may be called "afk"
 _ALERT_IN_WORDS = re.compile(r"kicked|\bafk\b|\bbanned\b|suspicious|cheat|exploit|auto.?click|\bmacro|verify you|warning", re.I)
+
+_KICKED = re.compile(r"^\W*(kicked|warning|banned)\W*$", re.I)
 
 
 # A Robux purchase window. The game's own "Purchased Titan!" must not look like one.
@@ -225,6 +227,13 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         if middle and 0.25 < y < 0.75 and not lk.alert and (
                 _ALERT.search(t) or (len(t.split()) >= 3 and _ALERT_IN_WORDS.search(t))):
             lk.alert = t
+    if lk.roll and lk.buy:                 # never both in the game: one is something else
+        lk.roll = lk.buy = None
+    if not lk.alert:                       # a message over several lines, or one word as a title
+        mid = [b for b in boxes if 0.25 < at(b)[0] < 0.75 and 0.25 < at(b)[1] < 0.75]
+        whole = " ".join(b.text.strip() for b in sorted(mid, key=lambda b: (round(b.cy / H / 0.012), b.x0)))
+        m = _ALERT.search(whole) or next((m for m in (_KICKED.match(b.text.strip()) for b in mid) if m), None)
+        lk.alert = whole[max(0, m.start() - 20):m.end() + 40] if m and m.string is whole else m.group() if m else ""
     lk.hud = sum(any(re.search(p, b.text.strip(), re.I) for b in boxes) for p in _HUD) >= 2
     lk.columns = columns(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE

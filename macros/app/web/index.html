@@ -32,22 +32,13 @@
     <div class="pages">
       <section class="page active" id="page-dashboard">
         <div id="notices"></div>
-        <div class="figs" id="figs" data-for="sandwicher"></div>
+        <div class="figs" id="figs"></div>
         <div data-for="sandwicher"><div class="head"><h2>Machines</h2><p id="below"></p></div><div id="board"></div></div>
+        <div data-for="platooner" id="roll-sec"><div class="head"><h2>Last roll</h2><p id="roll-note"></p></div><div id="stands"></div></div>
         <div class="two">
           <div data-for="sandwicher"><div class="head"><h2>Next to finish</h2></div><div id="next"></div></div>
+          <div data-for="platooner"><div class="head"><h2>Bought</h2></div><div id="troops"></div></div>
           <div><div class="head"><h2>Lately</h2><a data-goto="activity" href="#">Show all</a></div><div id="dash-tl"></div></div>
-        </div>
-      </section>
-
-      <section class="page" id="page-soon">
-        <div class="soon-pg" data-for="platooner">
-          <h2>What it will do</h2>
-          <p>Stand at the Roll button in <i>Build an Army!</i>, roll, read the three names that come up, and buy these. Any version counts: gold, rainbow, frozen, inverted.</p>
-          <ul><li>Medevac</li><li>Titan</li><li>Atlas Walker</li></ul>
-          <label for="soon-link">Private server link</label>
-          <p class="muted" style="margin-top:0;font-size:13px">You can save it now. In Roblox: your private server, Share, copy link.</p>
-          <div class="wide"><input class="input" id="soon-link" data-link placeholder="https://www.roblox.com/share?code=…" spellcheck="false"><button class="key" data-save-link="soon-link">Save</button></div>
         </div>
       </section>
 
@@ -79,7 +70,7 @@
           <section><h2 data-macro-game></h2><div>
             <div class="opt"><div><b>Private server link</b>
               <p data-for="sandwicher">Where Sandwicher goes back to after a disconnect. Without one it joins a public server.</p>
-              <p data-for="platooner">Only Platooner uses this one.</p>
+              <p data-for="platooner">Platooner opens it if Roblox is closed when you press Start.</p>
               <p>In Roblox: your private server, Share, copy link.</p></div>
               <div class="wide"><input class="input" id="server-link" data-link placeholder="https://www.roblox.com/share?code=…" spellcheck="false" aria-label="Private server link"><button class="key" data-save-link="server-link">Save</button><button class="key" data-action="join">Join</button></div></div>
             <div class="opt" data-for="sandwicher"><div><b>Collect money when I have less than</b><p>Collecting takes a few seconds each trip.</p></div>
@@ -107,7 +98,10 @@
           <section><h2>Tests</h2><div data-for="sandwicher">
             <div class="opt"><div><b>Test run</b><p>Delivers one of each food, then stops.</p></div><button class="key" data-action="test-once">Run it</button></div>
             <div class="opt"><div><b>Lever test</b><p>30 pulls, reading each food and buying nothing.</p></div><button class="key" data-action="test-dry">Run it</button></div>
-          </div><p class="muted" data-for="platooner">None yet.</p></section>
+          </div><div data-for="platooner">
+            <div class="opt"><div><b>Test run</b><p>One roll. It buys what it wants, then stops.</p></div><button class="key" data-action="test-once">Run it</button></div>
+            <div class="opt"><div><b>Just watch</b><p>It presses nothing. You roll, and it says what it would buy.</p></div><button class="key" data-action="test-dry">Run it</button></div>
+          </div></section>
 
           <section><h2>Data</h2><div>
             <div class="opt"><div><b>Folder</b><p id="data-dir"></p></div><button class="key" data-action="open-data">Show in Finder</button></div>
@@ -169,13 +163,20 @@
 
           <section id="g-play-p" data-title="How it plays" data-for="platooner">
             <h2>How Platooner plays</h2>
-            <p>It can't run yet. It will roll for troops in <i>Build an Army!</i> and buy only Medevac, Titan and Atlas Walker, in any version.</p>
+            <p>Stand at the Roll button in <i>Build an Army!</i> and press Start. It buys Medevac, Titan and Atlas Walker in any version, such as Gold or Frozen, and leaves everything else.</p>
+            <p>It presses E on Roll!, waits for the three troops and reads the names over them. If none of the three is wanted, it rolls again straight away.</p>
+            <p>If one is, it walks to that stand, checks that the name is right over the Buy! prompt, presses E and waits for the game to say it was bought. Then it walks back.</p>
+            <h3>Camera and zoom</h3>
+            <p>Any zoom works as long as you can read the names yourself. It turns the camera to face the three stands. If a tall troop's name is hidden behind the game's buttons, it tilts the camera for a moment to look.</p>
+            <h3>Money</h3>
+            <p>It doesn't look at prices. If three purchases in a row don't go through, it stops and tells you.</p>
           </section>
 
           <section id="g-safe" data-title="What it won't do">
             <h2>What it won't do</h2>
             <p>It won't spend Robux. Each macro has a short list of keys, prompts and buttons it may use, and everything else is blocked. Paid buttons aren't on any list.</p>
             <p data-for="sandwicher">Sandwicher presses E on three prompts: Pull Lever, Buy Food (the right food, with empty hands) and Insert (at a machine that takes it).</p>
+            <p data-for="platooner">Platooner presses E on two prompts: Roll! and Buy! (only with a wanted troop's name over it). Rebirth, Auto Roll, Clear Army and the shop aren't on its list.</p>
             <p>If a purchase window opens anyway, it clicks the X. If it can't find the X, it stops and tells you.</p>
             <p>It never presses Return, Space, Escape or a modifier key, and it only types and clicks while Roblox is in front.</p>
           </section>
@@ -184,6 +185,8 @@
             <h2>When something goes wrong</h2>
             <dl>
               <dt data-for="sandwicher">Roblox disconnects or closes</dt><dd data-for="sandwicher">Sandwicher clicks Reconnect, then rejoins your private server. After 3 failed tries it joins a public one and tells you.</dd>
+              <dt data-for="platooner">Roblox disconnects, or asks if you're there</dt><dd data-for="platooner">Platooner stops and tells you. It doesn't answer for you.</dd>
+              <dt data-for="platooner">It can't find the Roll button</dt><dd data-for="platooner">It turns once round to look for it, then stops. Walk back to the button and press Start.</dd>
               <dt>A macOS dialog covers the game</dt><dd>Only you can answer it. For screen recording, choose Allow. The macro waits and carries on afterwards, and clicking the dialog doesn't pause it.</dd>
               <dt>It stopped on its own</dt><dd>Something kept failing, so it gave up. Activity says what. Fix what you see in Roblox and press Start.</dd>
               <dt>It keeps pausing</dt><dd>Something is moving the mouse or pressing keys: a bumped trackpad, a wireless mouse, another app.</dd>
@@ -231,7 +234,7 @@
     <div class="step" data-step="1">
       <h2>Now Roblox</h2>
       <p data-for="sandwicher">Join <i>My Giant Sandwich</i> and stand on your own plot. In the Roblox settings, Camera Mode should be Classic.</p>
-      <p data-for="platooner">Platooner can't run yet, but you can save its link.</p>
+      <p data-for="platooner">Join <i>Build an Army!</i> and stand at the Roll button, facing the three stands.</p>
       <div id="setup-roblox"></div>
       <div class="opt" style="margin-top:14px"><div><b>Private server link</b><p>So it can get back in after a disconnect. You can skip this.</p></div>
         <div class="wide"><input class="input" id="setup-link" data-link placeholder="https://www.roblox.com/share?code=…" spellcheck="false" aria-label="Private server link"></div></div>

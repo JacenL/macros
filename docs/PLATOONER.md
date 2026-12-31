@@ -1,6 +1,10 @@
 # Platooner: rolling for troops in Build an Army!
 
-What it will do, what it looks at, and what it does when something goes wrong. Nothing here is built yet.
+What it does, what it looks at, and what it does when something goes wrong. Built, and tested against a pretend game and
+the recording. It hasn't played the real game yet.
+
+Code, in `macros/army/`: `reading.py` (the texts), `game.py` (rolling, walking, buying, the camera), `bot.py` (the round),
+`tally.py` (counts and finds), `config.py` (every number, those marked LIVE to be measured in the first live session).
 
 Times and texts are from one 6-minute recording, read 4 times a second. The recording is from another computer, so
 positions have to be measured again on this Mac. "Not seen" means the recording doesn't show it.
@@ -17,9 +21,9 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 | --- | --- | --- | --- |
 | 1. Roll | "E Roll!" near the middle | Presses E once | No prompt for 3 s: go to "Lost" |
 | 2. Wait | The prompt goes, three black shapes appear | Looks a few times a second | Prompt still there after 1 s: press again, 3 times at most |
-| 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | Fewer than three: looks again for up to 1.2 s, then counts the roll as unread and goes on |
+| 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | Fewer than three after 1.2 s: tilts the camera up once, since a tall troop's name can hide behind the game's buttons. None at all: counts the roll as unread and goes on |
 | 4. Decide | Rarity, name, "1 in ..." and price over each troop | Nothing wanted: rolls at once | |
-| 5. Walk | The wanted name gets closer | Walks to it, checking on the way | 4 s without "E Buy!": walks back |
+| 5. Walk | The wanted name gets closer | Walks to it, checking on the way | Name gone for 1.2 s, or 4 s without "E Buy!": walks back |
 | 6. Buy | "E Buy!", and the nearest name is the wanted one | Presses E once | Another name is nearer: moves on, doesn't press |
 | 7. Check | "Purchased Titan!" at the top, or the name is gone | Counts it. A second wanted troop: back to step 5 | No sign of it in 2 s: one more try, then skips it |
 | 8. Return | "E Roll!" again | Back to step 1 | Not there: go to "Lost" |
@@ -43,7 +47,7 @@ Things that look like a match and aren't:
 ## What it may press
 
 - E, on "Roll!" and "Buy!" only
-- W, A, S, D and the left and right arrows to move
+- W, A, S, D to move
 - Dragging the camera
 - The X of a purchase window, and nothing else with the mouse
 
@@ -51,14 +55,15 @@ Everything else is refused, including R, Clear Army, Rebirth and all shop button
 
 ## Lost
 
-It turns the camera to find "Roll Troops" or the "Top Distance" board, up to one full circle, and walks back.
+Walking back it goes by the words "Roll Troops", and by the way it came while it can't see them. If it still loses the
+button it turns the camera to find it, up to one full circle.
 If that fails it stops and tells you.
 
 It also stops and tells you when:
 
 - the game disconnects, kicks, or shows a warning or an "are you there" check
 - a purchase window's X can't be found
-- 10 rolls in a row can't be read
+- one of the three names can't be read in 10 rolls in a row
 - 3 buys in a row don't go through
 
 You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
@@ -72,6 +77,7 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 
 ## Not known yet
 
-- What happens when an army is full, or whether it can be. The recording doesn't show it. Until we know, 3 failed buys stop it.
+- How far apart things are on this Mac's screen: the values marked LIVE in `config.py`.
+- Whether a tall troop's name is still readable from right in front of it. It only presses E on "Buy!" with the name in view.
 - What the disconnect screen looks like in this game.
 - Whether the walk to each stand is the same every time. If it is, it can walk without looking on the way.
