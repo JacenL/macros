@@ -32,19 +32,17 @@ def logo_svg() -> str:
 
 ICON_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:transparent;width:512px;height:512px;overflow:hidden}
-.plate{position:absolute;left:50px;top:50px;width:412px;height:412px;border-radius:92px;background:#f2b632;
-  box-shadow:0 8px 14px rgba(0,0,0,.28)}
-.logo svg{position:absolute;left:106px;top:108px;width:300px;height:300px}
-</style></head><body><div class="plate"></div><div class="logo">LOGO</div></body></html>"""
+.logo svg{position:absolute;left:50px;top:48px;width:412px;height:412px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.26))}
+</style></head><body><div class="logo">LOGO</div></body></html>"""
 
 DMG_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;width:600px;height:400px;overflow:hidden;background:#fff;color:#241a10;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-.top{height:84px;background:#f2b632;display:flex;align-items:center;padding-left:34px;font:700 25px/1 Futura,"Avenir Next",sans-serif}
-.arrow{position:absolute;left:252px;top:172px;width:96px;height:36px}
-.note{position:absolute;bottom:22px;left:34px;right:34px;font-size:12px;line-height:1.45;color:#6d6358}
+html,body{margin:0;width:600px;height:400px;overflow:hidden;background:#f5f5f6;color:#1d1d1f;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center}
+.top{padding-top:42px;font:600 20px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.01em}
+.arrow{position:absolute;left:270px;top:178px;width:60px;height:24px}
+.note{position:absolute;bottom:24px;left:60px;right:60px;font-size:12px;line-height:1.45;color:#77777c}
 </style></head><body>
 <div class="top">Drag Macros into Applications</div>
-<svg class="arrow" viewBox="0 0 96 36"><path d="M0 13h62V0l34 18-34 18V23H0z" fill="#cf321b"/></svg>
+<svg class="arrow" viewBox="0 0 60 24"><path d="M3 12h53M46 3l10 9-10 9" fill="none" stroke="#b4b4b9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div class="note">If macOS won't open it the first time: System Settings, Privacy &amp; Security, then Open Anyway at the bottom.</div>
 </body></html>"""
 

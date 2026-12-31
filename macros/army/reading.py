@@ -1,0 +1,237 @@
+"""What the text on the screen says in Build an Army!: prompts, the troops' labels and
+the game's messages. Pure: it gets text boxes and the size of the frame, nothing else.
+
+The misreadings allowed for here were all seen in the recording (docs/PLATOONER.md).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ..ocr import TextBox
+
+TROOPS = {"medevac": "Medevac", "titan": "Titan", "atlas": "Atlas Walker"}
+
+# where the troops' labels can be (normalised): not the paid buttons at the right, the
+# game's own buttons at the left, or anything below the character
+LABEL_ZONE = (0.13, 0.06, 0.80, 0.52)
+_NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled|troop|added|index|your ?arm|offline|march|speed|storm|auto|luck|"
+                          r"\btop\b|pack|bundle|robux|off(er|line)|sale", re.I)
+_PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
+_ODDS = re.compile(r"\b[1Il]\s?[il1]n\s?\d|^\W*1 ?in\b", re.I)
+_RARITY = ("common", "uncommon", "rare", "epic", "legendary", "mythic", "mythical", "godly", "secret", "divine",
+           "exotic", "ancient", "celestial", "supreme", "limited", "event")
+
+
+VARIANTS = ("Gold", "Golden", "Rainbow", "Frozen", "Inverted", "Shiny", "Diamond", "Omega", "Galaxy")
+
+
+def variant_of(word: str) -> str:
+    """The known version a word means, misread letters allowed, or ""."""
+    w = word.lower()
+    best = min(VARIANTS, key=lambda v: distance(w, v.lower()))
+    return best if distance(w, best.lower()) <= (1 if len(best) < 6 else 2) else ""
+
+
+def distance(a: str, b: str, limit: int = 3) -> int:
+    """Letters to change, add or drop to get from a to b (more than ``limit``: limit + 1)."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+        if min(row) > limit:
+            return limit + 1
+    return min(row[-1], limit + 1)
+
+
+@dataclass(frozen=True)
+class Name:
+    troop: str           # medevac | titan | atlas
+    variant: str         # Gold, Rainbow, ... ("" when none of the known ones is in front)
+    x: float             # centre of the name itself, normalised
+    y: float
+
+
+def _words(text: str):
+    return [(m.group(), m.start(), m.end()) for m in re.finditer(r"[^\W\d_]+", text)]
+
+
+def _is_troop(words, i: int):
+    """The troop whose name starts at word i: (troop, words it takes, letters of a word
+    glued in front of it), or None."""
+    w = words[i][0].lower()
+    if i + 1 < len(words):
+        a, b = distance(w, "atlas", 2), distance(words[i + 1][0].lower(), "walker", 2)
+        if a <= 2 and b <= 2 and a + b <= 3:
+            return "atlas", 2, 0
+    for troop in ("titan", "medevac"):
+        if distance(w, troop, 1) <= 1:
+            return troop, 1, 0
+    if len(w) >= 10 and distance(w, "atlaswalker", 3) <= 3:
+        return "atlas", 1, 0
+    # the space before the name was lost ("GoldTitan"): a capital inside the word
+    raw = words[i][0]
+    for cut in (m.start() for m in re.finditer(r"(?<=[a-z])[A-Z]", raw)):
+        rest = [(raw[cut:], 0, 0)] + list(words[i + 1:i + 2])
+        got = _is_troop(rest, 0) if cut >= 3 else None
+        if got:
+            return got[0], got[1], cut
+    return None
+
+
+def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
+    """The wanted troops named in one line of text. Lines run together ("Orbital Mech Atlas
+    Walker"), so the place is that of the name's own part of the line."""
+    text = box.text
+    if _NOT_A_LABEL.search(text) and not re.search(r"storm|speed|march", text, re.I):
+        return []
+    words, out, i, free = _words(text), [], 0, 0
+    while i < len(words):
+        got = _is_troop(words, i)
+        if got is None:
+            i += 1
+            continue
+        troop, n, cut = got
+        start, end = words[i][1] + cut, words[i + n - 1][2]
+        if not re.match(r"\s*!", text[end:]):                      # "Purchased Titan!" with its start unread
+            front = [w for w, a, _b in words[free:i] if len(w) >= 3]
+            if cut:
+                front.append(words[i][0][:cut])
+            mid = (start + end) / 2 / max(1, len(text))
+            out.append(Name(troop, variant_of(front[-1]) if front else "", (box.x0 + mid * box.w) / W, box.cy / H))
+        i += n
+        free = i
+    return out
+
+
+def _kind(text: str) -> str | None:
+    """price | odds | rarity | name | None (nothing of a label)."""
+    t = text.strip()
+    if _PRICE.match(t):
+        return "price"
+    if _ODDS.search(t):
+        return "odds"
+    if _NOT_A_LABEL.search(t):
+        return None
+    letters = re.sub(r"[^a-z]", "", t.lower())
+    if any(distance(letters, r, 1) <= 1 for r in _RARITY):
+        return "rarity"
+    return "name" if len(letters) >= 4 and len(letters) >= 0.6 * len(t.replace(" ", "")) else None
+
+
+@dataclass
+class Column:
+    """One troop on its stand: the lines over it."""
+    x: float
+    y: float
+    kinds: set = field(default_factory=set)
+    names: list = field(default_factory=list)
+
+    @property
+    def whole(self) -> bool:
+        return "name" in self.kinds and bool(self.kinds & {"price", "odds", "rarity"})
+
+
+def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column]:
+    """The labels in view, left to right."""
+    x0, y0, x1, y1 = LABEL_ZONE
+    cols: list[Column] = []
+    for b in sorted(boxes, key=lambda b: b.cx):
+        x, y = b.cx / W, b.cy / H
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            continue
+        kind = _kind(b.text)
+        if kind is None:
+            continue
+        near = [c for c in cols if abs(c.x - x) < 0.045 and abs(c.y - y) < 0.09]
+        c = min(near, key=lambda c: abs(c.x - x)) if near else None
+        if c is None:
+            c = Column(x, y)
+            cols.append(c)
+        c.kinds.add(kind)
+        if kind == "name":
+            c.names.append(b.text.strip())
+    return cols
+
+
+@dataclass
+class Look:
+    """Everything one frame says."""
+    roll: tuple | None = None       # (x, y) of the "Roll!" prompt
+    buy: tuple | None = None        # (x, y) of the "Buy!" prompt
+    button: tuple | None = None     # (x, y) of the words "Roll Troops" on the button
+    board: tuple | None = None      # (x, y) of the "Top Distance" board
+    wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
+    sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
+    columns: list = field(default_factory=list)
+    bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
+    hud: bool = False               # the game's own screen shows
+    alert: str = ""                 # a kick, a warning, an "are you there"
+    frame: object = None            # the capture.Frame it was read from, and when that was taken
+    t: float = 0.0
+
+
+_BOUGHT = re.compile(r"[pf][uüú]r\S{0,2}[hn]\S{0,2}[aseo]{1,2}d", re.I)
+_ROLL = re.compile(r"^\W*(?:[eEＥ]\s)?\W*r[ou0][l1i|!]{1,3}[i1l!|]?\W*$", re.I)
+_BUY = re.compile(r"^\W*(?:[eE]\s)?\W*[bd8][uo]y\W*$", re.I)
+_HUD = (r"\bfight\b", r"auto:? ?o(ff|n)", r"your ?army", r"roll ?troops|^troops$", r"^rebirth$", r"^teleport$", r"^upgrades$",
+        r"build ?\(b\)|^build$", r"auto ?roll")
+# In the middle of the screen only: the chat is at the top left.
+_ALERT = re.compile(r"disconnect|error code|you (have been|were|are being) kick|are you (still )?(there|here|playing)|captcha", re.I)
+# ...these only in a sentence: a player on the boards behind the stands may be called "afk"
+_ALERT_IN_WORDS = re.compile(r"kicked|\bafk\b|\bbanned\b|suspicious|cheat|exploit|auto.?click|\bmacro|verify you|warning", re.I)
+
+
+# A Robux purchase window. The game's own "Purchased Titan!" must not look like one.
+PURCHASE = (r"buy robux|robux and item|payment method|will be charged|terms of use|buy item|confirm purchase|"
+            r"complete your purchase|\bpurchase\b(?!d)")
+
+
+def _side(b: TextBox, others, W, H, word: str) -> bool:
+    """Is ``word`` on the same line right beside b? ("Auto" Roll, Roll "Troops")"""
+    return any(o is not b and abs(o.cy - b.cy) < 0.018 * H and min(abs(o.x0 - b.x1), abs(b.x0 - o.x1)) < 0.03 * W
+               and re.search(word, o.text, re.I) for o in others)
+
+
+def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
+    lk = Look()
+    at = lambda b: (b.cx / W, b.cy / H)                                                       # noqa: E731
+    for b in boxes:
+        x, y = at(b)
+        t = b.text.strip()
+        middle = 0.25 < x < 0.75
+        if middle and 0.30 < y < 0.80:
+            if lk.roll is None and _ROLL.match(t) and not _side(b, boxes, W, H, r"auto|àuto|tro+p|roops|r[oe]eps"):
+                lk.roll = (x, y)
+            elif lk.buy is None and _BUY.match(t):
+                lk.buy = (x, y)
+        if re.search(r"^\W*(p |r)?r?[ou0]?[l1i]*\W*tro+p[s5]?\W*$|roll ?tro", t, re.I) and 0.05 < y < 0.95 and lk.button is None:
+            lk.button = (x, y)
+        if lk.board is None and re.search(r"\bt[oe]p dis", t, re.I):
+            lk.board = (x, y)
+        said = _BOUGHT.search(t) if y < 0.30 else None
+        if said:
+            words = _words(t[said.end():])
+            for i in range(len(words)):
+                got = _is_troop(words, i)
+                if got:
+                    # (here nothing else stands in front of the name: a version not known yet counts)
+                    front = words[i - 1][0] if i else ""
+                    lk.bought[got[0]] = variant_of(front) or (front.capitalize() if len(front) >= 4 else "")
+                    break
+        if middle and 0.25 < y < 0.75 and not lk.alert and (
+                _ALERT.search(t) or (len(t.split()) >= 3 and _ALERT_IN_WORDS.search(t))):
+            lk.alert = t
+    lk.hud = sum(any(re.search(p, b.text.strip(), re.I) for b in boxes) for p in _HUD) >= 2
+    lk.columns = columns(boxes, W, H)
+    x0, y0, x1, y1 = LABEL_ZONE
+    for b in boxes:
+        if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1:
+            for n in wanted_in(b, W, H):
+                if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
+                    lk.sure.add(len(lk.wanted))
+                lk.wanted.append(n)
+    return lk

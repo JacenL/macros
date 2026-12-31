@@ -161,7 +161,7 @@
     <path d="M9 39.500h46v5H9z" fill="#5b2c17"/><path d="M9 38h46l-9 6.500L37 38z" fill="#f8d147"/><path d="M9 46.500h46c0 5-3 7.500-7 7.500H16c-4 0-7-2.500-7-7.500z" fill="#cd7f22"/></svg>`;
   const STRIPES = `<svg viewBox="0 0 64 64"><path d="M11 6h42v35L32 58 11 41z" fill="#56683a"/><g fill="none" stroke="#f0b429" stroke-width="6"><path d="M18.500 25.500 32 15.500l13.500 10"/><path d="M18.500 36 32 26l13.500 10"/><path d="M18.500 46.500 32 36.500l13.500 10"/></g></svg>`;
   // the app: one key, pressed by nobody
-  SW.LOGO = `<svg viewBox="0 0 64 64"><path d="M14 8h36a7 7 0 0 1 7 7v34a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8V15a7 7 0 0 1 7-7z" fill="#861c0b"/><rect x="7" y="7" width="50" height="42" rx="7" fill="#cf321b"/><path d="M17.500 40.500V16h6.200L32 28.200 40.300 16h6.200v24.500h-6.300V26.400L32 38.200l-8.200-11.800v14.100z" fill="#fff7e6"/></svg>`;
+  SW.LOGO = `<svg viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3c42"/><stop offset="1" stop-color="#212226"/></linearGradient></defs><rect width="64" height="64" rx="14.400" fill="url(#lg)"/><path d="M18.200 43V21.800L32 35.800 45.800 21.800V43" fill="none" stroke="#fff" stroke-width="5.400" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   SW.MACRO_ART = { sandwicher: BURGER, platooner: STRIPES };
   // the chosen macro: {key, name, game, ready}
   SW.macro = () => (SW.state.macros || []).find((m) => m.key === SW.state.macro) || { key: "sandwicher", name: "Sandwicher", game: "My Giant Sandwich", ready: true };

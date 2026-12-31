@@ -52,9 +52,10 @@ class PurchaseWindow:
 _PURCHASE_CUES = r"buy robux|robux and item|payment method|will be charged|terms of use|purchase|buy item|confirm purchase"
 
 
-def purchase_window(frame: Frame) -> PurchaseWindow | None:
-    """Detect a Roblox purchase dialog and locate its close X safely."""
-    cues = find_text(frame.text, _PURCHASE_CUES)
+def purchase_window(frame: Frame, cues: str = _PURCHASE_CUES) -> PurchaseWindow | None:
+    """Detect a Roblox purchase dialog and locate its close X safely. ``cues``: for a game
+    whose own messages use some of the usual words."""
+    cues = find_text(frame.text, cues)
     if not cues:
         return None
     title = next((b for b in cues if re.search(r"buy robux|robux and item|buy item|purchase", b.text, re.I)), cues[0])

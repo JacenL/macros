@@ -1,0 +1,387 @@
+"""Platooner: reading the names, and whole rounds against a pretend game."""
+import random
+import types
+
+import pytest
+
+from macros import dialogs, registry, roblox
+from macros.army import bot as B
+from macros.army import game as G
+from macros.army import reading as R
+from macros.army.tally import Tally
+from macros import inputs
+from macros.inputs import KEY
+from macros.ocr import TextBox
+
+
+def box(text, x, y, w=None, h=0.024):
+    w = w or 0.0065 * len(text)
+    return TextBox(text, 1.0, x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+
+
+def names(text):
+    return [(n.troop, n.variant) for n in R.wanted_in(box(text, 0.5, 0.3))]
+
+
+# ------------------------------------------------------------------ the names
+@pytest.mark.parametrize("text, troop, version", [
+    ("Titan", "titan", ""), ("Titen", "titan", ""), ("Tikan", "titan", ""), ("Gold Titan", "titan", "Gold"),
+    ("GoldTitan", "titan", "Gold"), ("Frözen Titan", "titan", "Frozen"), ("Inverted Titan", "titan", "Inverted"),
+    ("Medevac", "medevac", ""), ("Madevac", "medevac", ""), ("Medewac", "medevac", ""), ("Rainbow Medevac", "medevac", "Rainbow"),
+    ("Atlas Walker", "atlas", ""), ("Atlar Walker", "atlas", ""), ("Allas Walkor", "atlas", ""), ("Atlas Wallier", "atlas", ""),
+    ("AtlasWalker", "atlas", ""), ("Gald Atlas Walker", "atlas", "Gold"), ("Frozan Allas Walker", "atlas", "Frozen"),
+    ("Cosmic Atlas Walker", "atlas", ""),                                  # a version not known yet is still bought
+    ("OrbitalMech Atlas Walker", "atlas", ""),                             # two labels run together
+    ("THUNDERSTORM! x1.5 march speed 02:50 Atlar Walker", "atlas", ""),    # ...a label and the game's own line
+])
+def test_wanted_names_are_found_with_every_misreading_seen(text, troop, version):
+    assert names(text) == [(troop, version)]
+
+
+@pytest.mark.parametrize("text", [
+    "Titan Pack", "TITAN PACK", "Purchased Titan!", "Purdhased Atlas Walker!", "Pürchased Titan!", "Titan!",
+    "You rolled a Gold Titan", "New troop! Frozen Titan added to your Index", "Auto Roll", "Roll Troops",
+    "Orbital Mech", "Tesla Tank", "Gold Tesla Tank", "Cat Walker", "Sky Fortress", "Behemoth Phantom Tank", "Dawnstar",
+    "War Mammoth", "Atlas", "Walker", "Top Distance", "Your army earns $320Sx/day offline!"])
+def test_lookalikes_are_not_wanted(text):
+    assert names(text) == []
+
+
+def test_the_place_is_that_of_the_name_in_a_run_together_line():
+    b = TextBox("OrbitalMech Atlas Walker", 1.0, 0.40, 0.2, 0.64, 0.22)
+    n = R.wanted_in(b)[0]
+    assert 0.55 < n.x < 0.62                                               # over the right half, not the middle
+
+
+def test_a_name_at_the_paid_buttons_is_never_a_troop():
+    assert not R.read([box("Titan", 0.9, 0.3), box("$4.99", 0.9, 0.33)]).wanted
+
+
+def test_prompts():
+    lk = R.read([box("Roll Troops", 0.51, 0.50), box("Roll!", 0.51, 0.545), box("Auto Roll", 0.51, 0.59)])
+    assert lk.roll == pytest.approx((0.51, 0.545)) and lk.button and not lk.buy
+    assert R.read([box("Auto Roll", 0.51, 0.59)]).roll is None
+    assert R.read([box("Auto", 0.48, 0.59), box("Roll!", 0.515, 0.59)]).roll is None      # split in two by the reader
+    assert R.read([box("Roll", 0.47, 0.50), box("Troops", 0.505, 0.50)]).roll is None
+    assert R.read([box("Buy!", 0.5, 0.52)]).buy and R.read([box("Duy!", 0.5, 0.52)]).buy
+    assert not R.read([box("Buy!", 0.9, 0.52)]).buy                        # a shop button
+
+
+def test_messages():
+    lk = R.read([box("THUND & Purchased Rainbow Titan! 02:21", 0.5, 0.19)])
+    assert lk.bought == {"titan": "Rainbow"} and not lk.wanted
+    assert R.read([box("Purchased Cosmic Atlas Walker!", 0.5, 0.19)]).bought == {"atlas": "Cosmic"}
+    assert R.read([box("Disconnected", 0.5, 0.4)]).alert
+    assert R.read([box("Are you still there?", 0.5, 0.4)]).alert
+    assert R.read([box("Warning: suspicious activity", 0.5, 0.4)]).alert
+    assert not R.read([box("xx_afk_macro", 0.5, 0.3)]).alert               # a name on the boards
+    assert not R.read([box("are you there", 0.1, 0.2)]).alert              # the chat
+
+
+def test_the_games_own_purchase_message_is_no_purchase_window():
+    fr = types.SimpleNamespace(text=[box("Purchased Titan!", 0.5, 0.19)], W=1, H=1)
+    assert dialogs.purchase_window(fr, cues=R.PURCHASE) is None
+
+
+# --------------------------------------------------------------- a pretend game
+class Clock:
+    """time.*, moved on by the sleeps and by each look; the world moves with it."""
+    def __init__(self):
+        self.now, self.world = 1000.0, None
+
+    def time(self):
+        return self.now
+
+    perf_counter = monotonic = time
+
+    def sleep(self, s):
+        while s > 0:
+            d = max(1e-4, min(0.02, s))
+            self.now += d
+            s -= d
+            if self.world:
+                self.world.move(d)
+
+    def strftime(self, _f):
+        return "x"
+
+
+FILLER = ["Tesla Tank", "Orbital Mech", "Dawnstar", "Sky Fortress", "Behemoth"]
+
+
+class World:
+    """The Roll button at (0, 0), the stands 9 studs ahead at x = -7, 0, 7."""
+    STANDS = [(-7.0, 9.0), (0.0, 9.0), (7.0, 9.0)]
+
+    def __init__(self, clock, rolls, flake=0.0, tall=(), seed=1):
+        self.clock, self.rolls, self.flake, self.tall = clock, list(rolls), flake, tall
+        self.rng = random.Random(seed)
+        self.x = self.z = self.tilt = 0.0
+        self.yaw = 0.0
+        self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
+        self.got, self.wasted, self.rolled, self.extra = [], 0, 0, []
+        clock.world = self
+
+    # what the character does
+    def move(self, dt):
+        v = 14.0 * dt
+        self.z += v * ((KEY["w"] in self.held) - (KEY["s"] in self.held))
+        self.x += v * ((KEY["d"] in self.held) - (KEY["a"] in self.held))
+        if self.up_at and self.clock.now >= self.up_at:
+            self.up_at, self.troops = None, list(self.rolls.pop(0) if self.rolls else FILLER[:3])
+
+    def post(self, desc):
+        kind = desc[0]
+        if kind == "key":
+            (self.held.add if desc[2] else self.held.discard)(desc[1])
+            if desc[1] == KEY["e"] and desc[2]:
+                self.press_e()
+        elif kind == "rdrag":
+            self.yaw += desc[1] / 1100.0
+            self.tilt += desc[2]
+
+    def near_button(self):
+        return abs(self.x) < 2.5 and abs(self.z) < 2.5
+
+    def near_stand(self):
+        best = min(range(3), key=lambda i: (self.x - self.STANDS[i][0]) ** 2 + (self.z - self.STANDS[i][1]) ** 2)
+        sx, sz = self.STANDS[best]
+        return best if self.troops[best] and (self.x - sx) ** 2 + (self.z - sz) ** 2 < 25 else None
+
+    def press_e(self):
+        i = self.near_stand()
+        if i is not None:
+            self.got.append(self.troops[i])
+            self.toast, self.troops[i] = (self.troops[i], self.clock.now + 2.0), None
+        elif self.near_button() and not self.up_at:
+            self.rolled += 1
+            self.troops, self.up_at = [None] * 3, self.clock.now + 3.7
+        else:
+            self.wasted += 1
+
+    # what the screen says
+    def text(self):
+        out = [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.15),
+               box("Titan Pack", 0.9, 0.4), box("Rebirth", 0.05, 0.5)]
+
+        def put(t, wx, wz, y, always=False):
+            depth = wz - self.z + 14.0
+            if depth > 2:
+                x = 0.5 + 0.75 * (wx - self.x) / depth - self.yaw
+                y = y - 0.012 * self.z - self.tilt * 0.0003
+                if 0 < x < 1 and 0.1 < y < 0.95 and (always or self.rng.random() >= self.flake):
+                    out.append(box(t, x, y))
+        put("Top Distance", 0, 16, 0.27)
+        put("Roll Troops", 0.2, 0, 0.505 + 0.05 * self.z)
+        for i, t in enumerate(self.troops):
+            if t:
+                sx, sz = self.STANDS[i]
+                top = 0.09 if i in self.tall and self.z < 3 else 0.33
+                for k, line in enumerate(("Divine", t, "1 in 750K", "$4.5Qa")):
+                    if top + 0.025 * k - self.tilt * 0.0003 > 0.12:         # else behind the game's buttons
+                        put(line, sx, sz, top + 0.025 * k)
+        if self.near_stand() is not None:
+            out.append(box("Buy!", 0.5 + 0.75 * (self.STANDS[self.near_stand()][0] - self.x) / 14, 0.52))
+        elif self.near_button() and not self.up_at and self.rng.random() >= self.flake:
+            out += [box("Roll!", 0.507, 0.545), box("Auto Roll", 0.5, 0.59)]
+        if self.toast and self.clock.now < self.toast[1]:
+            out.append(box(f"Purchased {self.toast[0]}!", 0.5, 0.19))
+        return out + self.extra
+
+
+@pytest.fixture
+def play(tmp_path, monkeypatch):
+    def make(rolls, stop_after=None, args=(), **kw):
+        clock = Clock()
+        w = World(clock, rolls, **kw)
+        for mod in (G, B, inputs):
+            monkeypatch.setattr(mod, "time", clock)
+        monkeypatch.setattr(inputs, "precise_sleep", lambda s, check=None: (check and check(), clock.sleep(s)))
+        monkeypatch.setattr(B.config, "DATA", str(tmp_path))
+        monkeypatch.setattr(roblox, "frontmost_is_roblox", lambda: True)
+        monkeypatch.setattr(roblox, "is_running", lambda: True)
+        monkeypatch.setattr(B, "screen_points", lambda: (1512.0, 982.0))
+
+        def snap():
+            clock.sleep(0.1)
+            return types.SimpleNamespace(text=w.text(), W=1, H=1, ts=clock.now, img=None, roblox=True)
+        monkeypatch.setattr(G, "snap", snap)
+        monkeypatch.setattr(G.Game, "save_debug", lambda *a: None)
+        monkeypatch.setattr(G, "notify", lambda *a, **k: None)
+        monkeypatch.setattr("macros.runner.notify", lambda *a, **k: None)
+        ns = types.SimpleNamespace(app=False, dry_run="dry" in args, rolls=stop_after or len(rolls), no_auto_pause=True,
+                                   no_monitor_ok=True, verbose=False)
+        b = B.Bot(ns)
+        b.inp.focus_check = lambda: True
+        post = b.inp._post
+        b.inp.dry = True                           # nothing real is ever sent from a test
+
+        def sent(ev, desc):
+            post(ev, desc)
+            w.post(desc)
+        b.inp._post = sent
+
+        def run(limit=400):
+            for _ in range(limit):
+                if b.ctl.stopped.is_set():
+                    break
+                try:
+                    b.step()
+                    b.failures = 0
+                except G.NeedRecovery as e:
+                    b._recover(str(e))
+            return b, w
+        return run
+    return make
+
+
+def test_only_the_wanted_troops_are_bought(play):
+    b, w = play([["Tesla Tank", "Titan", "Dawnstar"], ["Orbital Mech", "Dawnstar", "Sky Fortress"],
+                 ["Gold Atlas Walker", "Tesla Tank", "Behemoth"], ["Dawnstar", "Tesla Tank", "Rainbow Medevac"]])()
+    assert w.got == ["Titan", "Gold Atlas Walker", "Rainbow Medevac"] and w.rolled == 4 and not w.wasted
+    assert b.sched.stats["bought"] == {"medevac": 1, "titan": 1, "atlas": 1}
+    assert b.sched.stats["versions"] == {"Gold": 1, "Rainbow": 1} and b.sched.stats["rolls"] == 4
+    assert b.exit_code == 0 and not b.inp._held
+
+
+def test_two_wanted_troops_in_one_roll(play):
+    _b, w = play([["Titan", "Tesla Tank", "Frozen Titan"], ["Medevac", "Atlas Walker", "Titan"]])()
+    assert sorted(w.got) == ["Atlas Walker", "Frozen Titan", "Medevac", "Titan", "Titan"]
+
+
+def test_a_roll_with_nothing_wanted_takes_no_time_to_decide(play):
+    _b, w = play([FILLER[:3]] * 10)()
+    assert w.rolled == 10 and not w.got
+    assert (w.clock.now - 1000) / 10 < 4.7            # the game's own reveal is 3.7 of it
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_text_missing_now_and_then(play, seed):
+    want = [["Titan", "Tesla Tank", "Dawnstar"], ["Tesla Tank", "Dawnstar", "Medevac"], ["Dawnstar", "Gold Atlas Walker", "Behemoth"]] * 2
+    b, w = play(want, flake=0.25, seed=seed)()
+    assert w.rolled == 6 and set(w.got) <= {"Titan", "Medevac", "Gold Atlas Walker"} and len(w.got) >= 5, w.got
+
+
+def test_a_name_hidden_behind_the_games_buttons_is_looked_for(play):
+    _b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))()
+    assert w.got == ["Titan"]
+    assert w.tilt == 0                                # the camera is back where it was
+
+
+def test_starting_with_the_camera_turned(play):
+    run = play([["Titan", "Tesla Tank", "Dawnstar"]])
+    _b, w = run(0)
+    w.yaw = 0.3
+    run()
+    assert abs(w.yaw) < 0.05 and w.got == ["Titan"]
+
+
+def test_it_walks_back_when_moved_away(play):
+    run = play([["Titan", "Tesla Tank", "Dawnstar"]])
+    b, w = run(0)
+    w.x, w.z = 5.0, 6.0
+    run()
+    assert w.got == ["Titan"] and b.exit_code == 0
+
+
+def test_starting_off_to_one_side(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    _b, w = run(0)
+    w.x = -2.3                                        # at the edge of the prompt's reach
+    run()
+    assert w.got == ["Titan"]
+
+
+# ----------------------------------------------------------------- when it stops
+def test_a_kick_or_a_check_stops_it(play):
+    run = play([FILLER[:3]] * 5)
+    b, w = run(2)
+    w.extra = [box("Are you still there?", 0.5, 0.42)]
+    n = len(b.inp.posted)
+    run()
+    assert b.exit_code == 4 and "still there" in b.ctl.reason and w.rolled == 2
+    assert not [e for e in b.inp.posted[n:] if e[0] == "key" and e[2]]        # nothing pressed at it
+
+
+def test_rolls_it_cannot_read_stop_it(play):
+    b, w = play([["zz", "zz", "zz"]] * 30)()
+    assert b.exit_code == 4 and "couldn't read" in b.ctl.reason and w.rolled == 10
+
+
+def test_buys_that_do_not_go_through_stop_it(play):
+    run = play([["Titan", "Tesla Tank", "Dawnstar"]] * 10)
+    b, w = run(0)
+    w.press_e, real = (lambda: real() if w.near_stand() is None else None), w.press_e
+    run()
+    assert b.exit_code == 4 and "didn't go through" in b.ctl.reason and not w.got
+
+
+def test_a_game_that_is_not_there_stops_it(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.text = lambda: [box("Loading", 0.5, 0.5)]
+    run()
+    assert b.exit_code == 4 and not b.inp.posted
+
+
+def test_a_purchase_window_is_closed_with_its_x_and_nothing_else(play, monkeypatch):
+    run = play([FILLER[:3]] * 3)
+    b, w = run(1)
+    w.extra = [box("Buy Robux", 0.45, 0.3), box("Buy", 0.5, 0.6)]
+    monkeypatch.setattr(dialogs, "purchase_window", lambda fr, cues="": types.SimpleNamespace(x_point=(0.62, 0.3))
+                        if any("Robux" in t.text for t in fr.text) else None)
+    real = b.inp._post
+
+    def post(ev, desc):
+        real(ev, desc)
+        if desc[0] == "down":
+            w.extra = []
+    b.inp._post = post
+    run()
+    clicks = [e for e in b.inp.posted if e[0] == "down"]
+    assert clicks == [("down", round(0.62 * 1512), round(0.3 * 982))] and w.rolled == 3
+
+
+def test_a_purchase_window_without_an_x_stops_it(play, monkeypatch):
+    run = play([FILLER[:3]] * 3)
+    b, w = run(1)
+    monkeypatch.setattr(dialogs, "purchase_window", lambda fr, cues="": types.SimpleNamespace(x_point=None))
+    n = len(b.inp.posted)
+    run()
+    assert b.exit_code == 4 and "never Buy" in b.ctl.reason and len(b.inp.posted) == n
+
+
+# ----------------------------------------------------------------------- safety
+def test_the_allow_list():
+    a = registry.MACROS["platooner"].allow
+    assert a.keys == {"w", "a", "s", "d"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X"}
+    assert not a.scroll and not a.masked
+
+
+def test_e_needs_a_fresh_look_that_shows_the_prompt(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    lk = b.game.look()
+    with pytest.raises(G.NeedRecovery):
+        b.game._press(lk, "Buy!")                     # not on the screen
+    w.clock.sleep(1.0)
+    with pytest.raises(G.NeedRecovery):
+        b.game._press(lk, "Roll!")                    # was, a second ago
+    assert not b.inp.posted
+
+
+def test_a_dry_run_presses_nothing(play):
+    run = play([], stop_after=1, args=("dry",))
+    b, w = run(0)
+    w.troops = ["Gold Titan", "Tesla Tank", "Dawnstar"]
+    b.dry_run()
+    assert not b.inp.posted and b.sched.last == ["Gold Titan", "Tesla Tank", "Dawnstar"]
+
+
+def test_the_tally_survives_a_restart(tmp_path):
+    t = Tally(str(tmp_path / "state.json"))
+    t.bought("titan", "Gold")
+    t2 = Tally(str(tmp_path / "state.json"))
+    assert t2.stats["bought"]["titan"] == 1 and t2.finds[0]["version"] == "Gold"
+    (tmp_path / "state.json").write_text("[1")
+    assert Tally(str(tmp_path / "state.json")).stats["rolls"] == 0

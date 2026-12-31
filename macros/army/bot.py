@@ -1,0 +1,245 @@
+"""Platooner: rolls for troops in Build an Army! and buys Medevac, Titan and Atlas Walker.
+
+    .venv/bin/python -m macros.army.bot              # roll and buy until stopped
+    .venv/bin/python -m macros.army.bot --rolls 1    # one roll, buying what's wanted, then stop
+    .venv/bin/python -m macros.army.bot --dry-run    # press nothing: only read what is on the screen
+
+How it plays, and what stops it: docs/PLATOONER.md.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+import time
+
+from .. import roblox, settings
+from ..capture import screen_points
+from ..errors import NeedRecovery, ScreenBlocked
+from ..inputs import Controller, InputMonitor, Inputs, NotFocused, Paused, Stopped
+from ..registry import MACROS
+from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
+from . import config
+from .game import Game, Stuck
+from .reading import TROOPS
+from .tally import Tally
+
+log = logging.getLogger("bot")
+
+
+def full_name(troop: str, version: str) -> str:
+    return f"{version} {TROOPS[troop]}".strip()
+
+
+class Bot(BaseBot):
+    name = "Platooner"
+    guard_args = {"span_s": 40.0}          # a roll takes about 4 s, whatever happens
+
+    def __init__(self, args):
+        self.args = args
+        self.cfg = config.load()
+        self.ctl = Controller()
+        self.ctl.on_change = self._on_state
+        # a dry run may press nothing at all, not even by mistake
+        self.inp = Inputs(self.ctl, screen_points(), self.cfg["no_click"], allow=MACROS["platooner"].allow,
+                          dry=args.dry_run)
+        self.inp.focus_check = roblox.frontmost_is_roblox
+        self.sched = Tally(os.path.join(config.DATA, "state.json"))
+        self.game = Game(self.cfg, self.inp, self.ctl, self.sched, os.path.join(config.DATA, "debug"))
+        self.monitor = InputMonitor(self.ctl, self.inp, auto_pause=not (args.no_auto_pause or args.dry_run),
+                                    own_hotkeys=not args.app, ignore=app_hotkeys() if args.app else [])
+        if args.app:
+            self.monitor.touch_reason = "you used the mouse or keyboard"
+        self.status.bind(self.sched)
+        self.exit_code = EXIT_OK
+        self.failures = self.not_focused = 0
+        self._dialog_notified = 0.0
+        self.started_up = False
+        self.unread = self.failed_buys = self.rolls = 0      # in a row, in a row, in this run
+        self.left: list | None = None            # wanted troops on the stands, still to buy (None: not looked yet)
+        self.lost = False                        # it had to find its way since they were read
+
+    # ---------------------------------------------------------------- start
+    def preflight(self) -> bool:
+        if not roblox.is_running() and not self.args.dry_run:
+            link = settings.load_env("platooner").get("ROBLOX_SERVER_LINK", "")
+            url = roblox.deep_link_private(link) if link else None
+            if url:
+                self.status.activity("Opening your private server")
+                roblox.open_url(url)
+                end = time.time() + 60
+                while not roblox.is_running() and time.time() < end and not self.ctl.stopped.is_set():
+                    time.sleep(1)
+        return super().preflight()
+
+    # ----------------------------------------------------------------- run
+    def step(self):
+        try:
+            self._round()
+        except Stuck as e:
+            self._stop_stuck(str(e))
+
+    def _round(self):
+        g = self.game
+        if not self.started_up:
+            self.status.activity("Finding the Roll button")
+            if not g.at_button():
+                g.find_button()
+            self.started_up = True
+            self.status.set(state="running")
+        if not g.squared:
+            if not g.at_button():
+                g.find_button()
+            g.square()
+            if g.aside(g.look()):                # started off to one side
+                g.go_back()
+                g.square()
+        if self.left is None:                    # just started: is something wanted up already?
+            lk = g.look()
+            self.left = [w for i, w in enumerate(lk.wanted) if i in lk.sure]
+        if not self.left:
+            self._roll()
+        first = True
+        while self.left:
+            w = self.left.pop(0)
+            if not first or self.lost:           # it has walked since: where is this one now?
+                lk = g.look()
+                now = [m for m in lk.wanted if m.troop == w.troop]
+                if not now and self.lost:
+                    log.info("%s is not in sight any more", w.troop)
+                    self.sched.count("missed")
+                    continue
+                w = now[0] if now else w
+            first = False
+            self._buy(w)
+        self.lost = False
+        if self.args.rolls and self.rolls >= self.args.rolls:
+            self.ctl.stop("done")
+
+    def _roll(self):
+        g = self.game
+        self.status.activity("Rolling")
+        g.roll()
+        self.rolls += 1
+        self.status.activity("Reading the names")
+        self.left, read = g.read_names()
+        if read or self.left:
+            self.unread = 0
+        else:
+            self.unread += 1
+            self.sched.count("unread")
+            if self.unread >= self.cfg["max_unread"]:
+                raise Stuck(f"it couldn't read {self.unread} rolls in a row")
+        self.sched.save()
+
+    def _buy(self, w):
+        g, name = self.game, full_name(w.troop, w.variant)
+        self.status.activity(f"Buying {name}")
+        version = g.buy(w)
+        if version is None:
+            self.failed_buys += 1
+            self.sched.count("missed")
+            self.sched.save()
+            self.status.event("missed", troop=w.troop, version=w.variant)
+            log.warning("could not buy %s", name)
+            if self.failed_buys >= self.cfg["max_failed_buys"]:
+                raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
+        else:
+            self.failed_buys = 0
+            self.sched.bought(w.troop, version)
+            self.status.event("bought", troop=w.troop, version=version)
+            log.info("bought %s", full_name(w.troop, version))
+        if not g.at_button():
+            self.status.activity("Walking back to the Roll button")
+            g.go_back()
+
+    # --------------------------------------------------------------- lost
+    def _recover(self, why: str):
+        if roblox.screen_locked():
+            return
+        owner = roblox.blocking_dialog()
+        if owner:
+            raise ScreenBlocked(owner)
+        self.failures += 1
+        self.lost = True
+        self.inp.release_all()
+        log.warning("lost: %s", why)
+        if self.failures >= self.cfg["max_lost"]:
+            self._stop_stuck(f"it got lost {self.failures} times in a row ({why})")
+            return
+        self.status.activity("Finding the Roll button", detail=why)
+        self.status.event("recover", text=why)
+        try:
+            self.game.ensure_focus()
+            self.game.find_button()
+        except Stuck as e:
+            self._stop_stuck(str(e))
+        except (NeedRecovery, NotFocused) as e:
+            log.warning("not found yet: %s", e)
+
+    # ------------------------------------------------------------- dry run
+    def dry_run(self):
+        """Press nothing. Say what is read, and what would be bought, while the user rolls."""
+        self.status.set(state="running", activity="Watching. It presses nothing")
+        seen, shots, last = None, 0, ""
+        try:
+            while not self.ctl.stopped.is_set():
+                if self.ctl.paused.is_set():
+                    time.sleep(0.3)
+                    continue
+                try:
+                    lk = self.game.look(safe=False)
+                except (NotFocused, ScreenBlocked):
+                    time.sleep(1.0)
+                    continue
+                names = tuple(c.names[0] for c in lk.columns if c.whole)
+                want = [full_name(w.troop, w.variant) for w in lk.wanted]
+                line = (f"roll {_at(lk.roll)} buy {_at(lk.buy)} button {_at(lk.button)} board {_at(lk.board)} "
+                        f"names {[(c.names[:1], _at((c.x, c.y))) for c in lk.columns]} wanted {want} bought {lk.bought}"
+                        f"{' ALERT ' + lk.alert if lk.alert else ''}{'' if lk.hud else ' (not the game)'}")
+                if line != last:
+                    last = line
+                    log.info("%.2f %s", lk.t % 1000, line)
+                if names and names != seen:
+                    seen, shots = names, shots + 1
+                    self.sched.last = list(names)
+                    self.status.activity(f"Would buy {want[0]}" if want else "Nothing to buy in this roll")
+                    if shots <= 30:
+                        self.game.save_debug(lk, "names")
+                    if self.args.rolls and shots >= self.args.rolls:
+                        break
+        except (Stopped, Paused):
+            pass
+        self.status.set(state="stopped", activity="Stopped")
+
+
+def _at(p) -> str:
+    return f"({p[0]:.3f},{p[1]:.3f})" if p else "-"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Platooner: rolls for troops in Build an Army!")
+    ap.add_argument("--dry-run", action="store_true", help="press nothing, only read the screen")
+    ap.add_argument("--rolls", type=int, default=0, help="stop after this many rolls")
+    ap.add_argument("--no-auto-pause", action="store_true", help="only the hotkeys pause it")
+    ap.add_argument("--no-monitor-ok", action="store_true", help="run even if the input monitor cannot start")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--app", action="store_true", help="run by the app (status pipe, its settings)")
+    args = ap.parse_args(argv)
+    if args.app:
+        try:
+            sys.stdout.reconfigure(line_buffering=True)
+        except (AttributeError, ValueError):
+            pass
+    os.makedirs(config.DATA, exist_ok=True)
+    setup_logging(args.verbose, config.DATA)
+    try:
+        sys.exit(Bot(args).run())
+    except KeyboardInterrupt:
+        log.info("stopped")
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
