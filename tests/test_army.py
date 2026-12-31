@@ -2,6 +2,7 @@
 import random
 import types
 
+import numpy as np
 import pytest
 
 from macros import dialogs, registry, roblox
@@ -203,7 +204,7 @@ class World:
 
 @pytest.fixture
 def play(tmp_path, monkeypatch):
-    def make(rolls, stop_after=None, args=(), **kw):
+    def make(rolls, stop_after=None, args=(), level=False, **kw):
         clock = Clock()
         w = World(clock, rolls, **kw)
         for mod in (G, B, inputs):
@@ -228,6 +229,8 @@ def play(tmp_path, monkeypatch):
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
         b.inp.focus_check = lambda: True
+        if level:                                  # the camera stays as low as the pretend game starts with
+            b.cfg["board_y"] = 0.27
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
 
@@ -278,9 +281,29 @@ def test_text_missing_now_and_then(play, seed):
 
 
 def test_a_name_hidden_behind_the_games_buttons_is_looked_for(play):
-    _b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))()
+    _b, w = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,), level=True)()
     assert w.got == ["Titan"]
     assert w.tilt == 0                                # the camera is back where it was
+
+
+@pytest.mark.parametrize("tilt", [0, 250, -700])
+def test_the_camera_is_set_so_that_a_tall_troops_name_shows(play, tilt):
+    run = play([["Tesla Tank", "Titan", "Dawnstar"], FILLER[:3]], tall=(1,))
+    b, w = run(0)
+    w.tilt = tilt
+    b.cfg["peek_pts"] = 0                             # without looking for it
+    run()
+    board = 0.27 - w.tilt * 0.0003
+    assert w.got == ["Titan"] and abs(board - b.cfg["board_y"]) < 0.04
+
+
+def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    real = w.post
+    w.post = lambda d: real((d[0], d[1], -d[2]) if d[0] == "rdrag" else d)
+    run()
+    assert w.tilt == 0
 
 
 def test_starting_with_the_camera_turned(play):
@@ -308,7 +331,7 @@ def test_starting_off_to_one_side(play):
 
 
 def test_a_second_wanted_troop_hidden_behind_the_games_buttons(play):
-    _b, w = play([["Titan", "Tesla Tank", "Medevac"], FILLER[:3]], tall=(2,))()
+    _b, w = play([["Titan", "Tesla Tank", "Medevac"], FILLER[:3]], tall=(2,), level=True)()
     assert sorted(w.got) == ["Medevac", "Titan"] and w.tilt == 0
 
 
@@ -390,7 +413,7 @@ def test_no_click_and_no_key_under_a_macos_dialog(play, monkeypatch):
 
 
 def test_a_look_interrupted_while_tilted_leaves_the_mouse_alone(play):
-    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,))
+    run = play([["Tesla Tank", "Dawnstar", "Titan"], FILLER[:3]], tall=(2,), level=True)
     b, w = run(0)
     real, seen = b.game.look, []
 
@@ -502,6 +525,45 @@ def test_a_dry_run_presses_nothing(play):
     b.dry_run()
     assert not b.inp.posted and b.sched.last == [{"name": "Gold Titan", "want": "titan"}, {"name": "Tesla Tank", "want": ""},
                                                    {"name": "Dawnstar", "want": ""}]
+
+
+CHAT = [box("do the fight before you say go", 0.5, 0.4), box("Roll Troops", 0.4, 0.5), box("Build", 0.5, 0.6), box("Rebirth", 0.5, 0.7),
+        box("it was kicked for a warning", 0.5, 0.45), box("private words", 0.5, 0.2, h=0.03), box("Gunner", 0.4, 0.2, h=0.03)]
+
+
+def test_a_window_that_talks_about_the_game_is_never_written_down(play, caplog):
+    b, w = play([], stop_after=10, args=("dry",))(0)
+    w.text = lambda: CHAT
+    with caplog.at_level("INFO"):
+        b.dry_run()                                    # macOS says Roblox is in front all the while
+    assert "private" not in caplog.text and "Gunner" not in caplog.text and "0 rolls" in w.said[0]
+
+
+def test_only_the_game_is_ever_saved(tmp_path):
+    g = G.Game({"debug_keep": 5}, None, None, None, str(tmp_path / "d"))
+    chat = R.read(CHAT)
+    chat.frame = types.SimpleNamespace(roblox=True, img=np.zeros((40, 60, 3), np.uint8), W=60, H=40)
+    assert chat.alert and not chat.hud
+    g.save_debug(chat, "alert")
+    assert not (tmp_path / "d").exists()
+    game = R.read([box("FIGHT", 0.5, 0.1), box("AUTO: OFF", 0.67, 0.1), box("Rebirth", 0.14, 0.59), box("Build", 0.5, 0.96)])
+    game.frame = chat.frame
+    g.save_debug(game, "names")
+    assert len(list((tmp_path / "d").iterdir())) == 1
+
+
+@pytest.mark.parametrize("text, cut", [("Gold uu", True), ("Gold Tit", True), ("Atlas'", True), ("alker", True), ("Medev", True), ("Titan", False),
+                                       ("Gold Titan", False), ("Atlas Walker", False), ("Gunner", False), ("Gold Phantom Tank", False),
+                                       ("eviathan", False), ("Rainbow Dawnstar", False)])
+def test_half_a_name_is_no_name(text, cut):
+    assert R.cut_off(text) is cut
+
+
+def test_a_boards_title_in_a_label_does_not_hide_a_wanted_troop():
+    assert names("Top Titan") == [("titan", "")]
+    lk = R.read([box("$500Be Played", 0.64, 0.3), box("ToStealth Bomber", 0.4, 0.3), box("Tor Js$6B", 0.5, 0.25), box("Top Time Played", 0.664, 0.276),
+                 box("Top Spent", 0.342, 0.289)])
+    assert not [c for c in lk.columns if c.whole] and lk.board == pytest.approx((0.503, 0.2475))
 
 
 def test_the_boards_behind_the_stands_are_not_a_roll():

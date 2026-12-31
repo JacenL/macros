@@ -1,7 +1,7 @@
 # Platooner: rolling for troops in Build an Army!
 
 What it does, what it looks at, and what it does when something goes wrong. Built, and tested against a pretend game and
-the recording. It hasn't played the real game yet.
+the recording. It has watched the real game (2026-12-31) but not pressed anything in it yet.
 
 Code, in `macros/army/`: `reading.py` (the texts), `game.py` (rolling, walking, buying, the camera), `bot.py` (the round),
 `tally.py` (counts and finds), `config.py` (every number, those marked LIVE to be measured in the first live session).
@@ -31,12 +31,20 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 The game's reveal takes most of a round, so about 15 rolls a minute is the ceiling, less when it buys. The
 time it can save is between the names coming up and the next E.
 
+## The camera
+
+It turns until the boards behind the stands are in the middle, and looks up until they are at 0.40 of the screen's
+height. Seen from a lower camera, a Titan's name is off the top of the screen or behind the FIGHT button. With a troop on
+the middle stand its board is covered, so the middle is worked out from the other two boards.
+
 ## Reading the names
 
 - A version is a word in front: Gold, Golden, Rainbow, Frozen, Inverted. Any word is accepted, so new versions work too.
 - The reader makes mistakes, such as "Atlar Walker", "Titen" and "Madevac". One wrong letter is allowed in Titan and Medevac, two in each half of Atlas Walker.
 - Names can run together ("OrbitalMech Atlas Walker"). The walk aims at the right part of the line.
 - A name counts with its price or odds beside it, or when it is read twice in a row.
+- The boards behind the stands are full of players' names, in letters half as big. Those are ignored by size.
+- Half a name ("Gold uu", "Atlas'") doesn't count as read: it looks again.
 
 Things that look like a match and aren't:
 
@@ -75,9 +83,19 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 3. The safety tests, then a review of everything that presses keys by a model that didn't write it.
 4. On your private server, asking you before each session: only looking, then a run that presses nothing, then one full round while you watch, then longer. Speed comes last.
 
+## Measured on this Mac (watching, 2026-12-31: 9 rolls by hand)
+
+- The names come up 3.5 to 3.7 s after E, together with "E Roll!". A look takes about 0.28 s.
+- Letters: names 0.018 to 0.035 of the screen's height, the boards 0.007 to 0.016.
+- At the Roll button: character at (0.50, 0.52), "Roll Troops" at x 0.45 to 0.48.
+- At a stand: "Buy!" at (0.50 to 0.54, 0.53 to 0.58), and the name still in view (Atlas Walker, Gold Titan).
+- "Purchased ...!" was read for all three purchases made by hand.
+- "Your army earns ... offline!" stays across the middle at 0.18 and covers names there.
+- After a swipe to another Space, macOS says Roblox is in front for up to a second. So a picture is saved, or a text
+  logged, only when at least four of the game's own words are in their places.
+
 ## Not known yet
 
-- How far apart things are on this Mac's screen: the values marked LIVE in `config.py`.
-- Whether a tall troop's name is still readable from right in front of it. It only presses E on "Buy!" with the name in view.
+- How far a camera drag and a step move things: the values marked LIVE in `config.py`.
 - What the disconnect screen looks like in this game.
 - Whether the walk to each stand is the same every time. If it is, it can walk without looking on the way.

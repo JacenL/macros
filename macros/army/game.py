@@ -43,6 +43,7 @@ class Game:
         self.tilted = 0.0                # drag points the camera still has to be tilted back
         self.away = {"w": 0.0, "d": 0.0}  # seconds walked ahead and to the right since the last roll
         self._blocked_checked = 0.0
+        self.seen: R.Look | None = None                  # the last look
 
     # --------------------------------------------------------------- basics
     def invalidate_home(self) -> None:
@@ -87,7 +88,16 @@ class Game:
             raise NotFocused("Roblox was not in front for that capture")
         lk = R.read(fr.text, fr.W, fr.H)
         lk.frame, lk.t = fr, fr.ts
+        self.seen = lk
         return self._check(lk) if safe else lk
+
+    def picture(self, tag: str) -> None:
+        """The last look, kept as a picture (short test runs only)."""
+        try:
+            if self.seen is not None:
+                self.save_debug(self.seen, tag, full=True)
+        except Exception as e:                           # (a full disk must not stop a round)
+            log.warning("could not save the picture: %s", e)
 
     def _check(self, lk) -> R.Look:
         """The look, if it is safe to act on: a fresh one after a doubtful message."""
@@ -105,7 +115,8 @@ class Game:
                     self.save_debug(again, "alert")
                 except Exception as e:                   # (a full disk must not hide the message)
                     log.warning("could not save the picture: %s", e)
-                raise Stuck(f'Roblox or the game says "{again.alert[:80]}"')
+                raise Stuck(f'Roblox or the game says "{again.alert[:80]}"' if again.hud
+                            else "something else covers the game, maybe a message from Roblox")
             return self._check(again)
         return lk
 
@@ -141,8 +152,9 @@ class Game:
         raise Stuck("a Robux purchase window is open and couldn't be closed. Close it yourself with the X, never Buy")
 
     def save_debug(self, lk, tag: str, full: bool = False) -> None:
-        """A picture of the game, half size unless ``full`` (only when the game's own screen shows)."""
-        if not self.debug_dir or not lk.frame.roblox or not (lk.hud or lk.alert):
+        """A picture of the game, half size unless ``full``. Only of a screen that is certainly the
+        game: for a moment after a swipe to another Space, macOS still says Roblox is in front."""
+        if not self.debug_dir or not lk.frame.roblox or lk.marks < R.SURE_MARKS:
             return
         os.makedirs(self.debug_dir, exist_ok=True)
         fr = lk.frame
@@ -213,7 +225,7 @@ class Game:
         def take(lk) -> None:
             nonlocal seen
             for c in stands(lk):                         # the stands read so far, each once
-                if not any(abs(c["x"] - o["x"]) < 0.06 for o in up):
+                if not R.cut_off(c["name"]) and not any(abs(c["x"] - o["x"]) < 0.06 for o in up):
                     up.append(c)
             for i, w in enumerate(lk.wanted):
                 k = next((k for k, s in enumerate(sure) if same(s, w)), None)
@@ -423,12 +435,38 @@ class Game:
                 break
             off = lk.board[0] - 0.5
             if abs(off) <= self.cfg["square_tol"]:
+                self._raise(lk)
                 self.squared = True
                 return
             self._drag(max(-500, min(500, off * self.cfg["drag_per_x"])), 0)
             self.sleep(0.15)
         if not self._look_round(lambda k: k.board):
             raise Stuck("it can't find the three stands. Stand at the Roll button in Build an Army! and press Start")
+
+    def _raise(self, lk) -> None:
+        """Look up until the tallest troop's name is clear of the game's buttons at the top. How far a
+        drag moves the board is measured on the way: it depends on the zoom."""
+        want, per = self.cfg["board_y"], self.cfg["y_per_pt"]
+        for _ in range(4):
+            off = want - lk.board[1]
+            if abs(off) <= self.cfg["board_tol"]:
+                break
+            pts = max(-400.0, min(400.0, off / per))
+            self._drag(0, -pts)                          # (up: everything moves down the screen)
+            self.sleep(0.15)
+            now = self._until(lambda k: k.board, 0.8)
+            if now is None:                              # too far, or a label over it: back a little
+                self._drag(0, pts / 2)
+                self.sleep(0.15)
+                break
+            moved = now.board[1] - lk.board[1]
+            log.info("camera: %.0f points moved the board from %.3f to %.3f", -pts, lk.board[1], now.board[1])
+            if moved / pts < 0.2 * self.cfg["y_per_pt"]:            # it doesn't go any further
+                if moved / pts < 0:                      # (or the wrong way)
+                    self._drag(0, pts)
+                break
+            per, lk = moved / pts, now
+        self.home = None                                 # (the button is somewhere else on the screen now)
 
     def _look_round(self, test) -> bool:
         """Turn in steps, at most once round, until a look passes."""

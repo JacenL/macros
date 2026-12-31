@@ -8,7 +8,7 @@ Updated 2026-12-31.
 | --- | --- |
 | 1. Shared core, nothing visible changes | Done and reviewed. The owner called off the live check, so the new input code has not run live yet |
 | 2. The Macros window: rename, macro switch, a page per macro | Done. Window redesigned on 2026-12-31 (docs/DESIGN.md) |
-| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app. Tested on the recording and a pretend game, not live yet |
+| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app. Tested on the recording and a pretend game. Two live sessions that only watched; it hasn't pressed anything live yet |
 | 4. Release: `Macros.app`, disk image, README, repo rename | Not started |
 
 The owner says OK after each phase, and before each live session, push, merge into `main`, install or release.
@@ -17,7 +17,8 @@ The owner says OK after each phase, and before each live session, push, merge in
 
 | Agent | Doing | Where |
 | --- | --- | --- |
-| Claude (lead) | Phase 3: Platooner, next the first live session (looking only) | branch `JacenL/macros-app` |
+| Claude (lead) | Phase 3: Platooner, next one live round | branch `JacenL/macros-app` |
+| Codex | Reviewing the changes made after the watching sessions (read-only) | the same folder, changes nothing |
 
 ## Decisions
 

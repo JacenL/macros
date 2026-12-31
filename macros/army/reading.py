@@ -14,9 +14,13 @@ TROOPS = {"medevac": "Medevac", "titan": "Titan", "atlas": "Atlas Walker"}
 
 # where the troops' labels can be (normalised): not the paid buttons at the right, the
 # game's own buttons at the left, or anything below the character
-LABEL_ZONE = (0.13, 0.06, 0.80, 0.52)
+LABEL_ZONE = (0.13, 0.036, 0.80, 0.62)
+# the players on the boards behind the stands are written half as big (this Mac: names 0.018-0.035 of the
+# height, the boards 0.007-0.016)
+NAME_H, LINE_H = 0.0165, 0.015
 _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled|troop|added|index|your ?arm|offline|march|speed|storm|auto|luck|"
-                          r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|\btop\b|pack|bundle|robux|off(er|line)|sale", re.I)
+                          r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|pack|bundle|robux|off(er|line)|sale", re.I)
+_BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
 _ODDS = re.compile(r"\b[1Il]\s?[il1]n\s?\d|^\W*1 ?in\b", re.I)
 _RARITY = ("common", "uncommon", "rare", "epic", "legendary", "mythic", "mythical", "godly", "secret", "divine",
@@ -86,7 +90,7 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
     """The wanted troops named in one line of text. Lines run together ("Orbital Mech Atlas
     Walker"), so the place is that of the name's own part of the line."""
     text = box.text
-    if _NOT_A_LABEL.search(text) and not re.search(r"storm|speed|march", text, re.I):
+    if _NOT_A_LABEL.search(text) and not re.search(r"storm|speed|march", text, re.I) or box.y1 - box.y0 < NAME_H * H:
         return []
     words, out, i, free = _words(text), [], 0, 0
     while i < len(words):
@@ -110,6 +114,16 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
     return out
 
 
+def cut_off(name: str) -> bool:
+    """A name of which only a part shows ("Gold uu", "Atlas'", "Gold Tit"): it could be a wanted one."""
+    words = [w.lower() for w, _a, _b in _words(name)]
+    if len(words) > 1 and variant_of(words[0]):
+        words = words[1:]
+    rest = "".join(words)
+    return len(rest) < 4 or any(rest in t.lower().replace(" ", "") and distance(rest, t.lower().replace(" ", "")) > 1
+                                for t in TROOPS.values())
+
+
 def _kind(text: str) -> str | None:
     """price | odds | rarity | name | None (nothing of a label)."""
     t = text.strip()
@@ -117,12 +131,13 @@ def _kind(text: str) -> str | None:
         return "price"
     if _ODDS.search(t):
         return "odds"
-    if _NOT_A_LABEL.search(t):
+    if _NOT_A_LABEL.search(t) or _BOARD.search(t) or _ROLL.match(t) or _BUY.match(t):
         return None
     letters = re.sub(r"[^a-z]", "", t.lower())
     if any(distance(letters, r, 1) <= 1 for r in _RARITY):
         return "rarity"
-    return "name" if len(letters) >= 4 and len(letters) >= 0.6 * len(t.replace(" ", "")) else None
+    # (no troop has a digit in its name: that is a price or a board's title run together)
+    return "name" if len(letters) >= 4 and len(letters) >= 0.6 * len(t.replace(" ", "")) and not re.search(r"[\d$§]", t) else None
 
 
 @dataclass
@@ -148,7 +163,7 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
         if not (x0 <= x <= x1 and y0 <= y <= y1):
             continue
         kind = _kind(b.text)
-        if kind is None:
+        if kind is None or b.y1 - b.y0 < (NAME_H if kind == "name" else LINE_H) * H:
             continue
         near = [c for c in cols if abs(c.x - x) < 0.045 and abs(c.y - y) < 0.09]
         c = min(near, key=lambda c: abs(c.x - x)) if near else None
@@ -163,9 +178,8 @@ def columns(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[Column
 
 
 def stand_names(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[str]:
-    """The names over the stands, left to right, by the size of their letters: the players on the boards
-    behind are written half as big (measured on this Mac: 0.018-0.035 of the height, the boards 0.007-0.016)."""
-    got = [b for b in boxes if 0.28 < b.cx / W < 0.76 and 0.10 < b.cy / H < 0.36 and 0.0175 < (b.y1 - b.y0) / H < 0.045
+    """The names over the stands, left to right, by the size of their letters."""
+    got = [b for b in boxes if 0.28 < b.cx / W < 0.76 and LABEL_ZONE[1] < b.cy / H < 0.50 and NAME_H < (b.y1 - b.y0) / H < 0.045
            and _kind(b.text) == "name"]
     return [b.text.strip() for b in sorted(got, key=lambda b: b.cx)]
 
@@ -182,12 +196,13 @@ class Look:
     roll: tuple | None = None       # (x, y) of the "Roll!" prompt
     buy: tuple | None = None        # (x, y) of the "Buy!" prompt
     button: tuple | None = None     # (x, y) of the words "Roll Troops" on the button
-    board: tuple | None = None      # (x, y) of the "Top Distance" board
+    board: tuple | None = None      # (x, y) of the "Top Distance" board, behind the middle stand
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     hud: bool = False               # the game's own screen shows
+    marks: int = 0                  # how many of its own words are where they belong
     alert: str = ""                 # a kick, a warning, an "are you there"
     frame: object = None            # the capture.Frame it was read from, and when that was taken
     t: float = 0.0
@@ -196,8 +211,11 @@ class Look:
 _BOUGHT = re.compile(r"[pf][uüú]r\S{0,2}[hn]\S{0,2}[aseo]{1,2}d", re.I)
 _ROLL = re.compile(r"^\W*(?:[eEＥ]\s)?\W*r[ou0][l1i|!]{1,3}[i1l!|]?\W*$", re.I)
 _BUY = re.compile(r"^\W*(?:[eE]\s)?\W*[bd8]uy\W*$", re.I)
-_HUD = (r"\bfight\b", r"auto:? ?o(ff|n)", r"your ?army", r"roll ?troops|^troops$", r"^rebirth$", r"^teleport$", r"^upgrades$",
-        r"build ?\(b\)|^build$", r"auto ?roll")
+# ...and where: a window that talks about the game (a chat, a guide) is not the game
+_HUD = ((r"\bfight\b", (.35, .0, .65, .2)), (r"auto:? ?o(ff|n)", (.55, .0, .8, .2)), (r"your ?army", (.3, .05, .7, .3)),
+        (r"roll ?troops|^troops$", (.0, .0, 1., 1.)), (r"^rebirth$", (.0, .3, .2, .8)), (r"^teleport$", (.0, .3, .2, .8)),
+        (r"^upgrades$", (.0, .3, .2, .8)), (r"build ?\(b\)|^build$", (.35, .8, .65, 1.)), (r"auto ?roll", (.3, .3, .7, .8)))
+SURE_MARKS = 4                      # this many: certainly the game (nothing else is ever written down or saved)
 # In the middle of the screen only: the chat is at the top left.
 _ALERT = re.compile(r"disconnect|error code|you (have been|were|are being) kick|are you (still )?(there|here|playing)|captcha", re.I)
 # ...these only in a sentence: a player on the boards behind the stands may be called "afk"
@@ -260,7 +278,15 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     if not lk.alert:
         m = _ALERT.search(whole) or next((m for m in (_KICKED.match(b.text.strip()) for b in mid) if m), None)
         lk.alert = whole[max(0, m.start() - 20):m.end() + 40] if m and m.string is whole else m.group() if m else ""
-    lk.hud = sum(any(re.search(p, b.text.strip(), re.I) for b in boxes) for p in _HUD) >= 2
+    lk.marks = sum(any(re.search(p, b.text.strip(), re.I) and x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 for b in boxes)
+                   for p, (x0, y0, x1, y1) in _HUD)
+    lk.hud = lk.marks >= 2
+    if lk.board is None:                   # a label hides it: it is midway between the other two
+        spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
+        ends = [b for b in boxes if re.search(r"pl[ao]yed\W*$", b.text.strip(), re.I)]
+        played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
+        if spent and played and 0.1 < played[0] - spent[0] < 0.6:
+            lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
     lk.columns = columns(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:

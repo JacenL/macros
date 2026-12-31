@@ -23,7 +23,7 @@ from ..registry import MACROS
 from ..runner import EXIT_OK, BaseBot, app_hotkeys, setup_logging
 from . import config
 from .game import Game, Stuck, stands
-from .reading import TROOPS, same_roll, stand_names
+from .reading import SURE_MARKS, TROOPS, same_roll, stand_names
 from .tally import Tally
 
 log = logging.getLogger("bot")
@@ -98,6 +98,8 @@ class Bot(BaseBot):
             if not g.at_button():
                 g.find_button()
             g.square()
+            if self.args.rolls:
+                g.picture("camera")
             if g.aside(g.look()):                # started off to one side
                 g.go_back()
                 g.square()
@@ -133,6 +135,8 @@ class Bot(BaseBot):
             return
         try:
             self.left, read = g.read_names()
+            if self.args.rolls:                  # a short test run
+                g.picture("roll")
         except NeedRecovery:
             if rolled:
                 raise
@@ -207,12 +211,17 @@ class Bot(BaseBot):
                 except (NotFocused, ScreenBlocked):
                     time.sleep(1.0)
                     continue
+                if lk.marks < SURE_MARKS:                    # not the game: nothing of it is written down
+                    if last != "away":
+                        last = "away"
+                        log.info("the game isn't on the screen")
+                    continue
                 names = stand_names(lk.frame.text, lk.frame.W, lk.frame.H)
                 want = [full_name(w.troop, w.variant) for w in lk.wanted]
                 line = (f"roll {_at(lk.roll)} buy {_at(lk.buy)} button {_at(lk.button)} board {_at(lk.board)} "
                         f"names {names} labels {[(c.names[:1], _at((c.x, c.y))) for c in lk.columns if c.whole]} "
                         f"wanted {want} bought {lk.bought}"
-                        f"{' ALERT ' + lk.alert if lk.alert else ''}{'' if lk.hud else ' (not the game)'}")
+                        f"{' ALERT ' + lk.alert if lk.alert else ''}")
                 if line != last:
                     last = line
                     log.info("%.2f %s", lk.t % 1000, line)
