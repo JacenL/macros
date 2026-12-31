@@ -10,6 +10,7 @@
 <body data-theme="ocean" data-macro="sandwicher" data-phase="idle">
 <div class="app" id="app">
   <aside class="sidebar">
+    <div id="art"></div>
     <div class="macros" role="radiogroup" aria-label="Macro"><div class="tab-slab" id="slab"></div><div id="macros"></div></div>
     <nav class="nav">
       <button data-page="dashboard" class="active"><svg viewBox="0 0 20 20"><path d="M3 11.500a7 7 0 1 1 14 0"/><path d="M10 11.500 13 8"/><path d="M5 15.500h10"/></svg>Now</button>
@@ -61,7 +62,8 @@
 
       <section class="page" id="page-settings">
         <div class="set">
-          <section><h2>Theme</h2><div><div id="themes" role="radiogroup" aria-label="Theme"></div></div></section>
+          <section><h2>Theme</h2><div><div id="themes" role="radiogroup" aria-label="Theme"></div><p id="theme-tip"></p>
+            <div class="opt"><div><b>Light or dark</b></div><div class="keys" id="look"><button class="key" data-look="auto">Like the Mac</button><button class="key" data-look="light">Light</button><button class="key" data-look="dark">Dark</button></div></div></div></section>
 
           <section><h2>Keys</h2><div>
             <div class="opt"><div><b>Start, pause and resume</b><p>Works inside Roblox too.</p><p class="err" id="hk-err-toggle"></p></div><button class="key hk" data-hk-rec="toggle"></button></div>
@@ -260,6 +262,7 @@
 
 <div class="toasts" id="toasts" role="status"></div>
 <script src="common.js"></script>
+<script src="scene.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

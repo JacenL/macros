@@ -161,5 +161,6 @@
   });
   setInterval(render, 1000);
   setInterval(() => { if (S.bot.phase === "countdown") render(); }, 200);
+  SW.scene.start(document.getElementById("ov"), false);
   SW.post("ready");
 })();

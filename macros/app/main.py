@@ -213,6 +213,7 @@ class MacrosApp:
             if os.path.exists(icon):
                 app.setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(icon))
         self._main_window()
+        self._look()
         self._overlay_panel()
         self._start_tap()
         timer = NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(0.1, self.delegate, "tick:", None, True)
@@ -303,6 +304,11 @@ class MacrosApp:
             win.center()
         win.setFrameAutosaveName_("MacrosMainWindow")
         win.makeKeyAndOrderFront_(None)
+
+    def _look(self):
+        """Light, dark, or as the Mac is (None)."""
+        name = {"light": "NSAppearanceNameAqua", "dark": DARK}.get(self.ctrl.settings["look"])
+        self.main_win.setAppearance_(NSAppearance.appearanceNamed_(name) if name else None)
 
     def _overlay_panel(self):
         h = self.overlay_h
@@ -473,6 +479,7 @@ class MacrosApp:
             c.cancel_countdown()
         elif t == "settings":
             c.update_settings(m.get("patch") or {})
+            self._look()
         elif t == "hotkey":
             err = c.set_hotkey(m.get("slot", ""), m.get("code", ""), m.get("mods") or [])
             self.send("hotkeyResult", {"slot": m.get("slot"), "error": err}, overlay=False)

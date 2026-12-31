@@ -27,6 +27,7 @@ DEFAULTS: dict = {
     "auto_restart": True,             # restart the bot if it ever quits unexpectedly
     "verbose": False,
     "theme": "ocean",                # the colour of the window's glass (THEMES)
+    "look": "auto",                   # auto (as the Mac), light or dark
     "macro": "sandwicher",            # the one chosen in the sidebar
     "macros": {                       # each macro's own; server_link: a private server's share link
         "sandwicher": {"server_link": "",
@@ -35,8 +36,8 @@ DEFAULTS: dict = {
     },
 }
 
-THEMES = ("ocean", "beach", "blossom", "forest", "midnight",
-          "graphite", "kanji", "samurai", "china", "korea", "sashiko", "frieren")   # drawn in app/web/themes.css
+THEMES = ("ocean", "beach", "blossom", "forest", "midnight", "graphite", "kanji", "samurai",
+          "crane", "koi", "fuji", "china", "korea", "sashiko", "frieren", "overlook")   # drawn in app/web/themes.css
 COLLECT_CHOICES = (0.0, 1e12, 1e15, 1e18, 1e300)   # never, 1 T, 1 Qa, 1 Qi, always (JSON has no inf)
 
 
@@ -61,6 +62,8 @@ def clean(d: dict) -> dict:
         out["countdown_s"] = int(max(0, min(10, d["countdown_s"])))
     if d.get("theme") in THEMES:
         out["theme"] = d["theme"]
+    if d.get("look") in ("auto", "light", "dark"):
+        out["look"] = d["look"]
     if d.get("macro") in MACROS:
         out["macro"] = d["macro"]
     per = d.get("macros") if isinstance(d.get("macros"), dict) else {}

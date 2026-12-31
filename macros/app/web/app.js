@@ -225,7 +225,7 @@
   // ============================================================ the machines
   function buildBoard() {
     $("#board").innerHTML = SW.MACHINES.map((m) => `<div class="grp" data-m="${m.key}"><div class="gl">${SW.FOOD_ART[m.food]}<h3>${m.name}</h3><p>${SW.FOOD_NAME[m.food]}</p><p class="n"></p></div>
-        <div class="tiles">${[0, 1, 2, 3, 4].map((k) => `<div class="tile" data-k="${k}"><div class="k"><span>${k + 1}</span><i></i></div><b class="v"></b><div class="d"></div><div class="bar"><i></i></div></div>`).join("")}</div></div>`).join("");
+        <div class="tiles">${[0, 1, 2, 3, 4].map((k) => `<div class="tile" data-k="${k}" data-at="${m.key}${k}"><div class="k"><span>${k + 1}</span><i></i></div><b class="v"></b><div class="d"></div><div class="bar"><i></i></div></div>`).join("")}</div></div>`).join("");
   }
   function renderBoard() {
     if (SW.macro().key !== "sandwicher") return;
@@ -237,7 +237,7 @@
       ms[m.key].forEach((o, i) => {
         const r = $(`#board [data-m="${m.key}"] [data-k="${i}"]`), cook = o.state === "cooking";
         const was = r._s; r._s = o.state;
-        const cls = `tile ${o.state}${o.target ? " target" : ""}${cook && o.left < 300 ? " soon" : ""}${cook && was && was !== "cooking" ? " fresh" : r.classList.contains("fresh") && cook ? " fresh" : ""}`;
+        const cls = `tile ${o.state}${o.target ? " target" : ""}${r.classList.contains("same") ? " same" : ""}${cook && o.left < 300 ? " soon" : ""}${cook && was && was !== "cooking" ? " fresh" : r.classList.contains("fresh") && cook ? " fresh" : ""}`;
         if (r.className !== cls) r.className = cls;
         set($(".k i", r), cook ? `${Math.floor(o.progress * 100)}%` : "");
         set($(".v", r), cook ? SW.hms(o.left) : { open: "Empty", loaded: "Not started", unknown: "Not read" }[o.state]);
@@ -260,7 +260,7 @@
     const nx = all.slice(0, 6), box = $("#next"), sig = nx.map((o) => o.mk + o.k + Math.round(o.ready_at)).join();
     if (box._sig !== sig) {
       box._sig = sig;
-      box.innerHTML = nx.map((o) => { const w = who(o); return `<div class="nx">${SW.FOOD_ART[o.food]}<span>${w[0].toUpperCase() + w.slice(1)}</span><b></b><time>${SW.clock(o.ready_at)}</time></div>`; }).join("") || `<p class="empty">Nothing is cooking.</p>`;
+      box.innerHTML = nx.map((o) => { const w = who(o); return `<div class="nx" data-at="${o.mk}${o.k}">${SW.FOOD_ART[o.food]}<span>${w[0].toUpperCase() + w.slice(1)}</span><b></b><time>${SW.clock(o.ready_at)}</time></div>`; }).join("") || `<p class="empty">Nothing is cooking.</p>`;
     }
     $$(".nx b", box).forEach((el, i) => set(el, SW.hms(nx[i].left)));
   }
@@ -298,6 +298,7 @@
     for (const [id, max] of LISTS) $(id).innerHTML = items.length ? items.slice(0, max).map((e) => eventRow(e)).join("") : `<p class="empty">Nothing since Macros was opened.</p>`;
   }
   function addTimeline(e) {
+    if (e.kind === "delivered" || e.kind === "bought") SW.scene.cheer();
     for (const [id, max] of LISTS) {
       const box = $(id);
       if ($(".empty", box)) box.innerHTML = "";
@@ -368,13 +369,20 @@
     const [a, b] = path.split(".");
     SW.post("settings", { patch: b ? { [a]: { [b]: v } } : { [a]: v } });
   }
-  const THEMES = { ocean: "Ocean", beach: "Beach", blossom: "Cherry blossom", forest: "Forest", midnight: "Midnight", graphite: "Graphite", kanji: "Kanji", samurai: "Samurai", china: "China", korea: "Korea", sashiko: "Sashiko", frieren: "Frieren" };
+  const THEMES = {            // the name, and what it answers to
+    ocean: ["Ocean", "Click to splash."], beach: ["Beach", "Click the sand to leave a footprint."], blossom: ["Sakura", "The petals make way for you. Click to shake the branch."], forest: ["Forest", "The fireflies come to your pointer."],
+    midnight: ["Midnight", "Click to place stars of your own."], graphite: ["Graphite", "The lines bend round your pointer. Click to send a wave."], kanji: ["Kanji", "It says: fall seven times, get up eight. Click to drop ink."], samurai: ["Samurai", "A click is a cut."],
+    crane: ["Crane", "Click to let feathers go."], koi: ["Koi", "The koi follow you. Click to feed them."], fuji: ["Fuji", "Click to send up birds."], china: ["China", "Click to let a lantern go."],
+    korea: ["Korea", "Click for a flurry of snow."], sashiko: ["Sashiko", "The stitches light up under your pointer. Click to run a wave through the cloth."], frieren: ["Frieren", "Click the sky for the shield, the field for flowers. Leave the chest alone."], overlook: ["Overlook", "The drone follows you. Click to take a photo."],
+  };
   function renderSettings() {
     if (!S.settings) return;
     const theme = S.settings.theme || "ocean";
-    document.body.dataset.theme = theme;
-    html($("#themes"), Object.entries(THEMES).map(([k, name]) => `<button class="theme" role="radio" data-theme="${k}"><i></i>${name}</button>`).join(""));
+    if (document.body.dataset.theme !== theme) document.body.dataset.theme = theme;
+    html($("#themes"), Object.entries(THEMES).map(([k, name]) => `<button class="theme" role="radio" data-theme="${k}"><i></i>${name[0]}</button>`).join(""));
     $$(".theme").forEach((b) => { const on = b.dataset.theme === theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    set($("#theme-tip"), (THEMES[theme] || THEMES.ocean)[1]);
+    $$("#look .key").forEach((b) => b.classList.toggle("active", b.dataset.look === (S.settings.look || "auto")));
     $$("[data-set]").forEach((b) => { const on = !!getSetting(b.dataset.set); b.classList.toggle("on", on); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); });
     $("#cd-range").value = S.settings.countdown_s;
     set($("#cd-val"), `${S.settings.countdown_s} s`);
@@ -496,7 +504,8 @@
         if (path === "rescue.enabled" && v && !S.settings.rescue.has_key) toast("It needs your Anthropic key, below", "warn");
         saveSetting(path, v);
       }),
-      on(".theme", (b) => { document.body.dataset.theme = b.dataset.theme; saveSetting("theme", b.dataset.theme); }),
+      on(".theme", (b) => { const r = $("i", b).getBoundingClientRect(); SW.scene.change(b.dataset.theme, r.left + r.width / 2, r.top + r.height / 2); saveSetting("theme", b.dataset.theme); }),
+      on("[data-look]", (b) => saveSetting("look", b.dataset.look)),
       on("[data-hk-rec]", (b) => (rec === b.dataset.hkRec ? stopRec() : startRec(b))),
       on("[data-perm]", (b) => { askedPerm = true; SW.post("perm", { action: "request", which: b.dataset.perm }); renderChecks(); }),
       on("[data-perm-open]", (b) => SW.post("perm", { action: "open", which: b.dataset.permOpen })),
@@ -509,6 +518,10 @@
       if (e.target.closest("a")) e.preventDefault();
       for (const c of CLICKS) { const el = e.target.closest(c.sel); if (el) { c.fn(el); return; } }
     });
+    document.addEventListener("pointerover", (e) => {
+      const m = e.target.closest && e.target.closest("[data-at]"), key = m ? m.dataset.at : "";
+      $$("[data-at]").forEach((el) => el.classList.toggle("same", !!key && el.dataset.at === key));
+    }, { passive: true });
     document.addEventListener("pointermove", (e) => {            // the light on a glass button follows the pointer
       const k = e.target.closest && e.target.closest(".key");
       if (!k) return;
@@ -530,6 +543,7 @@
 
   // ================================================================ messages
   function render() { renderMacros(); renderHero(); renderBoard(); renderArmy(); }
+  SW.scene.start($("#app"), true);
   SW.on("init", () => {
     cdShown = null; shown = {}; $("#figs")._sig = null; $("#next")._sig = $("#stands")._sig = null;
     render(); renderSettings(); renderChecks(); renderHealth(); renderTimeline(); renderLogs();

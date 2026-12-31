@@ -3,6 +3,7 @@ bot's life cycle in the controller, and the input monitor ignoring app hotkeys."
 import dataclasses
 import json
 import os
+import re
 import stat
 
 import pytest
@@ -509,10 +510,16 @@ def test_the_exit_always_comes_after_the_bots_last_status(monkeypatch):
     assert got[-1] == "exit" and got.count("status") == 2000
 
 
-def test_the_theme_is_kept_and_a_wrong_one_is_not(ctl):
-    ctl.update_settings({"theme": "samurai"})
-    assert S.load()["theme"] == "samurai"
-    ctl.update_settings({"theme": "plaid"})
-    assert S.load()["theme"] == S.DEFAULTS["theme"]
-    css = open(os.path.join(os.path.dirname(S.__file__), "app", "web", "themes.css")).read()
-    assert all(f'[data-theme="{t}"]' in css for t in S.THEMES)
+def test_the_theme_and_the_look_are_kept_and_wrong_ones_are_not(ctl):
+    ctl.update_settings({"theme": "samurai", "look": "dark"})
+    assert (S.load()["theme"], S.load()["look"]) == ("samurai", "dark")
+    ctl.update_settings({"theme": "plaid", "look": "neon"})
+    assert (S.load()["theme"], S.load()["look"]) == (S.DEFAULTS["theme"], "auto")
+
+
+def test_every_theme_has_its_colours_scene_name_and_drawing():
+    web = os.path.join(os.path.dirname(S.__file__), "app", "web")
+    css, scene, js = (open(os.path.join(web, f)).read() for f in ("themes.css", "scene.js", "app.js"))
+    for t in S.THEMES:
+        assert f'[data-theme="{t}"]' in css and re.search(rf"^    {t}\(\) {{", scene, re.M) and f"{t}: [" in js, t
+        assert os.path.exists(os.path.join(web, "art", f"{t}.svg")), t
