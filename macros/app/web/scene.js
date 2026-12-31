@@ -82,13 +82,14 @@
       }
     } };
   }
-  function comets(ink) {
-    let all = [], wait = 2.5;
-    const add = (x, y, k = 1) => all.push({ x, y, k, age: 0, life: rnd(1.7, 2.4), v: rnd(130, 190), bits: Array.from({ length: 8 }, () => [rnd(6, 34), rnd(-3, 3), rnd(2, 8)]) });
-    return { add, step(dt) { wait -= dt; if (wait < 0) { add(rnd(w * .25, w * 1.1), rnd(h * .03, h * .5), rnd(.7, 1.35)); wait = rnd(3.5, 9); } for (const c of all) { c.age += dt; c.x -= c.v * dt; c.y += c.v * .4 * dt; } all = all.filter((c) => c.age < c.life); },
+  function comets(ink, gap = [3.5, 9], size = [.7, 1.35], place = () => [rnd(w * .25, w * 1.1), rnd(h * .03, h * .5)]) {
+    let all = [], wait = gap[0] * .7;
+    const add = (x, y, k = 1, late = 0) => all.push({ x, y, k, age: -late, life: rnd(1.7, 2.4), v: rnd(130, 190), bits: Array.from({ length: 8 }, () => [rnd(6, 34), rnd(-3, 3), rnd(2, 8)]) });
+    return { add, step(dt) { wait -= dt; if (wait < 0) { add(...place(), rnd(...size)); wait = rnd(...gap); } for (const c of all) { c.age += dt; if (c.age < 0) continue; c.x -= c.v * dt; c.y += c.v * .4 * dt; } all = all.filter((c) => c.age < c.life); },
       draw(c) {
         c.lineCap = "round";
         for (const m of all) {
+          if (m.age <= 0) continue;
           const a = min(1, m.age * 4) * min(1, (m.life - m.age) * 1.6), L = 150 * m.k * min(1, m.age * 1.6 + .15), q = c.createLinearGradient(m.x, m.y, m.x + L, m.y - L * .4);
           q.addColorStop(0, col(ink, .95 * a)); q.addColorStop(.2, col(ink, .4 * a)); q.addColorStop(1, col(ink, 0));
           c.strokeStyle = q; c.lineWidth = 2 * m.k; c.beginPath(); c.moveTo(m.x, m.y); c.lineTo(m.x + L, m.y - L * .4); c.stroke();
@@ -122,10 +123,14 @@
     ["", "M96 216C93 232 88 248 84 258M108 217V258M120 216C123 232 128 248 132 258", null, "#b3aed6", 1.1],
     ["", "M63.500 255.500C90 258.500 126 258.500 152.500 255.500", null, "#d9b25c", 2],
     ["", "M84 211C98 215 118 215 132 211L133 217C118 221 98 221 83 217Z", "#7a5140", "#4d3024", 0.8],
-    ["", "M71 204C63 216 60 234 64 251L79 252C78 238 80 224 86 212Z", "#efedfa", "#4b4579", 1],
-    ["", "M 145 204 C 153 216 156 234 152 251 L 137 252 C 138 238 136 224 130 212 Z", "#efedfa", "#4b4579", 1],
-    ["", "M62.5 243C67 245 74 245.500 78.500 244.500", null, "#d9b25c", 2.2],
-    ["", "M 153.5 243 C 149 245 142 245.5 137.5 244.5", null, "#d9b25c", 2.2],
+    ["", "M51 250C47 255 44 260 46 263C49 266 60 266 64 262C66 259 66 257 65 254Z", "#f6dccf", "#4b4579", 1],
+    ["", "M50.5 263.500L52.5 259M55.5 264.500L56.5 260", null, "#d9a894", 1],
+    ["", "M72 198C61 214 52 232 48 249C53 253 60 255.500 67 256C71 240 79 227 90 214Z", "#efedfa", "#4b4579", 1],
+    ["", "M48.800 247.500C54 251.500 60 253.800 66.800 254.300", null, "#d9b25c", 2.4],
+    ["", "M76 208C69 219 63 231 60 243", null, "#c9c5e4", 1],
+    ["", "M142 198C152 205 163 204 173 195C177 199 180 205 181 212C171 227 156 233 136 222Z", "#efedfa", "#4b4579", 1],
+    ["", "M173.300 196.500C176.800 200.500 179.200 205.500 180 211", null, "#d9b25c", 2.4],
+    ["", "M150 214C158 217 166 214 171 208", null, "#c9c5e4", 1],
     ["tail", "M90 130C70 126 54 146 54 178C54 200 48 218 30 233C52 232 68 216 74 192C78 172 84 156 94 143Z", "#eceafa", "#4b4579", 1],
     ["tailR", "M 126 130 C 146 126 162 146 162 178 C 162 200 168 218 186 233 C 164 232 148 216 142 192 C 138 172 132 156 122 143 Z", "#eceafa", "#4b4579", 1],
     ["tail", "M85 133C68 138 61 158 61 182C60 202 53 217 41 228", null, "#b5b1da", 1],
@@ -159,6 +164,8 @@
     ["", "M170 98.500L174 108L179 98.500Z", "#d9b25c", "#6e5222", 0.9],
     ["orb", "M184 76A9 9 0 1 1 166 76A9 9 0 1 1 184 76Z", "#d8323f", "#7d1c28", 1],
     ["", "M169.500 73C170.500 70.500 172.500 69.500 175 69.700", null, "#ffc4c4", 1.8],
+    ["", "M177.500 200C179 196.500 186 195 188.800 197.500C190.800 200 190.500 207 188 209.500C185.500 211.500 181.500 211 180 209Z", "#f6dccf", "#4b4579", 1],
+    ["", "M183.500 200.500L189.600 200.800M183.800 204L189.800 204.300M184 207.300L188.900 207.500", null, "#d9a894", 1],
   ];
 
   // ------------------------------------------------------------------ the scenes
@@ -211,8 +218,9 @@
     },
     // the night of the comets, in the field of blue flowers. A click in the sky raises the shield, a click in the field casts her favourite spell. Mind the chest.
     frieren() {
-      const ink = pick("222 230 255", "98 98 194"), st = stars(300, ink, .9), co = comets(pick("196 236 255", "84 120 220")), far = h - min(118, h * .3), hill = (x) => far + 9 * sin(x * .0042 + .6) + 4 * sin(x * .011), k = sw ? sw / 216 : .62, ox = sw ? 0 : w - 150, oy = h - 300 * k + (sw ? 1 : 2);
-      const parts = FRIEREN.map(([what, p, fill, line, lw]) => [what, new Path2D(p), fill, line, lw]), shields = [], bloom = [], cx = w - 62; let bite = 9;
+      const ink = pick("222 230 255", "98 98 194"), st = stars(300, ink, .9), co = comets(pick("208 240 255", "74 108 216"), [1.1, 2.7], [.9, 1.7], () => sw && Math.random() < .4 ? [rnd(sw * .9, sw * 2), rnd(h * .34, h * .5)] : [rnd(w * .3, w * 1.12), rnd(-10, h * .5)]), far = h - min(118, h * .3), hill = (x) => far + 9 * sin(x * .0042 + .6) + 4 * sin(x * .011), k = sw ? sw / 216 : .62, ox = sw ? 0 : w - 150, oy = h - 300 * k + (sw ? 1 : 2);
+      const parts = FRIEREN.map(([what, p, fill, line, lw]) => [what, new Path2D(p), fill, line, lw]), shields = [], bloom = [], cx = w - 62; let bite = 9, rain = 14;
+      if (sw) co.add(sw * 1.05, h * .46, 1.2, -.5); else co.add(w * .5, h * .16, .8, -.7); co.add(w * .72, h * .3, 1.1, -.6);
       const BLUE = ["104 146 238", "132 170 246", "88 126 224", "156 190 250"], air = swarm(sw ? 20 : 5, { fall: 7, wind: -16, sway: 14, shape: petal("150 184 250", 2.7) });
       // a wide, five-petalled blue flower, white in the middle, seen a little from above
       const bell = (c, x, y, r, a, tone, alpha) => { c.save(); c.translate(x, y); c.scale(1, .68); c.rotate(a); if (r < 2.6) { c.fillStyle = col(tone, alpha); dot(c, 0, 0, r); c.restore(); return; }
@@ -227,7 +235,7 @@
         c.beginPath(); c.moveTo(-9, h + 9); for (let x = -9; x <= w + 9; x += 9) c.lineTo(x, hill(x)); c.lineTo(w + 9, h + 9); const q = c.createLinearGradient(0, far, 0, h); q.addColorStop(0, pick("#4a5a96", "#a8baE6")); q.addColorStop(.35, pick("#2f4a6e", "#86a8c4")); q.addColorStop(1, pick("#1b3340", "#6f9c94")); c.fillStyle = q; c.fill();
         c.lineCap = "round"; for (let i = 0; i < w * .7; i += 1) { const x = r() * w, y = far + 14 + (h - far) * r(), up = size(y) * (.8 + r()); if (y < hill(x) + 6) continue; c.strokeStyle = col(pick(["58 110 100", "40 84 84"][i % 2], ["110 168 140", "86 146 126"][i % 2]), .6); c.lineWidth = .7 + size(y) * .08; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x, y - up * .7, x + (r() - .5) * up, y - up * 1.3); c.stroke(); }
         field(c, r, far, h + 8, Math.round(w * h / 1300)); if (front) { front.width = base.width; front.height = base.height; const f = front.getContext("2d"), d = base.width / w; f.scale(d, d); field(f, seeded(15), h - 40, h + 8, Math.round(w / 9)); } },
-        step(dt) { co.step(dt); air.step(dt); bite += dt; for (const q of [...shields, ...bloom]) q.age += dt; while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
+        step(dt) { co.step(dt); rain -= dt; if (rain < 0) { rain = rnd(24, 40); for (let i = 0; i < 9; i += 1) co.add(rnd(w * .2, w * 1.15), rnd(-20, h * .42), rnd(.7, 1.6), i * .22); } air.step(dt); bite += dt; for (const q of [...shields, ...bloom]) q.age += dt; while (shields.length && shields[0].age > 1.9) shields.shift(); for (let i = bloom.length - 1; i >= 0; i -= 1) if (bloom[i].age > bloom[i].life) bloom.splice(i, 1); },
         draw(c) { st.draw(c); co.draw(c);
           if (sw) { const y = h - 15, o = bite < 1.1 ? abs(sin(min(1, bite / 1.1) * Math.PI * 3)) * .75 : .06 + .05 * max(0, sin(t * .5)) ** 8 * 6, box = pick("#7a4e36", "#9a6a48"), trim = "#cfa152";     // the chest
             c.save(); c.translate(cx, y); c.fillStyle = "#2a1220"; c.fillRect(-20, -26 - o * 8, 40, 14 + o * 8); if (o > .1) { c.fillStyle = "#c8405a"; c.beginPath(); c.ellipse(2, -15, 9, 4 + o * 3, 0, 0, TAU); c.fill(); }
@@ -242,7 +250,7 @@
           air.draw(c);
           for (const q of shields) { const R = 21, a0 = min(1, q.age * 7) * min(1, (1.9 - q.age) * 1.6); c.lineWidth = 1.3; for (let i = -5; i <= 5; i += 1) for (let j = -5; j <= 5; j += 1) { const x = q.x + R * 1.5 * i, y = q.y + R * 1.732 * (j + (i % 2 ? .5 : 0)), d = hypot(x - q.x, y - q.y); if (d > 118) continue; const a = a0 * max(0, min(1, (q.age * 420 - d) / 40)) * (1 - d / 135); if (a <= .01) continue; c.beginPath(); for (let n = 0; n < 6; n += 1) c.lineTo(x + cos(n * TAU / 6) * (R - 1.2), y + sin(n * TAU / 6) * (R - 1.2)); c.closePath(); c.fillStyle = col(pick("150 170 255", "120 120 230"), a * (.16 + .2 * exp(-(((q.age * 260 - d) / 26) ** 2)))); c.fill(); c.strokeStyle = col(pick("214 224 255", "96 96 214"), a * .85); c.stroke(); } } },
         click(x, y) { if (sw && abs(x - cx) < 26 && y > h - 54) bite = 0; else if (y > far - 4) { for (let i = 0; i < 34; i += 1) { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * 92, fx = x + cos(a) * d, fy = y + sin(a) * d * .42; if (fy > hill(fx) + 2) plant(fx, fy, d * .009); } bloom.sort((p, q) => p.y - q.y); air.burst(x, y - 6, 10, 90); } else { shields.push({ x, y, age: 0 }); if (shields.length > 4) shields.shift(); } },
-        cheer() { for (let i = 0; i < 150; i += 1) { const x = rnd(0, w), y = rnd(far, h); if (y > hill(x) + 2) plant(x, y, x / w * 1.6); } bloom.sort((p, q) => p.y - q.y); for (let i = 0; i < 7; i += 1) co.add(rnd(w * .35, w * 1.15), rnd(-10, h * .34), rnd(.8, 1.7)); } };
+        cheer() { for (let i = 0; i < 150; i += 1) { const x = rnd(0, w), y = rnd(far, h); if (y > hill(x) + 2) plant(x, y, x / w * 1.6); } bloom.sort((p, q) => p.y - q.y); for (let i = 0; i < 7; i += 1) co.add(rnd(w * .35, w * 1.15), rnd(-10, h * .34), rnd(.8, 1.7), i * .16); } };
     },
     // fine lines that bend round the pointer. A click sends a wave through them.
     graphite() {
