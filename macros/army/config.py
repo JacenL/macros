@@ -44,9 +44,9 @@ DEFAULTS: dict = {
     "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
     "square_tol": 0.02,
     "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
-    "zoom_out_s": 0.5,                        # LIVE: then O this long. 1.5 is too far: no names are drawn
-    "board_y": 0.28,                          # the boards this far down: from high up. At 0.33 the army hid the stands (live)
-    "board_tol": 0.03,
+    "zoom_out": [0.1] * 10 + [0.05],          # then O in these steps. After 11 of 0.1 all names showed, after 12 none (live)
+    "board_y": 0.31,                          # the boards this far down: a tall troop's name is then just under the banners (live)
+    "board_tol": 0.02,
     "board_far": 0.08,                        # further off than this and it doesn't start
     "y_per_pt": 0.0008,                       # (0.0007-0.0008 live) how far a point of drag moves the boards; measured again each time
     # ---------------------------------------------------------------- limits

@@ -144,6 +144,8 @@ class World:
     def move(self, dt):
         if KEY["o"] in self.held:
             self.zoom = max(0.85, self.zoom - dt)
+        if KEY["i"] in self.held:
+            self.zoom = min(1.9, self.zoom + dt)
         v = self.speed * dt
         self.z += v * ((KEY["w"] in self.held) - (KEY["s"] in self.held))
         self.x += v * ((KEY["d"] in self.held) - (KEY["a"] in self.held))
@@ -246,6 +248,7 @@ def play(tmp_path, monkeypatch):
         ns = types.SimpleNamespace(app=False, dry_run="dry" in args, rolls=stop_after or len(rolls), no_auto_pause=True,
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
+        b.cfg["board_y"], b.cfg["board_tol"] = 0.28, 0.03         # where the pretend game has its boards
         b.inp.focus_check = lambda: True
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
@@ -327,9 +330,9 @@ def test_zoom_once_at_start_and_after_a_pause_even_without_boards(play):
     b.inp.tap = record
     run(1)
     b.game.invalidate_home()
-    b.cfg["zoom_out_s"] = 1.1
+    b.cfg["zoom_out"] = [0.4]
     run()
-    assert w.rolled == 3 and holds == [("i", 1.5), ("o", 0.5), ("i", 1.5), ("o", 1.1)]
+    assert w.rolled == 3 and holds == [("i", 1.5)] + [("o", 0.1)] * 10 + [("o", 0.05), ("i", 1.5), ("o", 0.4)]
 
 
 def test_a_board_out_of_view_while_the_camera_goes_up(play):
@@ -368,6 +371,45 @@ def test_a_doubtful_name_nearer_to_the_prompt_is_not_bought_past():
         return G.Game._is_at(lk, "titan")
     assert not at("Top Tesla Tank") and not at("Tesla Tank", h=0.016) and not at("Tes1a Tank") and not at("Tesla Tank")
     assert at("Top Spent") and at("Top Time Played")         # only a board's title
+
+
+def test_started_facing_away_it_turns_to_the_stands(play):
+    run = play([["Tesla Tank", "Dawnstar", "Titan"]])
+    b, w = run(0)
+    w.yaw = -1.3                                      # the prompt shows, the boards don't (live, 2026-12-31)
+    run()
+    assert abs(w.yaw) < 0.04 and w.got == ["Titan"]
+
+
+def test_without_any_board_the_camera_ends_as_it_was(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.covered.update(["Top Spent", "Top Distance", "Top Time Played"])
+    run()
+    assert w.yaw == pytest.approx(0) and w.rolled == 1
+
+
+def test_no_names_at_all_zooms_in_a_little_and_only_twice(play):
+    run = play([["", "", ""]] * 4)
+    b, w = run(0)
+    b.cfg["reveal_max_s"] = 60
+    taps, tap = [], b.inp.tap
+    b.inp.tap = lambda key, s: (taps.append((key, s)), tap(key, s))
+    run()
+    assert w.rolled == 4 and taps.count(("i", 0.05)) == 2
+
+
+def test_small_board_titles_are_read_enlarged(play):
+    b, w = play([FILLER[:3]])(0)
+    asked = []
+
+    def ocr(r, scale):
+        asked.append((r, scale))
+        return [box("Top Spent", 0.454, 0.342), box("Top Time Played", 0.715, 0.343)]
+
+    lk = R.read([box("FIGHT", 0.5, 0.06), box("Rebirth", 0.05, 0.5)])
+    lk.hud, lk.frame = True, types.SimpleNamespace(img=1, W=1, H=1, ocr=ocr)
+    assert b.game._boards(lk) and lk.board[0] == pytest.approx(0.5845) and asked == [(G.BOARDS, 2.0)]
 
 
 def test_the_zoom_check_only_zooms(play):
@@ -770,7 +812,7 @@ def test_slanted_boards_with_one_title_covered(play, hidden):
     w.covered.add(hidden)
     run()
     assert w.rolled == 1 and abs(w.yaw) < 0.01
-    assert w.zoom == pytest.approx(1.2) and w.tilt == 0      # the same zoom from any start
+    assert w.zoom == pytest.approx(0.85, abs=0.02) and w.tilt == 0      # the same zoom from any start
 
 
 @pytest.mark.parametrize("rival", [None, "Tesla Tank", "Titan"])

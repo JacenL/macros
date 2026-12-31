@@ -37,6 +37,8 @@ def in_front() -> bool:
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
+BOARDS = (0.15, 0.2, 0.785, 0.48)        # where the boards behind the stands can be (not the player list)
+
 
 class Game:
     def __init__(self, cfg: dict, inp, ctl, tally, debug_dir: str | None = None):
@@ -46,6 +48,7 @@ class Game:
         self.squared = False             # the camera looks straight at the stands
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.rolls = 0                   # E pressed on Roll! in this run
+        self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
         self.path = []                  # keys and seconds from Roll to the stand
         self._blocked_checked = 0.0
@@ -278,6 +281,10 @@ class Game:
                 self.sleep(self.cfg["peek_wait_s"])
         if self.tilted:                                  # (after a safe look: an interruption leaves it to _level)
             self._tilt(self.tilted)
+        if not up and self.nearer < 2:                   # no names at all: a bit too far out for the game to draw them
+            self.nearer += 1
+            self._ready()
+            self.inp.tap("i", 0.05)
         up.sort(key=lambda c: c["x"])
         for c in up:                                     # (a name can be read in two looks and its price in a third)
             c["want"] = c["want"] or next((w.troop for w in sure if abs(w.x - c["x"]) < 0.05), "")
@@ -452,12 +459,15 @@ class Game:
         (All the way out the game no longer draws the names: live, 2026-12-31.)"""
         self._ready()
         self.inp.tap("i", self.cfg["zoom_in_s"])
-        self._ready()
-        self.inp.tap("o", self.cfg["zoom_out_s"])
-        self.sleep(0.3)
+        for s in self.cfg["zoom_out"]:                   # the same short steps it was measured with
+            self._ready()
+            self.inp.tap("o", s)
+            self.sleep(0.1)
+        self.sleep(0.2)
+        self.nearer = 0
 
     def zoom_test(self, steps: int = 14, each: float = 0.1) -> None:
-        """A picture after every short step out, to choose ``zoom_out_s`` by."""
+        """A picture after every short step out, to choose ``zoom_out`` by."""
         self._ready()
         self.inp.tap("i", self.cfg["zoom_in_s"])
         for k in range(1, steps + 1):
@@ -470,15 +480,29 @@ class Game:
             self.picture(f"zoom{k:02d}")
         self.zoom_out()
 
+    def _boards(self, lk) -> bool:
+        """Are the boards behind the stands readable? Their titles are small from here: enlarged if need be."""
+        if lk.board is None and lk.hud and lk.frame.img is not None:
+            near = R.read(lk.frame.ocr(BOARDS, scale=2.0), lk.frame.W, lk.frame.H)
+            if near.board_y is not None:
+                lk.board, lk.board_y, lk.board_side = near.board, near.board_y, near.board_side
+        return lk.board_y is not None
+
     def square(self) -> None:
         """Centre the stands and look over the army when the boards are readable."""
         self._level()
         self.home = None
+        if self._until(self._boards, 0.8) is None and not self._look_round(self._boards):
+            self._drag(-11 * self.cfg["turn_pts"], 0)    # nowhere: as it was
+            log.info("camera: no board is readable")
         for _ in range(5):
-            lk = self._until(lambda k: k.board_y is not None, 0.8)
+            lk = self._until(self._boards, 0.8)
             if lk is None:
                 break
             off = lk.board[0] - 0.5 if lk.board else 0
+            if not lk.board and abs(lk.board_side - 0.5) > 0.06:         # only an outer one: roughly, then look again
+                off = lk.board_side - 0.5
+            log.info("camera: the boards are at %.3f, %.3f", 0.5 + off, lk.board_y)
             if abs(off) <= self.cfg["square_tol"]:
                 self._set_height(lk)
                 break
@@ -495,7 +519,7 @@ class Game:
             pts = max(-400, min(400, off / per))
             self._drag(0, pts)
             self.sleep(0.15)
-            now = self._until(lambda k: k.board_y is not None, 0.8)
+            now = self._until(self._boards, 0.8)
             if now is None:
                 return
             per = (lk.board_y - now.board_y) / pts

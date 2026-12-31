@@ -245,6 +245,7 @@ class Look:
     buy: tuple | None = None        # (x, y) of the "Buy!" prompt
     button: tuple | None = None     # (x, y) of the words "Roll Troops" on the button
     board: tuple | None = None      # (x, y) of the "Top Distance" board, behind the middle stand
+    board_side: float | None = None  # about where the middle one is, from an outer one
     board_y: float | None = None   # height alone is enough to tilt when only one outer board shows
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
@@ -332,7 +333,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                    for p, (x0, y0, x1, y1) in _HUD)
     lk.hud = lk.marks >= 2
     spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
-    ends = [b for b in boxes if re.search(r"pl[ao]yed\W*$", b.text.strip(), re.I)]
+    ends = [b for b in boxes if re.search(r"pl[ao]y.d\W*$", b.text.strip(), re.I)]
     played = at(max(ends, key=lambda b: bool(re.search("t[il1]me", b.text, re.I)))) if ends else None
     if lk.board is None and spent and played and spent[0] < played[0]:   # a label hides it: it is midway between the other two
         lk.board = ((spent[0] + played[0]) / 2, (spent[1] + played[1]) / 2 - 0.035)
@@ -340,6 +341,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         lk.board_y = lk.board[1]
     elif spent or played:
         lk.board_y = (spent or played)[1] - 0.035
+        lk.board_side = spent[0] + 0.13 if spent else played[0] - 0.13
     lk.columns, lk.rivals = columns(boxes, W, H), rivals(boxes, W, H)
     x0, y0, x1, y1 = LABEL_ZONE
     for b in boxes:
