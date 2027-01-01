@@ -37,6 +37,7 @@ DEFAULTS: dict = {
     "side_walk_s": 0.5,                       # LIVE: with the name hidden, a "Buy!" sooner than this is the middle stand's
     "walk_max_s": 4.0,                        # to a stand
     "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
+    "level_y": 0.68,                          # LIVE: "Roll Troops" this low: level with the stands, forward goes past them
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
     "round_more_s": 1.5,                      # more time for the walk after each of the first two times round the button
     "home_max_s": 14.0,                       # back to the button

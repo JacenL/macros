@@ -112,6 +112,9 @@ class Game:
         self.mid = 0.5                   # where the middle board is on the screen
         self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
+        self.words: dict[str, str] = {}  # troop -> version, from "Purchased ...!" messages since the last E on Buy!
+        self._word_at: dict[str, float] = {}             # when such a message was last on the screen
+        self.confirmed = ""              # how the last purchase is known: "message", "stand", or "" (to be checked)
         self.path = []                  # keys and seconds from Roll to the stand
         self._blocked_checked = 0.0
         self.seen: R.Look | None = None                  # the last look
@@ -170,6 +173,10 @@ class Game:
         if safe:
             lk = self._check(lk)
             self.seen = lk
+            for troop, version in lk.bought.items():     # (one that is still up from before is not a new one)
+                if time.time() - self._word_at.get(troop, 0.0) > 4.0:       # (or it was only misread for a moment)
+                    self.words[troop] = version
+                self._word_at[troop] = time.time()
         return lk
 
     def _ready(self) -> None:
@@ -515,14 +522,20 @@ class Game:
         with self._walk(keys):
             self.sleep(seconds)
 
-    def _steer(self, x: float) -> list[str]:
+    def _steer(self, x: float, level: bool = False, stand: int | None = None) -> list[str]:
+        """Towards ``x``. ``level`` with the stands only sideways: further forward goes past them."""
         off = x - self.cfg["me"][0]
-        return ["w"] + (["d"] if off > self.cfg["tol_x"] else ["a"] if off < -self.cfg["tol_x"] else [])
+        side = ["d"] if off > self.cfg["tol_x"] else ["a"] if off < -self.cfg["tol_x"] else []
+        if not level:
+            return ["w"] + side
+        # (a name is nearer the middle of the screen than its stand: for a side one, on outwards)
+        return side or (["a"] if stand == -1 else ["d"] if stand == 1 else ["s"])
 
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
-        self.want = want
+        self.want, self.confirmed = want, ""
+        self.words.clear()                               # (a message about the one before is not about this one)
         lk = self._until(lambda k: k.hud and k.roll, 0.5)
         if not lk:
             return None
@@ -532,7 +545,8 @@ class Game:
         x = mine.x if mine else want.x
         keys = self._steer(x)
         began = time.time()
-        rounds = 0
+        rounds = backs = lost = 0
+        by = lk.button[1] if lk.button else self.cfg["button_at"][1]         # how low the button's words are: how far forward it is
         still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
         refused = []
@@ -557,11 +571,17 @@ class Game:
             # If the banner hides the name, stay on the same heading.
             blocked = False
             with self._walk(keys):
-                t = time.time()
+                t = at_t = time.time()
                 while time.time() < end:
                     lk = self.look()
+                    now = time.time()
+                    by = lk.button[1] if lk.button else by + self.cfg["y_per_s"] * (now - at_t) * (("w" in keys) - ("s" in keys))
+                    at_t = now
                     if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
                         break
+                    lost = 0 if lk.button or lk.roll or lk.buy or lk.wanted or lk.columns else lost + 1
+                    if lost >= 2 and by >= self.cfg["level_y"] - 0.03 and backs < 3:
+                        break                            # past the stands: the camera is close behind it and shows nothing
                     at = self._mark(lk)
                     if at is None or still is None or self._moved(still, at):
                         still, since = at, time.time()
@@ -579,12 +599,21 @@ class Game:
                     else:                                # hidden behind the banner: by how far it has gone sideways
                         x += self.cfg["x_per_s"] * (time.time() - t) * (("a" in keys) - ("d" in keys))
                     t = time.time()
-                    heading = self._steer(x)
+                    heading = self._steer(x, by >= self.cfg["level_y"], want.stand)
                     if heading != keys:
                         keys = heading
                         break
             if not lk.hud:
                 raise NeedRecovery("the game's own screen is gone")
+            if lost >= 2 and by >= self.cfg["level_y"] - 0.03 and not there(lk) and backs < 3:
+                log.info("walked past the stands: back a little")
+                backs, lost = backs + 1, 0
+                self._step(["s"], 0.35)
+                by -= self.cfg["y_per_s"] * 0.35
+                end = max(end, time.time() + 1.2)
+                keys = self._steer(x, True, want.stand)
+                still, since = None, time.time()
+                continue
             if blocked:                                  # against the button: back a little, and round it
                 way, took = self.path[-1]
                 self.path[-1] = (way, max(0.0, took - self.cfg["blocked_s"]))
@@ -599,11 +628,16 @@ class Game:
                 continue
             if there(lk):
                 lk = self.look()                         # at rest, check ownership again
-                if not there(lk):
+                if not there(lk):                        # a step too far: back the way it came
+                    if not lk.buy and backs < 3:
+                        backs += 1
+                        self._step([{"w": "s", "s": "w", "a": "d", "d": "a"}[k] for k in keys], 0.1)
+                        still, since = None, time.time()
                     continue
                 before = self._nearest(lk, want.troop, lk.buy[0])
+                self.words.clear()
                 self._press(lk, "Buy!")
-                got = self._bought(want.troop, want.troop in lk.bought, before)
+                got = self._bought(want.troop, before)
                 if got is None:
                     log.info("E on Buy! for %s: no word of a purchase", want.troop)
                 return None if got is None else got or want.variant
@@ -658,17 +692,39 @@ class Game:
             return True
         return abs(mine.x - x) < 0.08 and abs(mine.x - x) + 0.012 <= nearest
 
-    def _bought(self, troop: str, told: bool, before) -> str | None:
-        """Did the purchase go through? The version its message names ("" for none), or None."""
+    def _bought(self, troop: str, before) -> str | None:
+        """Did the purchase go through? The version its message names ("" for none), or None. Without the message
+        ``confirmed`` stays "": its name can be gone because the camera moved, so ``still_up`` has to look."""
+        self.confirmed = ""
         end, gone = time.time() + self.cfg["confirm_s"], 0
         while time.time() < end:
             lk = self.look()
-            if troop in lk.bought and not told:
-                return lk.bought[troop]
+            if troop in self.words:
+                self.confirmed = "message"
+                return self.words[troop]
             there = before is not None and self._nearest(lk, troop, before.x) is not None
             gone = 0 if there or lk.buy else gone + 1
             if gone >= 3 and lk.hud:
                 return ""
+        return None
+
+    def still_up(self, want: R.Name) -> bool | None:
+        """From the Roll spot: is ``want`` still on its stand? None when nothing there can be read."""
+        empty, since, end = 0, 0.0, time.time() + 2.0
+        while time.time() < end:
+            lk = self.look()
+            if not lk.hud or lk.marks < R.SURE_MARKS:
+                continue
+            rows = [c for c in lk.columns if c.kinds - {"name"}]
+            # (close to its own place: the same troop can be on the next stand too)
+            if any(w.troop == want.troop and abs(w.x - want.x) < 0.07 for w in lk.wanted) or any(abs(c.x - want.x) < 0.06 for c in rows):
+                return True
+            if lk.told or not (rows or lk.wanted):       # a message may cover it, or no names show at all
+                empty = 0
+                continue
+            empty, since = empty + 1, since if empty else time.time()
+            if empty >= 3 and time.time() - since >= 0.5:
+                return False
         return None
 
     def at_button(self) -> bool:

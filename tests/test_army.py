@@ -257,7 +257,8 @@ def play(tmp_path, monkeypatch):
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
         b.cfg["button_at"], b.cfg["stand_at"] = [0.505, 0.505], None
-        b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130      # the pretend game's own
+        b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130
+        b.cfg["level_y"] = 0.84      # the pretend game's own
         b.inp.focus_check = lambda: True
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
@@ -1535,3 +1536,73 @@ def test_it_gets_out_from_behind_the_sign(play):
     g.path.clear()
     g.home, g._ready, g.look, g.inp.hold = (0.56, 0.47), lambda: None, look, hold
     g.go_back()
+
+
+def test_a_purchase_without_its_message_counts_by_its_empty_stand(play):
+    run = play([["Titan", "Sniper", "Tank"], FILLER[:3]])
+    run(0)[1].covered = {"Purchased Titan!"}
+    b, w = run(0)
+    text = w.text
+    w.text = lambda: [t for t in text() if not t.text.startswith("Purchased")]
+    run()
+    assert w.got == ["Titan"] and b.sched.stats["bought"]["titan"] == 1
+
+
+def test_an_e_that_bought_nothing_is_not_counted(play):
+    """Live, 2026-12-31: its name and Buy! went out of view, that was counted, and the same troops were still up."""
+    run = play([["Titan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    press, text, tries = w.press_e, w.text, []
+
+    def deaf():
+        if w.near_stand() is None:
+            return press()
+        tries.append(w.clock.now)
+    w.press_e = deaf
+    w.text = lambda: [t for t in text() if not (tries and w.clock.now - tries[-1] < 1.5 and t.text in ("Titan", "Buy!"))]
+    run()
+    assert len(tries) == 2 and not w.got and b.sched.stats["bought"]["titan"] == 0
+
+
+@pytest.mark.parametrize("stand", [-1, 0, 1])
+def test_level_with_the_stands_it_only_goes_sideways(play, stand):
+    b, _ = play([FILLER[:3]])(0)
+    for x in (0.2, 0.5, 0.8):
+        assert "w" in b.game._steer(x, False, stand) and "w" not in b.game._steer(x, True, stand)
+        assert b.game._steer(x, True, stand)
+
+
+def test_a_message_still_up_is_not_a_new_purchase(play):
+    b, w = play([FILLER[:3]])(0)
+    w.extra = [box("Purchased Titan!", 0.5, 0.19)]
+    b.game.look()
+    assert "titan" in b.game.words
+    b.game.words.clear()
+    b.game.look()
+    assert not b.game.words
+
+
+def test_a_message_that_comes_late_still_counts(play):
+    run = play([["Titan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    b.game._bought = lambda *a: None
+    run()
+    assert w.got == ["Titan"] and b.sched.stats["bought"]["titan"] == 1
+
+
+def test_the_same_troop_on_the_next_stand_is_not_the_bought_one(play):
+    b, w = play([FILLER[:3]])(0)
+    w.troops = [None, "Titan", "Sniper"]
+    lk = b.game.look()
+    assert b.game.still_up(next(n for n in lk.wanted)) is True
+    from dataclasses import replace
+    assert b.game.still_up(replace(lk.wanted[0], x=lk.wanted[0].x - 0.14)) is False
+
+
+def test_the_message_of_one_titan_does_not_count_for_the_next(play):
+    run = play([["Titan", "Sniper", "Titan"], FILLER[:3]])
+    b, w = run(0)
+    press = w.press_e
+    w.press_e = lambda: None if w.near_stand() is not None and w.got else press()
+    run()
+    assert w.got == ["Titan"] and b.sched.stats["bought"]["titan"] == 1

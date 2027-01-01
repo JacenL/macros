@@ -169,14 +169,25 @@ class Bot(BaseBot):
             self.status.activity(f"Buying {name}")
             version = g.buy(w)
             w = g.want or w                      # (guessed by its price, and its name showed on the way)
-            if version is not None:
-                self.left.pop(0)
-                self.failed_buys = 0
-                self.sched.bought(w.troop, version)
-                self.status.event("bought", troop=w.troop, version=version)
-                log.info("bought %s", full_name(w.troop, version))
+            sure = version is not None and g.confirmed == "message"
+            if sure:
+                self._count(w, version, "its message")
             self.status.activity("Walking back to the Roll button")
             g.go_back()
+            if not sure and w.troop in g.words:          # the message came a little later
+                version = g.words[w.troop]
+                self._count(w, version, "its message")
+            elif version is not None and not sure:       # its name was gone, but was it bought?
+                g.stand()                            # (from where the stands' places are known)
+                up = g.still_up(w)
+                if w.troop in g.words:
+                    self._count(w, g.words[w.troop] or version, "its message")
+                elif up is False:
+                    self._count(w, version, "its empty stand")
+                else:
+                    log.info("%s %s", full_name(w.troop, version),
+                             "is still on its stand" if up else "may have been bought: its stand could not be read")
+                    version = None
             if version is not None:
                 return
             if w.guess and k:                    # twice no wanted name came up there: it was some other troop's price
@@ -191,6 +202,13 @@ class Bot(BaseBot):
         log.warning("could not buy %s", name)
         if self.failed_buys >= self.cfg["max_failed_buys"]:
             raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
+
+    def _count(self, w, version: str, by: str):
+        self.left.pop(0)
+        self.failed_buys = 0
+        self.sched.bought(w.troop, version)
+        self.status.event("bought", troop=w.troop, version=version)
+        log.info("bought %s (by %s)", full_name(w.troop, version), by)
 
     # --------------------------------------------------------------- lost
     def _recover(self, why: str):
