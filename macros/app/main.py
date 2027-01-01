@@ -412,9 +412,9 @@ class MacrosApp:
         pressed does nothing."""
         import Quartz
 
-        from ..inputs import KEY, MAGIC, SPACE
+        from ..inputs import KEY, MAGIC
         src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
-        events = [Quartz.CGEventCreateKeyboardEvent(src, code, False) for code in sorted({*KEY.values(), SPACE})]
+        events = [Quartz.CGEventCreateKeyboardEvent(src, code, False) for code in sorted(set(KEY.values()))]
         loc = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
         events.append(Quartz.CGEventCreateMouseEvent(src, Quartz.kCGEventRightMouseUp, loc, Quartz.kCGMouseButtonRight))
         for ev in events:

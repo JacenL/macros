@@ -32,8 +32,10 @@ Finished and merged: camera, packaging, readme. Codex reviews each change to Pla
 
 - Two runs in between went worse, each for a cause that is now fixed with a test: E pressed straight after a look on the move went to
   "Roll!" and lost a Gold Titan (40 rolls, 7 of 9), and it pushed at the button or went to the wrong stand (49 rolls, 15 of 16).
-- Not run live yet: the way back from behind the stands, and jumping onto a stand to buy (the owner's idea, allowed on 2027-01-01,
-  off until compared: `jump` in the config).
+- Both runs that got lost had started with troops hiding the boards, so the camera was never really straight. It is now put right
+  at the start by the stands' spacing, and after every roll by the boards.
+- Jumping onto a stand to buy (the owner's idea) was tried live: 4.3 s to buy and 3.9 s back, against 2.9 s and 0.8 s on foot.
+  "Buy!" shows before the stand is reached, so the climb only costs time. Taken out again.
 - Rolls a minute (8.5, 8.7, 8.2) depend mostly on how many wanted troops come up. The game takes about 3.6 s of each roll to show it.
 - Both misses in the table's long runs are fixed, each with a test.
 - Zooming out further is no way round the tilts: one step more and the game stops drawing the names.

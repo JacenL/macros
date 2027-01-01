@@ -277,7 +277,7 @@ The older approach remains for `board_routes` off and for a board with no route:
   - Pressed only on exactly "Pull Lever", "Buy Food" (the correct food, and only when not holding food) or "Insert".
   - "Insert" only at a machine that takes the held food: Roblox shows "Insert" at every empty machine while you hold any food. That is where the machine glows, or, holding a kiwi (which can hide a board's glow), where the prompt's own screen (`prompt_owner`) is a free PLACE FOOD sign, which only boards show (`_takes_food`).
   - Never on "Finish Food" (opens a Robux purchase) or "Sandwich Info".
-- **Keys:** never Enter, Return or Escape, and never any modifier. Space only through `Inputs.jump`, for a macro whose allow list has `jump` (Platooner, the owner's OK of 2027-01-01), right after a look that shows the game's own screen.
+- **Keys:** never Enter, Return, Space or Escape, and never any modifier.
 - **Clicks:**
   - Never inside `screen.no_click` (paid buttons, the Roblox menu, Trash outside `trash()`).
   - Never on a prompt panel (`Game.click_world`); Roblox prompt panels are clickable.

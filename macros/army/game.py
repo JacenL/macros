@@ -123,6 +123,7 @@ class Game:
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
         self.asked = False               # the game asked before rolling past a rare troop, and was told No
+        self.middle = False              # this walk is to the stand straight ahead
         self.past = False                # on the way back from the stands (see go_back)
         self.mid = 0.5                   # where the middle board is on the screen
         self.nearer = 0                  # small steps back in since the last zoom
@@ -348,36 +349,38 @@ class Game:
 
     # -------------------------------------------------------------- pressing
     @staticmethod
-    def cash(lk) -> float | None:
-        """The money shown at the bottom left, or None when it can't be read (a lone "0" can't either)."""
+    def broke(lk) -> bool | None:
+        """Is there no cash at the bottom left? The owner (2027-01-01): it is 0 or plenty. A lone "0" is one big digit, which the
+        text reader never reads; an amount has four characters or more (403 of 404 pictures). None: neither is in view."""
         fr = lk.frame
         x0, y0, x1, y1 = CASH
         if fr.img is None:
-            boxes = [b for b in fr.text if x0 < b.cx / fr.W < x1 and y0 < b.cy / fr.H < y1]
-        else:                                            # (its green alone: read whole in 157 of 161 pictures, never wrongly; as it is, in 73)
-            part = fr.img[int(y0 * fr.H):int(y1 * fr.H), int(x0 * fr.W):int(x1 * fr.W)]
-            ink = 255 - cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (35, 90, 150), (75, 255, 255))
-            ink = cv2.copyMakeBorder(ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
-            boxes = Frame(cv2.cvtColor(ink, cv2.COLOR_GRAY2BGR), fr.ts).ocr()
-        return next((c for b in boxes if (c := R.cash(b.text)) is not None), None)
+            text = next((b.text for b in fr.text if x0 < b.cx / fr.W < x1 and y0 < b.cy / fr.H < y1), None)
+            return None if text is None else R.little_cash(text) or len(text) < 3
+        part = fr.img[int(y0 * fr.H):int(y1 * fr.H), int(x0 * fr.W):int(x1 * fr.W)]
+        ink = cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (35, 90, 150), (75, 255, 255))
+        _n, _marks, boxes, _mid = cv2.connectedComponentsWithStats(ink)
+        digits = sum(0.018 * fr.H <= h <= 0.051 * fr.H for _x, _y, _w, h, _a in boxes[1:])
+        if digits < 3:
+            return True if digits else None
+        page = cv2.copyMakeBorder(255 - ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
+        return any(R.little_cash(b.text) for b in Frame(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR), fr.ts).ocr())
 
     def _can_pay(self) -> None:
-        """Before every walk to a stand. (Live, 2027-01-01: with $0, E on "Buy!" opened a Robux window for the troop.)
-        Enough for the dearest wanted troop, and it has to be read."""
-        end, c = time.time() + 1.5, None
-        while c is None and time.time() < end:
-            c = self.cash(self.look())
-        if c is None or c < R.CASH_NEEDED:
-            log.info("the money at the bottom left: %s", c)
-            raise Stuck("there isn't enough cash, or it couldn't be read. Platooner needs $1Qa, since a troop you can't "
-                        "afford opens a Robux window. Earn some, then press Start")
+        """Before every walk to a stand. (Live, 2027-01-01: with $0, E on "Buy!" opened a Robux window for the troop.)"""
+        end, none = time.time() + 2.5, None
+        while none is None and time.time() < end:
+            none = self.broke(self.look())
+        if none is not False:
+            raise Stuck("there isn't enough cash. A troop you can't afford opens a Robux window. Earn some, then press Start" if none
+                        else "the cash at the bottom left isn't in view, and a troop you can't afford opens a Robux window")
 
     def _press(self, lk, prompt: str) -> None:
         """E on a prompt that ``lk``, a fresh look, shows."""
         shown = lk.roll if prompt == "Roll!" else lk.buy
         if shown is None or not lk.hud or time.time() - lk.t > FRESH_S:
             raise NeedRecovery(f"{prompt} was not on the screen any more")
-        if prompt == "Buy!" and (c := self.cash(lk)) is not None and c < R.CASH_NEEDED:
+        if prompt == "Buy!" and self.broke(lk):
             raise Stuck("the cash is running out. Earn some, then press Start")
         self._ready()
         if self.seen is not lk and (self.seen.roll if prompt == "Roll!" else self.seen.buy) is None:
@@ -639,6 +642,19 @@ class Game:
         # (a name is nearer the middle of the screen than its stand: for a side one, on outwards)
         return side or (["a"] if stand == -1 else ["d"] if stand == 1 else ["s"])
 
+    def _round_button(self, keys: list[str], lk) -> list[str]:
+        """Straight ahead with the button right in front: past it on its nearer side from the start. (Live: on the way to the
+        middle stand it walked into the button nearly every time, and then round it: two seconds.)"""
+        if keys[0] != "w" or not lk.button or lk.button[1] >= self.cfg["passed_y"]:
+            return keys
+        off = lk.button[0] - self.cfg["me"][0]
+        away, towards = ("a", "d") if off >= 0 else ("d", "a")
+        if keys == ["w"] and abs(off) < self.cfg["button_w"]:
+            return ["w", away]
+        if keys == ["w", towards] and self.cfg["button_w"] <= abs(off) < self.cfg["button_w"] + 0.03 and self.middle:
+            return ["w"]                                 # (just clear of it: not back in front of it)
+        return keys
+
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
@@ -653,10 +669,10 @@ class Game:
         end = time.time() + self.cfg["walk_max_s"]
         mine = self._nearest(lk, want.troop, want.x)
         x = mine.x if mine else want.x
-        keys = self._steer(x)
+        self.middle = self._steer(x) == ["w"]            # the stand straight ahead
+        keys = self._round_button(self._steer(x), lk)
         began = time.time()
         rounds = backs = lost = 0
-        jumped = not self.cfg["jump"]
         by = lk.button[1] if lk.button else self.cfg["button_at"][1]         # how low the button's words are: how far forward it is
         still, since = lk, time.time()                   # where the button is: it moves on the screen as the walk goes
 
@@ -690,13 +706,6 @@ class Game:
                     now = time.time()
                     by = lk.button[1] if lk.button else by + self.cfg["y_per_s"] * (now - at_t) * (("w" in keys) - ("s" in keys))
                     at_t = now
-                    if not jumped and lk.hud and "w" in keys and lk.button and lk.button[1] >= self.cfg["jump_y"] and time.time() - lk.t < FRESH_S:
-                        jumped = True                    # onto the stand, once, still walking (the look is this fresh)
-                        self._no_dialog()
-                        self.inp.jump()
-                        self.sleep(self.cfg["land_s"])
-                        still, since = None, time.time()
-                        break
                     if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
                         break
                     lost = 0 if lk.button or lk.roll or lk.buy or lk.wanted or lk.columns else lost + 1
@@ -718,7 +727,7 @@ class Game:
                     else:                                # hidden behind the banner: by how far it has gone sideways
                         x += self.cfg["x_per_s"] * (time.time() - t) * (("a" in keys) - ("d" in keys))
                     t = time.time()
-                    heading = self._steer(x, by >= self.cfg["level_y"], want.stand)
+                    heading = self._round_button(self._steer(x, by >= self.cfg["level_y"], want.stand), lk)
                     if heading != keys:
                         keys = heading
                         break

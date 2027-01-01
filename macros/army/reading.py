@@ -170,8 +170,15 @@ CASH_NEEDED = 1e15
 
 def cash(text: str) -> float | None:
     """The player's money ("289Sx"). None unless the number and its letters are both read whole."""
-    m = _CASH.match(text.strip().translate(_ALIKE))
+    text = re.sub(r"(?<=\d)\s?[5Ss$]\s?([xX\u00d7]|[pP])(?=\W*$)", lambda m: "Sp" if m[1] in "pP" else "Sx", text.strip().translate(_ALIKE))
+    m = _CASH.match(text)                                # (live: "76.55x" is $76.5Sx. Nothing else ends in x or p)
     return float(m[1].replace(",", ".")) * 1000.0 ** (_STEPS.index(m[2]) + 1) if m else None
+
+
+def little_cash(text: str) -> bool:
+    """An amount read whole that may not buy a wanted troop."""
+    c = cash(text)
+    return c is not None and c < CASH_NEEDED
 
 
 def _facts(odds: str, price: str) -> tuple:

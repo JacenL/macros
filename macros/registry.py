@@ -46,8 +46,7 @@ MACROS: dict[str, Macro] = {m.key: m for m in (
                 prompts=frozenset({"Roll!", "Buy!"}),
                 # (the event window opens by itself when an event starts: free, and closed, never played)
                 # "Skip troop?" is the game's own free question before rolling past a rare one
-                clicks=frozenset({"purchase window X", "No to Skip troop?", "event window X"}),
-                jump=True),                                          # onto a stand (the owner's OK, 2027-01-01)
+                clicks=frozenset({"purchase window X", "No to Skip troop?", "event window X"})),
           ("PLATOONER_SERVER_LINK", "BUILD_AN_ARMY_SERVER_LINK"),
           ("PLATOON", "ARMY"), hands_off=("dry",)),
 )}

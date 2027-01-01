@@ -88,7 +88,7 @@ Things that look like a match and aren't:
 ## What it may press
 
 - E, on "Roll!" and "Buy!" only
-- W, A, S, D to move, and a jump (Space, `Inputs.jump` only) to get onto a stand. Off (`jump` in the config) until it has been compared live with walking
+- W, A, S, D to move
 - Dragging the camera and holding I and O to zoom
 - The X of a purchase window, and nothing else with the mouse
 
@@ -145,6 +145,10 @@ and says that the game isn't on the screen.
 Up close a name is often badly read. With the three labels in view, evenly apart, their order tells: the right stand's "Buy!" is under the rightmost label, whatever it says. That also steers the walk. With fewer in view, it goes by the names near "Buy!", as before.
 
 ## The event window
+
+With $0, E on "Buy!" makes the game open a Robux window for the troop (seen live). So before every walk to a stand Platooner looks at the cash at the bottom left. At $0 it presses nothing and stops.
+
+The camera is straightened at the start from any angle, and checked again after every roll, while the stands are empty and the boards behind them are in full view.
 
 When an event starts, the game opens its own window over everything (seen live: "Christmas Event", with PLAY and a unit to earn). It is free. Platooner knows it by its title, PLAY and the unit to earn together, with nothing of Robux near, and closes it with its X: pink fading to red, with a white X. It looks again right before the click. It never presses PLAY. If the X isn't found or the window stays after three tries, it stops and says so. More than five such windows within a minute also stop it.
 

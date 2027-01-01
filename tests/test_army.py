@@ -1082,7 +1082,7 @@ def test_a_new_troop_only_costs_a_second_look(play):
 
 
 def test_the_sharper_read_finds_the_name(play, monkeypatch):
-    monkeypatch.setattr(G.Game, "cash", staticmethod(lambda lk: 289e21))      # (the picture is a pretend one)
+    monkeypatch.setattr(G.Game, "broke", staticmethod(lambda lk: False))      # (the picture is a pretend one)
     run = play([["Orbital Uplink", "Titan", "Seraph"]])
     _b, w = run(0)
     real, snap = w.text, G.snap
@@ -1903,18 +1903,7 @@ def test_behind_the_stands_it_backs_out_first(play):
     assert w.near_button() and max(far) <= 16.0 and not b.game.past
 
 
-def test_it_jumps_once_in_front_of_the_stands(play, monkeypatch):
-    run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
-    b, w = run(0)
-    b.game.cfg = {**b.game.cfg, "jump": True}
-    jumps = []
-    monkeypatch.setattr(b.game.inp, "jump", lambda *a: jumps.append((round(w.z), b.game.seen.hud, sorted(w.held))))
-    w.follow = True
-    run()
-    assert w.got == ["Atlas Walker"] and len(jumps) <= 1 and all(hud and KEY["w"] in held for _z, hud, held in jumps)
-
-
-@pytest.mark.parametrize("cash", ["0", None, "150T", "289T", "28"])
+@pytest.mark.parametrize("cash", ["0", None, "150T", "289T"])
 def test_without_the_cash_for_it_buy_is_never_pressed(play, cash):
     """Live (2027-01-01): with $0, E on "Buy!" opened a Robux window for the troop."""
     run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
@@ -1927,7 +1916,8 @@ def test_without_the_cash_for_it_buy_is_never_pressed(play, cash):
 
 def test_the_players_money():
     assert R.cash("289Sx") == 289e21 and R.cash("1.72Sp") == 1.72e24 and R.cash("$ 4T") == 4e12
-    assert all(R.cash(t) is None for t in ("0", "+", "2895x", "289S", "B Build", "3.49K left"))
+    assert R.cash("76.55x") == 76.5e21 and R.cash("2895X") == 289e21 and R.cash("1.725p") == 1.72e24      # (the S read as a 5: live)
+    assert all(R.cash(t) is None for t in ("0", "+", "289S", "B Build", "3.49K left"))
 
 
 def test_a_turned_camera_is_put_right_at_every_roll(play):
@@ -1948,3 +1938,26 @@ def test_hidden_boards_are_no_proof_of_a_straight_camera(play):
     for xs, way in (((0.432, 0.517, 0.637), 1), ((0.387, 0.48, 0.545), -1), ((0.444, 0.547, 0.654), 0), ((0.44, 0.55), 0)):
         g.look = lambda xs=xs: types.SimpleNamespace(columns=[col(x) for x in xs])
         assert (g._by_stands() > 0) - (g._by_stands() < 0) == way
+
+
+def test_it_goes_round_the_button_without_walking_into_it(play):
+    g = play([FILLER[:3]])(0)[0].game
+    at = lambda x, y: types.SimpleNamespace(button=(x, y))
+    g.middle = True
+    assert g._round_button(["w"], at(0.55, 0.53)) == ["w", "a"] and g._round_button(["w"], at(0.47, 0.53)) == ["w", "d"]
+    assert g._round_button(["w"], at(0.60, 0.53)) == ["w"] and g._round_button(["w", "d"], at(0.60, 0.53)) == ["w"]
+    assert g._round_button(["w"], at(0.55, 0.62)) == ["w"] and g._round_button(["w"], types.SimpleNamespace(button=None)) == ["w"]
+    assert g._round_button(["d"], at(0.55, 0.53)) == ["d"]
+    g.middle = False
+    assert g._round_button(["w", "d"], at(0.60, 0.53)) == ["w", "d"]
+
+
+def test_a_lone_zero_is_no_cash_and_a_misread_amount_is(play):
+    """Live: "$76.5Sx" read as "76.55x" stopped a run for want of cash, with an Atlas Walker up."""
+    import cv2
+    import numpy as np
+    from macros.capture import Frame
+    for text, size, none in (("0", 3.4, True), ("76.5Sx", 2.3, False), ("289Sx", 2.3, False), ("", 1, None)):
+        img = np.zeros((1964, 3024, 3), np.uint8)
+        cv2.putText(img, text, (200, 1890), cv2.FONT_HERSHEY_SIMPLEX, size, (60, 230, 120), 14)
+        assert G.Game.broke(types.SimpleNamespace(frame=Frame(img, 0.0))) is none, text
