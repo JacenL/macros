@@ -360,14 +360,15 @@ class Game:
         part = fr.img[int(y0 * fr.H):int(y1 * fr.H), int(x0 * fr.W):int(x1 * fr.W)]
         ink = cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (35, 90, 150), (75, 255, 255))
         _n, _marks, boxes, _mid = cv2.connectedComponentsWithStats(ink)
+        page = cv2.copyMakeBorder(255 - ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
+        read = [b.text for b in Frame(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR), fr.ts).ocr() if R.cash(b.text) is not None]
+        if read:
+            return any(R.little_cash(t) for t in read)
         marks = [(y + h, h) for _x, y, _w, h, _a in boxes[1:] if 0.018 * fr.H <= h <= 0.051 * fr.H]
         foot, tall = max(marks, key=lambda m: m[1], default=(0, 0))
         # (only what stands in one line with the tallest and is about as tall: a soldier's green behind a "0" is no digit)
         digits = sum(h >= 0.65 * tall and abs(y1 - foot) < 0.008 * fr.H for y1, h in marks)
-        if digits < 3:
-            return True if digits else None
-        page = cv2.copyMakeBorder(255 - ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
-        return any(R.little_cash(b.text) for b in Frame(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR), fr.ts).ocr())
+        return bool(digits < 3) if digits else None
 
     def _can_pay(self) -> None:
         """Before every walk to a stand. (Live, 2027-01-01: with $0, E on "Buy!" opened a Robux window for the troop.)"""

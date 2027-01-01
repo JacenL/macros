@@ -29,6 +29,9 @@ Finished and merged: camera, packaging, readme. Codex reviews each change to Pla
 | Prices decide | 101 | 5.4 s | 11.2 s | 18 | 26 of 27 (a Gold Titan rolled past) |
 | The same, with what that run showed fixed | 101 | 5.0 s | 12.5 s | 9 | 34 of 35 (a Titan struck off by mistake) |
 | Final version, E only after a look at rest | 34 | 5.2 s | 10.8 s | 1 | 9 of 10, then it got lost behind the stands and stopped |
+| Camera straightened every roll, curving past the button | 50 | 4.7 s | 9.4 s | 0 | 11 of 11 |
+| The same, longer | 62 | 5.7 s | 17 s | 9 | 16 of 16, but lost three times on the way back, and stopped |
+| The way back without turning the camera (now) | 67 | 4.8 s | 12.3 s | 2 | 21 of 21, never lost |
 
 - Two runs in between went worse, each for a cause that is now fixed with a test: E pressed straight after a look on the move went to
   "Roll!" and lost a Gold Titan (40 rolls, 7 of 9), and it pushed at the button or went to the wrong stand (49 rolls, 15 of 16).
@@ -36,7 +39,7 @@ Finished and merged: camera, packaging, readme. Codex reviews each change to Pla
   at the start by the stands' spacing, and after every roll by the boards.
 - Jumping onto a stand to buy (the owner's idea) was tried live: 4.3 s to buy and 3.9 s back, against 2.9 s and 0.8 s on foot.
   "Buy!" shows before the stand is reached, so the climb only costs time. Taken out again.
-- Rolls a minute (8.5, 8.7, 8.2) depend mostly on how many wanted troops come up. The game takes about 3.6 s of each roll to show it.
+- Rolls a minute (8.5 before; 10.4 and 9.0 in the two good runs since) depend mostly on how many wanted troops come up. The game takes about 3.6 s of each roll to show it.
 - Both misses in the table's long runs are fixed, each with a test.
 - Zooming out further is no way round the tilts: one step more and the game stops drawing the names.
 - The game's daily rewards window once opened by itself. Platooner stops then, since it doesn't know that window's X.
