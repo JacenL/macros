@@ -1042,6 +1042,13 @@ class Game:
                 said = " ".join(b.text.lower() for b in self.seen.frame.text)
                 log.info("%d of the game's own words, and of the others: %s", self.seen.marks,
                          [w for w in KNOWN if re.search(rf"\b{w}\b", said)])
+                if self.debug_dir and self.seen.frame.roblox and all(w in said for w in ("daily", "rewards", "claim")):
+                    # The game's own window, certainly (live, 2027-01-01: it opened by itself). Its middle is kept, to
+                    # be able to close it one day; until then the macro stops here.
+                    fr = self.seen.frame
+                    os.makedirs(self.debug_dir, exist_ok=True)
+                    cv2.imwrite(os.path.join(self.debug_dir, f"{time.strftime('%Y%m%d-%H%M%S')}_rewards.jpg"),
+                                fr.img[int(0.1 * fr.H):int(0.9 * fr.H), int(0.2 * fr.W):int(0.785 * fr.W)])
             raise Stuck("Build an Army! isn't on the screen. Join it, stand at the Roll button and press Start")
         self.squared = False
         if self.at_button():

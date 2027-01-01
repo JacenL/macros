@@ -44,7 +44,7 @@ DEFAULTS: dict = {
     "home_max_s": 14.0,                       # back to the button
     "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
     "stand_at": [0.50, 0.53],                 # where "Roll!" shows from beside the button. From behind it the stands are further
-    "stand_ok": [0.42, 0.47, 0.60, 0.64],     # away, and the names small, high up or not drawn (live: 15 of 20 rolls unread).
+    "stand_ok": [0.42, 0.45, 0.60, 0.64],     # away, and the names small, high up or not drawn (live: 15 of 20 rolls unread).
                                               # Anywhere in this box (x0, y0, x1, y1) all names were in view (live)
     "stand_max_s": 6.0,
     "button_w": 0.085,                        # LIVE: this far to one side of the button, it walks past it
