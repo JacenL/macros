@@ -27,8 +27,9 @@ DEFAULTS: dict = {
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
     "told_s": 7.0,                            # the "You rolled a ...!" message is gone by then
-    "peek_pts": 50,                           # a tall troop's name is under the game's lines at the top: from lower down it is lower.
-                                              # (live, the other way put all the names behind the FIGHT button)
+    "peek_pts": 90,                           # LIVE: a Titan's name is behind FIGHT or the game's green line: from lower down it is lower.
+                                              # 50 put it right behind the line (8 Titans rolled past in 150 rolls); over 100 the army is in the way
+    "peek_back": 40,                          # the second try, this much back
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen

@@ -282,7 +282,10 @@ class Game:
         t0, looks_up, peeked, labels, known = time.time(), 0, 0, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
-            return (lk.known >= 3 or len(settled) >= 3) and not lk.unclear and not covered(lk)
+            return all_known(lk) and not lk.unclear and not covered(lk)
+
+        def all_known(lk) -> bool:
+            return lk.known >= 3 or len(settled) >= 3
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
             return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
@@ -354,16 +357,15 @@ class Game:
             elif peeked:                                 # two looks from there
                 looks_up += 1
                 if looks_up >= (3 if maybe else 2):
-                    if peeked > 1 or maybe or not covered(lk):
+                    if peeked > 1 or maybe or all_known(lk) and not covered(lk):
                         break
-                    peeked, looks_up = 2, 0              # still behind one of the lines: once more as far
-                    self._tilt(-self.cfg["peek_pts"])
+                    peeked, looks_up = 2, 0              # still behind one of the lines: once more, a little lower
+                    self._tilt(self.cfg["peek_back"])
                     self.sleep(self.cfg["peek_wait_s"])
             elif now - first >= self.cfg["names_wait_s"] + (1.0 if maybe else 0.0):      # (a wanted name just seen: confirm it)
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
-                # (not when all three labels show and two names have run together: nothing is hidden then)
-                hidden = any(not named(near, c.x) for c in covered(lk)) or len(up) < 3 and (
-                    len(lk.columns) < 3 or any(not c.names and c.y < 0.24 for c in lk.columns))
+                # (not when three whole labels show, one of them a troop it doesn't know: nothing is hidden then)
+                hidden = any(not named(near, c.x) for c in covered(lk)) or not all_known(lk) and len(up) < 3
                 if not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = 1

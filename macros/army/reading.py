@@ -232,6 +232,18 @@ def troops_in(text: str) -> int:
     return n
 
 
+def one_troop(text: str) -> bool:
+    """One troop we know, not wanted, and hardly a letter more: not "Atlas Wallorbital Mech", two labels run together."""
+    if troops_in(text) != 1 or _hints(text):
+        return False
+    words = [w.lower() for w, _a, _b in _words(text)]
+    if len(words) > 1 and variant_of(words[0]):
+        words = words[1:]
+    s = "".join(words)
+    t = next(t for t in sorted(_SEEN, key=len, reverse=True) if len(s) >= len(t) - 2 and _find(t, s, len(t) // 6))
+    return len(s) - len(t) <= 4
+
+
 def _hints(text: str) -> bool:
     """A wanted name's letters are in there, even if nothing tells it apart from its neighbours ("titanrecruit")."""
     letters = "".join(w.lower() for w, _a, _b in _words(text))
@@ -501,7 +513,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
             if b.y1 - b.y0 >= NAME_H * H:
                 n = troops_in(b.text)
                 lk.known += n
-                if n == 1 and b.x1 - b.x0 < 0.15 * W and not _hints(b.text):
+                if b.x1 - b.x0 < 0.15 * W and one_troop(b.text):
                     lk.settled.append(b.cx / W)
                 lk.unclear |= troops_in(b.text) > 0 and _hints(b.text) and not wanted_in(b, W, H)
             for n in wanted_in(b, W, H):
@@ -511,7 +523,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     for c in lk.columns:                                 # a name that is covered: by its odds and price
         if any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
             continue
-        other = any(troops_in(n) and not _hints(n) for n in c.names)
+        other = any(one_troop(n) for n in c.names)
         pairs = [(o, ox, oy, p) for o, ox, oy in c.odds for p, px, py in c.price if abs(px - ox) < 0.03 and 0 < py - oy < 0.045]
         who = None if other else next(((w, ox, oy) for o, ox, oy, p in pairs if (w := by_facts(o, p))), None)
         if who:

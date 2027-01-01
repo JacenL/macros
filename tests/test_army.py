@@ -1376,3 +1376,11 @@ def test_its_own_badly_read_lines_do_not_keep_it_from_buying():
     assert G.Game._is_at(R.read([buy, *near]), "titan")
     assert G.Game._is_at(R.read([buy, *near[1:]]), "titan", walked_to_stand=True)            # its name not read at all
     assert not G.Game._is_at(R.read([buy, *near[1:], box("Sky Fortress", 0.60, 0.55)]), "titan", walked_to_stand=True)
+
+
+def test_a_wanted_name_run_into_the_next_does_not_settle_its_stand():
+    """Live: "Atlas Wallorbital Mech" was taken for an Orbital Mech on both stands, and the Atlas Walker rolled past."""
+    lk = R.read([box("Atlas Wallorbital Mech", 0.44, 0.229, w=0.14), box("-1th511Mo", 0.4, 0.251), box("S4T", 0.411, 0.279),
+                 box("oTin 46.6Mo", 0.48, 0.259), box("$2T", 0.49, 0.285)])
+    assert [n.troop for n in lk.likely] == ["atlas"] and not any(abs(x - 0.41) < 0.06 for x in lk.settled)
+    assert R.one_troop("Gold Orbital Mech") and R.one_troop("Seraph.") and not R.one_troop("Atlas Walorbital Mech")

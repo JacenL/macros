@@ -37,7 +37,14 @@ At startup and after a pause it holds I until the game stops zooming in, then O 
 If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.
 It tilts back before walking.
 
-At the start and after every buy it walks to beside the button (`stand_at`), not behind it. Live, 2026-12-31: from there nearly
+The tilt used to be set by how high the boards showed. That depends on where the character stands: started in front of the
+button, it ended up looking steeply down, and lost a Medevac and a Titan (live, 2026-12-31). About 220 points up from the limit
+is right; from 280 up, the army's tall soldiers behind the camera stand in the view.
+
+On the way back the army can hide the button. It then goes on from where the button must be by now, for up to 4 steps,
+before it heads for the boards.
+
+At the start, between two purchases and after every buy it walks to beside the button (`stand_at`), not behind it. Live, 2026-12-31: from there nearly
 every name was read; from behind the button 15 of 20 rolls weren't, because the names sat under the FIGHT button.
 
 ## Reading the names
@@ -56,6 +63,15 @@ every name was read; from behind the button 15 of 20 rolls weren't, because the 
 When a name is covered, the odds and price under it say who it is, and both must fit (`reading.by_facts`): Titan 1 in 60M and
 $3T, Atlas Walker 1 in 51.1M and $4T, Medevac 1 in 68.8K and $15M. Gold is 8 times the odds and 3 times the price, Rainbow 50 and
 10, Inverted 500 and 50. If the game changes these numbers, only this backup stops working.
+The same numbers also rule a troop out, so storms and boosts that write over the names don't hold it up: odds and price that
+both fit no wanted troop, or a price in thousands or billions alone (`not_wanted`, `other_price`). Stands settled in different
+looks of one roll add up.
+
+Sometimes only the price shows, for example behind "You rolled a ...!". It waits up to 7 s for the message to go. If the
+price still fits a wanted troop, it walks there, and the name it then sees decides. A wrong purchase costs only the game's money.
+
+"Buy!" is refused only when a troop it knows by name stands clearly nearer. Its own badly read lines ("SISM" for $15M,
+"Mythicance" for Mythic in front of Top Distance) don't count. Live, they made it walk past a Medevac and two Titans.
 
 Things that look like a match and aren't:
 
