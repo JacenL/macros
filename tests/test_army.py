@@ -1848,3 +1848,22 @@ def test_a_buy_seen_only_on_the_move_gets_no_e(play):
     b.game.switched = False
     assert b.game.buy(R.Name("titan", "", 0.5, 0.25, stand=0)) is None
     assert rolled == [] and not b.game.pressed
+
+
+def test_three_places_tell_which_stand(play):
+    """Live: only a Titan's name was read, the other two stands known by their prices; it walked to the middle one."""
+    b, _w = play([FILLER[:3]])(0)
+    b.game.mid = 0.53
+    titan = R.Name("titan", "", 0.56, 0.2)
+    assert [t.stand for t in b.game.targets([titan], [], [0.39, 0.48])] == [1]
+    assert [t.stand for t in b.game.targets([titan], [{"x": 0.49}], [0.65])] == [0]
+    assert [t.stand for t in b.game.targets([titan], [], [0.39])] == [0]           # two places: by the boards, as before
+
+
+def test_pushing_at_the_button_is_noticed_while_its_words_jitter(play):
+    b, _w = play([FILLER[:3]])(0)
+    a = R.Look(button=(0.542, 0.524), roll=(0.541, 0.574))
+    assert b.game._stood(a, R.Look(button=(0.562, 0.527)), ["w"])                  # the prompt unread, the words 0.02 to the side
+    assert b.game._stood(R.Look(roll=(0.541, 0.574)), R.Look(button=(0.56, 0.5), roll=(0.55, 0.575)), ["w"])
+    assert not b.game._stood(a, R.Look(button=(0.542, 0.56)), ["w"]) and not b.game._stood(a, R.Look(button=(0.562, 0.524)), ["a"])
+    assert not b.game._stood(a, R.Look(), ["w"])

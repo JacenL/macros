@@ -545,10 +545,16 @@ class Game:
         self.tally.last = [{"name": c["name"], "want": c["want"]} for c in up[:3]]
         log.info("names: %s, %d settled, %.1f s%s", [c["name"] for c in up], len(settled), time.time() - t0,
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
-        return self.targets(sure, up), min(3, max(len(up), known, len(settled)))
+        return self.targets(sure, up, settled), min(3, max(len(up), known, len(settled)))
 
-    def targets(self, wanted, row):
+    def targets(self, wanted, row, settled=()):
         """Keep each stand fixed for this roll, even after its neighbour is bought."""
+        if len(row) != 3:                                # (not three names: three places tell it too. Live, a Titan's on the
+            places = []                                  # right was taken for the middle one, its neighbours' known by price)
+            for x in [*(w.x for w in wanted), *settled, *(c["x"] for c in row)]:
+                if not any(abs(x - p) < 0.05 for p in places):
+                    places.append(x)
+            row = [{"x": x} for x in sorted(places)]
         targets = []
         for w in wanted:
             if len(row) == 3:
@@ -616,7 +622,7 @@ class Game:
         began = time.time()
         rounds = backs = lost = 0
         by = lk.button[1] if lk.button else self.cfg["button_at"][1]         # how low the button's words are: how far forward it is
-        still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
+        still, since = lk, time.time()                   # where the button is: it moves on the screen as the walk goes
 
         refused = []
         trail: deque = deque(maxlen=14)                  # (test runs: what each look of a walk saw)
@@ -653,9 +659,8 @@ class Game:
                     lost = 0 if lk.button or lk.roll or lk.buy or lk.wanted or lk.columns else lost + 1
                     if lost >= 2 and by >= self.cfg["level_y"] - 0.03 and backs < 3:
                         break                            # past the stands: the camera is close behind it and shows nothing
-                    at = self._mark(lk)
-                    if at is None or still is None or self._moved(still, at):
-                        still, since = at, time.time()
+                    if still is None or not self._stood(still, lk, keys):
+                        still, since = lk if self._mark(lk) else None, time.time()
                     elif time.time() - since > self.cfg["blocked_s"]:
                         blocked = True
                         break
@@ -686,6 +691,7 @@ class Game:
                 still, since = None, time.time()
                 continue
             if blocked:                                  # against the button: back a little, and round it
+                still = self._mark(still)
                 way, took = self.path[-1]
                 self.path[-1] = (way, max(0.0, took - self.cfg["blocked_s"]))
                 beside = "a" if want.stand == -1 or want.stand == 0 and still[0] > self.cfg["me"][0] else "d"
@@ -738,6 +744,14 @@ class Game:
     def _mark(lk):
         """Something that stands still in the world: the Roll button, by its prompt or its words."""
         return lk.roll or lk.button
+
+    def _stood(self, a, b, keys) -> bool:
+        """Between two looks of a walk, did the button stay where it was? Its words with its words, its prompt with its
+        prompt, and straight ahead by the height alone. (Live: 4 s against the button, the words read 0.02 to and fro.)"""
+        pairs = [(p, q) for p, q in ((a.button, b.button), (a.roll, b.roll)) if p and q]
+        if keys in (["w"], ["s"]):
+            return any(abs(p[1] - q[1]) < 0.01 for p, q in pairs)
+        return any(not self._moved(p, q) for p, q in pairs)
 
     @staticmethod
     def _moved(a, b) -> bool:
