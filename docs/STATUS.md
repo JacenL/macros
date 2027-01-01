@@ -8,8 +8,8 @@ Updated 2027-01-01.
 | --- | --- |
 | 1. Shared core, nothing visible changes | Done and reviewed. The owner called off the live check, so the new input code has not run live yet |
 | 2. The Macros window: rename, macro switch, a page per macro | Done. Window redesigned on 2026-12-31 (docs/DESIGN.md) |
-| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built and tested live, waiting for the owner's OK. On 2027-01-01 it ran 250 rolls: 25 (5 wanted bought, one Gold Leviathan bought by mistake, lost for 90 s), 100 (34 of 35 wanted bought), 100 (28 of 28) and 25 on the final version (6 of 6). Every purchase counted was confirmed by the game's own message; the cause of each miss is fixed and has a test |
-| 4. Release: `Macros.app`, disk image, README, repo rename | A test build and a README draft are done. Nothing pushed or installed |
+| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Done, OK'd by the owner on 2027-01-01, with a wish for more speed (below) |
+| 4. Release: `Macros.app`, disk image, README, repo rename | Started. Nothing pushed or installed |
 
 The owner says OK after each phase, and before each live session, push, merge into `main`, install or release.
 
@@ -17,9 +17,22 @@ The owner says OK after each phase, and before each live session, push, merge in
 
 | Agent | Doing | Where |
 | --- | --- | --- |
-| Claude (lead) | Phase 3: Platooner, waiting for the OK | branch `JacenL/macros-app` |
+| Claude (lead) | Phase 4: the release build | branch `JacenL/macros-app` |
 
 Finished and merged: camera, packaging, readme. Codex reviews each change to Platooner, read-only.
+
+## Platooner's speed (2027-01-01)
+
+| Run | Rolls | A roll with nothing to buy | A roll with a purchase | Camera tilts | Wanted troops bought |
+| --- | --- | --- | --- | --- | --- |
+| Before | 40 | 5.4 s | 11.4 s | 5 | 10 of 11 |
+| Prices decide | 101 | 5.4 s | 11.2 s | 18 | 26 of 27 (a Gold Titan rolled past) |
+| The same, with what that run showed fixed | 101 | 5.0 s | 12.5 s | 9 | 34 of 35 (a Titan struck off by mistake) |
+
+- Rolls a minute (8.5, 8.7, 8.2) depend mostly on how many wanted troops come up. The game takes about 3.6 s of each roll to show it.
+- Both misses are fixed, each with a test. The second fix has not run live yet.
+- Zooming out further is no way round the tilts: one step more and the game stops drawing the names.
+- The game's daily rewards window once opened by itself. Platooner stops then, since it doesn't know that window's X.
 
 ## Decisions
 

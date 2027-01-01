@@ -222,6 +222,8 @@ class Bot(BaseBot):
             if i is not None:
                 self.left.insert(0, self.left.pop(i))
                 return self.left[0]
+            if "medevac" in (w.troop, self.left[0].troop):       # one nobody had read. (A Titan's price can be a badly read
+                self.left.insert(0, w)                           # Atlas Walker's, the same stand; a Medevac's is neither's)
         return w
 
     def _count(self, w, version: str, by: str):

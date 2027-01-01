@@ -1821,3 +1821,12 @@ def test_a_troop_met_on_the_way_to_a_guess_leaves_the_guess_to_do(play, monkeypa
     assert [x.troop for x in b.left] == ["titan"]
     b._buy(b.left[0])
     assert tried == ["titan", "titan"] and b.left == []
+
+
+@pytest.mark.parametrize("met, still", [("medevac", ["titan"]), ("atlas", [])])
+def test_an_unlisted_troop_met_on_the_way_to_a_guess(play, met, still):
+    """A Medevac is never the stand with $3T on it. An Atlas Walker can be: its $4T was read as $3T (live)."""
+    b, _w = play([FILLER[:3]])(0)
+    b.left = [R.Name("titan", "", 0.54, 0.2, stand=0, guess=True)]
+    b._count(b._met(R.Name(met, "", 0.45, 0.3, stand=-1)), "", "its message")
+    assert [x.troop for x in b.left] == still
