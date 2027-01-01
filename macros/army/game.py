@@ -198,8 +198,10 @@ class Game:
 
     def _check(self, lk) -> R.Look:
         """The look, if it is safe to act on: a fresh one after a doubtful message."""
-        if dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
+        if pw := dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
             self.inp.release_all()
+            if self.seen is None and not self.rolls and pw.x_point is None and lk.marks == 0 and self._was_not_the_game():
+                raise NeedRecovery("another window's text was on that capture")
             self._close_purchase(lk.frame)
             raise NeedRecovery("a purchase window was open (closed with its X)")
         if lk.skip_no:
@@ -272,12 +274,32 @@ class Game:
                 return lk                                # (_check deals with a purchase window first)
         raise Stuck("the game's event window is open and couldn't be closed. Close it with its X, then press Start")
 
+    def _was_not_the_game(self) -> bool:
+        """A capture with nothing of the game on it said "purchase", at the very first look: the screen from before the switch to Roblox?
+        Only if the game's own screen then shows twice without it. Nothing is pressed meanwhile."""
+        for _ in range(2):
+            self.sleep(0.6)
+            fr = self.snap()
+            if (not fr.roblox or dialogs.purchase_window(fr, cues=R.PURCHASE)
+                    or R.read(fr.text, fr.W, fr.H).marks < R.SURE_MARKS):
+                return False
+        log.warning("that was another window's text, not a purchase window")
+        return True
+
     def _close_purchase(self, fr: Frame) -> None:
         """The only thing ever done with a purchase window: its X."""
         self.windows += 1
         said = sorted({m.group(0).lower() for b in fr.text for m in [re.search(R.PURCHASE, b.text, re.I)] if m})
         log.warning("a purchase window: it says %s", said)               # (only the words that gave it away)
         status.activity("Closing a Robux purchase window")
+        lk = R.read(fr.text, fr.W, fr.H)
+        log.warning("it is at %s; the game's own screen: %d marks", [(round(b.cx / fr.W, 3), round(b.cy / fr.H, 3))
+                    for b in fr.text if re.search(R.PURCHASE, b.text, re.I)][:3], lk.marks)
+        lk.frame, lk.t = fr, fr.ts
+        try:
+            self.save_debug(lk, "purchase")              # (only kept when it is certainly the game)
+        except Exception as e:                           # (a full disk must not keep it open)
+            log.warning("could not save the picture: %s", e)
         for _attempt in range(3):
             pw = dialogs.purchase_window(fr, cues=R.PURCHASE)
             if pw is None or pw.x_point is None:
@@ -435,8 +457,11 @@ class Game:
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             if lk.marks >= R.SURE_MARKS:                 # (each look once, however often it was read)
-                mine = [(o, x) for c in near.columns for o, x, _y in c.odds]
-                odds += mine + [(o, x) for c in lk.columns for o, x, _y in c.odds if not any(abs(x - m) < 0.05 for _o, m in mine)]
+                mine = []                                # (one for each place in a look)
+                for o, x, _y in [o for k in (near, lk) for c in k.columns for o in c.odds]:
+                    if not any(abs(x - m) < 0.05 for _o, m in mine):
+                        mine.append((o, x))
+                odds += mine
                 likely += near.likely + [w for w in lk.likely if not any(abs(w.x - o.x) < 0.065 for o in near.likely)] * (near is not lk)
             maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
@@ -790,7 +815,7 @@ class Game:
         end, nudge = time.time() + self.cfg["home_max_s"], "w"
         reverse = {"w": "s", "s": "w", "a": "d", "d": "a"}
         if len(self.path) > 6:                           # a zigzag: only what it comes to (live: 8 s of steps to and fro)
-            far = {k: sum(s for ks, s in self.path if k in ks) for k in reverse}
+            far = {k: sum(s / len(ks) ** 0.5 for ks, s in self.path if k in ks) for k in reverse}
             self.path = [([k], far[k] - far[reverse[k]]) for k in "wsad" if far[k] - far[reverse[k]] > 0.05]
         while self.path and time.time() < end:           # (looking all the way: it is quicker back than it was there)
             keys, seconds = self.path.pop()

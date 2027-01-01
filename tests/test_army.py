@@ -544,7 +544,8 @@ def test_a_purchase_window_over_the_skip_window_is_never_clicked_through(play, m
         clicks.append(what)
         w.text = lambda: [box(*t) for t in SKIP] + [box("Buy item", 0.45, 0.3)]
     b.inp.click = click
-    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues="": any(t.text == "Buy item" for t in fr.text) or None)
+    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues="": types.SimpleNamespace(x_point=None) if any(
+        t.text == "Buy item" for t in fr.text) else None)
     monkeypatch.setattr(b.game, "_close_purchase", closed.append)
     w.text = lambda: [box(*t) for t in SKIP]
     with pytest.raises(G.NeedRecovery):
@@ -1646,3 +1647,35 @@ def test_a_zigzag_is_walked_back_straight(play):
 
 def test_a_lost_dot_in_the_odds_does_not_rule_a_medevac_out():
     assert not R.other_odds("- 1 in 688K -", R.Name("medevac", "", 0.45, 0.2, guess=True))
+
+
+def _purchase(monkeypatch, b, w, texts, x_point=None, after=None):
+    """What each capture says, in turn; the last one stays."""
+    real, said, closed = w.text, list(texts), []
+    w.text = lambda: {"chat": [box("no purchase window here", 0.5, 0.5)], "game": real(),
+                      "window": real() + [box("Buy Item", 0.5, 0.4)]}[said.pop(0) if len(said) > 1 else said[0]]
+    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues=None: types.SimpleNamespace(x_point=x_point) if any(
+        "purchase" in t.text or t.text == "Buy Item" for t in fr.text) else None)
+    monkeypatch.setattr(b.game, "_close_purchase", closed.append)
+    b.game.seen = after
+    with pytest.raises(G.NeedRecovery):
+        b.game.look()
+    assert not w.held
+    return len(closed)
+
+
+def test_another_windows_text_before_the_switch_is_no_purchase_window(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    assert _purchase(monkeypatch, b, w, ["chat", "game", "game"]) == 0
+
+
+@pytest.mark.parametrize("texts, x", [(["window", "game", "game"], None), (["chat", "game", "window"], None),
+                                      (["chat", "chat"], None), (["chat", "game", "game"], (0.6, 0.3))])
+def test_any_doubt_about_a_purchase_window_is_a_purchase_window(play, monkeypatch, texts, x):
+    b, w = play([FILLER[:3]])(0)
+    assert _purchase(monkeypatch, b, w, texts, x) == 1
+
+
+def test_later_in_a_run_every_sign_of_a_purchase_window_counts(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    assert _purchase(monkeypatch, b, w, ["chat", "game", "game"], after=b.game.look()) == 1
