@@ -201,7 +201,10 @@ _SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "l
          "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
          "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
          "rifleman", "breacher", "armoredcar", "commando", "recruit", "missilecarrier", "armoredtrain", "railguntank",
-         "attackhelicopter", "fieldmedic", "heavy", "jettrooper", "exotrooper", "shieldbearer", "frosthowitzer", "heavygunship", "paratrooper", "hovercraft")
+         "attackhelicopter", "fieldmedic", "heavy", "jettrooper", "exotrooper", "shieldbearer", "frosthowitzer", "heavygunship", "paratrooper", "hovercraft",
+         "kestrel", "nightwatch", "lighttank", "halftrack", "sapper", "pyro", "skyguard", "officer", "patrolbuggy", "trooper",
+         "sphowitzer", "rocketeer", "droneoperator", "flashtrooper", "arctrooper", "scout", "rockettruck", "flamethrower",
+         "combatengineer")
 
 
 def _find(t: str, s: str, limit: int) -> tuple | None:

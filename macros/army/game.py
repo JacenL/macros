@@ -339,7 +339,7 @@ class Game:
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             if lk.marks >= R.SURE_MARKS:                 # (each look once, however often it was read)
-                likely += near.likely or lk.likely
+                likely += near.likely + [w for w in lk.likely if not any(abs(w.x - o.x) < 0.065 for o in near.likely)] * (near is not lk)
             maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
             told = now if lk.told else told
