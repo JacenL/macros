@@ -1316,3 +1316,12 @@ def test_with_real_prices_a_covered_troop_is_bought(play, name):
 def test_what_settles_a_stand(lines, settled, wanted):
     lk = R.read([box(t, 0.5, y) for t, y in lines])
     assert len(lk.settled) == settled and [n.troop for n in lk.wanted] == wanted
+
+
+def test_its_own_rarity_run_into_the_board_is_no_other_troop():
+    """Live: it stood at a Medevac's Buy! and took "Mythicance" above the name for a neighbour's."""
+    lk = R.read([box("Mythicance", 0.488, 0.405), box("Medevac", 0.474, 0.43), box("$15M", 0.489, 0.481), box("Buy!", 0.497, 0.565),
+                 box("Tesla Tank", 0.605, 0.361)])
+    assert G.Game._is_at(lk, "medevac")
+    lk = R.read([box("Mythicance", 0.488, 0.405), box("Medevac", 0.474, 0.43), box("Tesla Tank", 0.54, 0.40), box("Buy!", 0.535, 0.565)])
+    assert not G.Game._is_at(lk, "medevac")

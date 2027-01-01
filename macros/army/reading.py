@@ -190,7 +190,7 @@ _SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "l
          "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
          "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
          "rifleman", "breacher", "armoredcar", "commando", "recruit", "missilecarrier", "armoredtrain", "railguntank",
-         "attackhelicopter", "fieldmedic", "heavy", "jettrooper", "exotrooper", "shieldbearer", "frosthowitzer", "heavygunship")
+         "attackhelicopter", "fieldmedic", "heavy", "jettrooper", "exotrooper", "shieldbearer", "frosthowitzer", "heavygunship", "paratrooper", "hovercraft")
 
 
 def _find(t: str, s: str, limit: int) -> tuple | None:
@@ -315,13 +315,20 @@ def _beside(box: TextBox) -> list[float]:
             if p and sum(len(w) for w, _a, _b in p) >= 4]
 
 
+def _rarity_in(text: str) -> bool:
+    """A rarity run into the board behind it ("Mythicance", "TeMythiSice"), with no troop's name in the line."""
+    letters = "".join(w.lower() for w, _a, _b in _words(text))
+    return (len(letters) <= 14 and not troops_in(text) and not _hints(text)
+            and any(_find(r, letters, len(r) // 6) for r in _RARITY if len(r) >= 6))
+
+
 def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
     """Where any other troop's name could be, however badly it was read: for whose "Buy!" it is, a doubtful
     name counts. (``columns`` leaves those out, since there they must not count as read.) As (x, y, clear):
     ``clear`` when it reads like a name, and not like a badly read line of some label."""
     x0, y0, x1, y1 = LABEL_ZONE
     zone = [b for b in boxes if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 and b.y1 - b.y0 >= 0.0145 * H]
-    of_a_label = [b for b in zone if _PRICE.match(b.text.strip()) or _ODDS.search(b.text) or _kind(b.text) == "rarity"]
+    of_a_label = [b for b in zone if _PRICE.match(b.text.strip()) or _ODDS.search(b.text) or _kind(b.text) == "rarity" or _rarity_in(b.text)]
     out = []
     for b in zone:
         t = b.text.strip()
