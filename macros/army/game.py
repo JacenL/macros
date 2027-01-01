@@ -722,6 +722,7 @@ class Game:
         self.path.clear()
         before = blind = None                            # (the step before this look, and where the button was)
         unseen = 0                                       # steps since it was last seen
+        beside = False                                   # something stood in the way sideways: first all the way past it
         while time.time() < end:
             lk = self.look()
             if not lk.hud:
@@ -749,9 +750,14 @@ class Game:
             dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
             side = "a" if off >= 0 else "d"              # past it on the nearer side (live: the far one took too long)
             clear = self.cfg["button_w"] - (off if side == "a" else -off)
-            if before and not self._moved(before[1], at):            # that step went nowhere: the button is in the way
+            went = before and before[0][0] in "ad" and not unseen and abs(at[0] - before[1][0]) / (before[2] * self.cfg["x_per_s"])
+            beside = abs(dx) > 0.02 and (beside or bool(before) and before[0][0] in "ad" and not unseen and went < 0.3)
+            if before and (not self._moved(before[1], at) or beside and went is not False and went < 0.3):
+                # that step went nowhere, or slid along something: a stand or the button is in the way
                 key, seconds = ("s", 0.25) if before[0][0] in "ad" else ("a" if off >= 0 else "d", self.cfg["round_s"])
                 keys = [key]
+            elif beside:                                 # (live: forward again at once led back into the same corner)
+                keys, seconds = ["d" if dx > 0 else "a"], abs(dx) / self.cfg["x_per_s"]
             elif at[1] > my + 0.04 and clear > 0.01:
                 keys, seconds = [side], clear / self.cfg["x_per_s"]
             elif at[1] > my + 0.04:

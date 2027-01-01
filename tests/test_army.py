@@ -1482,3 +1482,31 @@ def test_a_name_read_in_two_pieces_is_not_two_stands():
 def test_a_titan_run_into_a_cut_off_neighbour_is_bought_by_its_odds():
     lk = R.read([box("Titanrecr", 0.5, 0.25, w=0.1), box("- 1 in 60M -", 0.49, 0.28)])
     assert [n.troop for n in lk.wanted] == ["titan"]
+
+
+@pytest.mark.parametrize("x,y", [(0.615, 0.568), (0.633, 0.56), (0.675, 0.56), (0.602, 0.508)])
+def test_it_gets_back_round_a_stand_in_its_way(play, x, y):
+    """Live: behind the left stand it went right, against the stand, a step back, and forward into the same spot, until
+    it gave up. (x, y): where "Roll Troops" shows; going right moves it left, going back moves it up."""
+    b, w = play([FILLER[:3]])(0)
+    g, at = b.game, [x, y]
+    stand = lambda u, v: 0.54 < u < 0.60 and 0.53 < v < 0.75                                                    # noqa: E731
+
+    def hold(keys, seconds):
+        for _ in range(int(seconds / 0.01)):
+            u = at[0] + 0.0021 * (("a" in keys) - ("d" in keys))
+            v = at[1] + 0.0015 * (("w" in keys) - ("s" in keys))
+            if not stand(u, v):
+                at[:] = u, v
+        w.clock.now += seconds
+
+    def look(safe=True):
+        w.clock.now += 0.1
+        roll = tuple(at) if abs(at[0] - 0.52) < 0.04 and abs(at[1] - 0.5635) < 0.08 else None
+        return types.SimpleNamespace(hud=True, roll=roll, button=tuple(at))
+
+    g.path.clear()
+    g.home, g._ready, g.look, g.inp.hold = (0.52, 0.5635), lambda: None, look, hold
+    t = w.clock.now
+    g.go_back()
+    assert w.clock.now - t < 8
