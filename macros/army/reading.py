@@ -544,7 +544,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                 lk.known += n
                 if b.x1 - b.x0 < 0.15 * W and one_troop(b.text):
                     lk.settled.append(b.cx / W)
-                lk.unclear |= troops_in(b.text) > 0 and bool(_run_in(b.text)) and not wanted_in(b, W, H)
+                lk.unclear |= bool(_run_in(b.text)) and not _NOT_A_LABEL.search(b.text) and not wanted_in(b, W, H)
             for n in wanted_in(b, W, H):
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))
@@ -557,7 +557,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         who = None if other else next(((w, ox, oy) for o, ox, oy, p in pairs if (w := by_facts(o, p))), None)
         if who is None and not other:                    # its odds, under a line its name has run into
             who = next(((w, ox, oy) for o, ox, oy in c.odds if (w := by_odds(o)) and any(
-                w[0] in _run_in(b.text) and troops_in(b.text) > 1 and b.x0 / W - 0.02 < ox < b.x1 / W + 0.02
+                w[0] in _run_in(b.text) and b.x0 / W - 0.02 < ox < b.x1 / W + 0.02
                 and 0 < oy - b.cy / H < 0.06 for b in boxes)), None)
         if who:
             (troop, version), ox, oy = who

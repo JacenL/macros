@@ -1,7 +1,7 @@
 # Platooner: rolling for troops in Build an Army!
 
 What it does, what it looks at, and what it does when something goes wrong. Built, and tested against a pretend game and
-the recording. It has played one live round (2026-12-31): one roll, one Gold Atlas Walker bought.
+the recording, and played live on 2026-12-31 (results: `docs/STATUS.md`).
 
 Code, in `macros/army/`: `reading.py` (the texts), `game.py` (rolling, walking, buying, the camera), `bot.py` (the round),
 `tally.py` (counts and finds), `config.py` (every number, those marked LIVE to be measured in the first live session).
@@ -128,6 +128,14 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
 - How far a camera drag and a step move things: the values marked LIVE in `config.py`.
 - What the disconnect screen looks like in this game.
 - Whether the walk to each stand is the same every time. If it is, it can walk without looking on the way.
+
+## Whose "Buy!" is it
+
+Up close a name is often badly read. With the three labels in view, evenly apart, their order tells: the right stand's "Buy!" is under the rightmost label, whatever it says. That also steers the walk. With fewer in view, it goes by the names near "Buy!", as before.
+
+## The event window
+
+When an event starts, the game opens its own window over everything (seen live: "Christmas Event", with PLAY and a unit to earn). It is free. Platooner knows it by its title, PLAY and the unit to earn together, with nothing of Robux near, and closes it with its X: pink fading to red, with a white X. It looks again right before the click. It never presses PLAY. If the X isn't found or the window stays after three tries, it stops and says so. More than five such windows within a minute also stop it.
 
 ## "Skip troop?"
 

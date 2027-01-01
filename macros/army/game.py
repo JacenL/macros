@@ -79,7 +79,8 @@ def by_order(lk, stand: int | None) -> float | None:
         else:
             groups.append([(x, y)])
     at = [min(g, key=lambda p: p[1])[0] for g in groups]         # (the name is the highest line)
-    if len(at) != 3 or not all(0.07 < b - a < 0.25 for a, b in zip(at, at[1:])):
+    gaps = [b - a for a, b in zip(at, at[1:])]                   # (about even, or one name was read in two pieces)
+    if len(at) != 3 or not (min(gaps) > 0.09 and max(gaps) < 0.25 and min(gaps) > 0.65 * max(gaps)):
         return None
     return at[stand + 1]
 

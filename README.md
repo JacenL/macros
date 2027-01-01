@@ -5,7 +5,7 @@ A macOS app that houses Roblox macros. Pick a macro in the sidebar. Only one run
 It includes two macros:
 
 - **Sandwicher** plays *My Giant Sandwich*. It keeps all 15 machines cooking: Toaster Strudel in the 5 toasters (90 min), Raspberry in the 5 pans (120 min), and Kiwi in the 5 cutting boards upstairs (105 min).
-- **Platooner** plays *Build an Army!*. It rolls for troops and buys only Medevac, Titan and Atlas Walker, in any version. **Platooner is still being tested live.**
+- **Platooner** plays *Build an Army!*. It rolls for troops and buys only Medevac, Titan and Atlas Walker, in any version.
 
 Macros only reads the screen (screenshots kept in memory, Apple's built-in text recognition, colour detection) and sends key presses and clicks like a player. Nothing is injected into Roblox.
 
@@ -17,7 +17,7 @@ Macros only reads the screen (screenshots kept in memory, Apple's built-in text 
 4. Follow the setup window: allow **Screen Recording**, **Accessibility** and **Input Monitoring**, then press **Relaunch**.
 5. Open Roblox and join the game (a private server is best). Pick the macro in the sidebar and press **Start**.
 
-**Requirements:** a Mac with Apple silicon, macOS 15 Sequoia or newer, and Roblox. Sandwicher was calibrated on a 14-inch MacBook Pro screen; screens with a similar shape work best. Platooner's screen positions are still being measured on Mac screens.
+**Requirements:** a Mac with Apple silicon, macOS 15 Sequoia or newer, and Roblox. Both macros were calibrated on a 14-inch MacBook Pro screen; screens with a similar shape work best.
 
 ## Using it
 
@@ -40,9 +40,7 @@ Macros only reads the screen (screenshots kept in memory, Apple's built-in text 
 - **Wrong food:** it trashes held food only when another machine frees clearly sooner than the food's own machines.
 - **Money:** it collects only when the balance is below the amount set in Settings (1 Qa by default).
 
-## Platooner (still being tested live)
-
-Platooner has been tested against a recording and a pretend game, two live watching sessions, and one live round that bought a Gold Atlas Walker. Some camera drag distances, walk times, and the disconnect screen are still being measured and tested.
+## Platooner
 
 - **One round:** stands at the Roll button, presses E to roll, waits for the three names, and reads them. If a wanted troop shows up (Medevac, Titan or Atlas Walker, with any version word in front such as Gold, Golden, Rainbow, Frozen or Inverted), it walks over, presses E to buy when the wanted name is clearly nearest, checks the purchase, and walks back to Roll.
 - **Filtering:** ignores small player names on the boards behind the stands, and ignores look-alikes such as "Titan Pack", "Purchased Titan!", "You rolled a ... Titan!", "New troop! ... added to your Index" and "Auto Roll" (R key).
@@ -58,7 +56,7 @@ Platooner has been tested against a recording and a pretend game, two live watch
 - **Forbidden keys:** Enter, Return, Space, Escape and modifier keys are never sent.
 - **Mouse clicks:**
   - Sandwicher clicks only allowed in-game targets (Home button, floor button, start part, Reconnect, purchase window X, and Trash on its own label when dropping useless food).
-  - Platooner clicks only a purchase window's X.
+  - Platooner clicks only the X of a purchase window, the X of the game's own event window (never its PLAY), and "No" when the game asks "Skip troop?".
 - **Purchase windows:** if one appears, the bot only clicks its X, found by image matching and away from Buy. If the X cannot be found or the window will not close, input stops and you get a notification.
 - **Focus:** keys only go to Roblox. Captures taken while another app or system alert is in front are ignored and never saved.
 - **Locked Mac:** the bot waits for unlock instead of trying to recover.

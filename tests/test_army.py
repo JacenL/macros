@@ -1472,3 +1472,13 @@ def test_whose_buy_it_is_by_the_order_of_the_three(xs, buy, right, middle):
 def test_two_labels_do_not_tell_the_order():
     lk = types.SimpleNamespace(wanted=[], rivals=[(x, 0.38, False, False) for x in (0.3, 0.27, 0.27, 0.44)])
     assert G.by_order(lk, 1) is None and G.by_order(lk, None) is None
+
+
+def test_a_name_read_in_two_pieces_is_not_two_stands():
+    lk = types.SimpleNamespace(wanted=[], rivals=[(x, 0.4, False, False) for x in (0.34, 0.42, 0.55)])
+    assert G.by_order(lk, 0) is None
+
+
+def test_a_titan_run_into_a_cut_off_neighbour_is_bought_by_its_odds():
+    lk = R.read([box("Titanrecr", 0.5, 0.25, w=0.1), box("- 1 in 60M -", 0.49, 0.28)])
+    assert [n.troop for n in lk.wanted] == ["titan"]
