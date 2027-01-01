@@ -486,6 +486,11 @@ class Game:
                 if not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = 1
+                if self.trace:                           # (test runs: what was missing, and how it looked from here)
+                    log.info("tilting up after %.1f s: known %d, settled %s, unclear %s, covered %s, up %s", now - first, max(lk.known, near.known),
+                             [round(x, 2) for x in sorted(settled)], near.unclear, [(round(c.x, 2), round(c.y, 2), sorted(c.kinds)) for c in covered(lk)],
+                             [(c["name"], round(c["x"], 2)) for c in up])
+                    self.picture("peek")
                 self._tilt(-self.cfg["peek_pts"])
                 self.sleep(self.cfg["peek_wait_s"])
         for w in open_():                                # still covered: by its price, then (a wrong one costs only the game's money)

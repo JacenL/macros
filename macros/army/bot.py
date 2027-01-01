@@ -125,7 +125,9 @@ class Bot(BaseBot):
             self._buy(w)
         self.lost = False
         if walked:                               # back at the button, but maybe on its far side
+            t0 = time.time()
             g.stand()
+            log.info("into place %.1f s", time.time() - t0)
         if self.args.rolls and g.rolls >= self.args.rolls:
             self.ctl.stop("done")
             return
@@ -166,6 +168,7 @@ class Bot(BaseBot):
     def _buy(self, w):
         g, name = self.game, full_name(w.troop, w.variant)
         for k in range(2):
+            t0 = time.time()
             self.status.activity(f"Buying {name}")
             version = g.buy(w)
             w = g.want or w                      # (guessed by its price, and its name showed on the way)
@@ -173,7 +176,9 @@ class Bot(BaseBot):
             if sure:
                 self._count(w, version, "its message")
             self.status.activity("Walking back to the Roll button")
+            t1 = time.time()
             g.go_back()
+            log.info("walk and buy %.1f s, back %.1f s", t1 - t0, time.time() - t1)
             if not sure and w.troop in g.words:          # the message came a little later
                 version = g.words[w.troop]
                 self._count(w, version, "its message")
