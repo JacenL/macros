@@ -45,7 +45,8 @@ Macros only reads the screen (screenshots kept in memory, Apple's built-in text 
 - **One round:** stands at the Roll button, presses E to roll, waits for the three names, and reads them. If a wanted troop shows up (Medevac, Titan or Atlas Walker, with any version word in front such as Gold, Golden, Rainbow, Frozen or Inverted), it walks over, presses E to buy when the wanted name is clearly nearest, checks the purchase, and walks back to Roll.
 - **Filtering:** ignores small player names on the boards behind the stands, and ignores look-alikes such as "Titan Pack", "Purchased Titan!", "You rolled a ... Titan!", "New troop! ... added to your Index" and "Auto Roll" (R key).
 - **Modes:** normal running, a one-roll test, and a watch-only mode that presses nothing.
-- **Limits:** it does not check money and does not use Claude help.
+- **Camera:** it straightens the camera from any starting angle and checks it again after every roll.
+- **Money:** it does not compare prices. At $0 it stops, because the game then offers the troop for Robux. It does not use Claude help.
 - **Stops when stuck:** it stops and notifies you if it loses the Roll button, disconnects, gets kicked, sees a warning or "are you there" check, cannot find a purchase window's X, cannot read one of the three names in 10 rolls in a row, or misses 3 buys in a row.
 
 ## Safety rules

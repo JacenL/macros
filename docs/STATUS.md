@@ -9,7 +9,7 @@ Updated 2027-01-01.
 | 1. Shared core, nothing visible changes | Done and reviewed. The owner called off the live check, so the new input code has not run live yet |
 | 2. The Macros window: rename, macro switch, a page per macro | Done. Window redesigned on 2026-12-31 (docs/DESIGN.md) |
 | 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Done, OK'd by the owner on 2027-01-01, with a wish for more speed (below) |
-| 4. Release: `Macros.app`, disk image, README, repo rename | Started. Nothing pushed or installed |
+| 4. Release: `Macros.app`, disk image, README, repo rename | Repo renamed to `macros` and a pull request opened (the owner's OK, 2027-01-01). Not merged, published or installed |
 
 The owner says OK after each phase, and before each live session, push, merge into `main`, install or release.
 
