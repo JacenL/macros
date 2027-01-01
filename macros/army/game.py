@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import time
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import replace
 
@@ -535,9 +536,12 @@ class Game:
         still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
         refused = []
+        trail: deque = deque(maxlen=14)                  # (test runs: what each look of a walk saw)
 
         def there(k) -> bool:
             """Its "Buy!". With the name hidden: far enough along to be past the middle stand, for a side one."""
+            if self.trace:
+                trail.append((f"{time.time() - began:.1f} {'+'.join(keys)}", k, x))
             on_the_way = want.stand is None or want.stand and time.time() - began < self.cfg["side_walk_s"]
             if not k.buy:
                 return False
@@ -608,6 +612,15 @@ class Game:
         if refused:
             log.info("a Buy! that seemed another stand's: %s", refused[-4:])
         if self.trace:
+            for t, k, to in trail:
+                log.info("  %s to %.2f: button %s, Buy! %s, %s, others %s", t, to, k.button and tuple(round(v, 2) for v in k.button),
+                         k.buy and tuple(round(v, 2) for v in k.buy), [(w.troop, round(w.x, 2)) for w in k.wanted],
+                         [(round(r[0], 2), round(r[1], 2)) for r in k.rivals])
+            for i, (_t, k, _to) in enumerate(list(trail)[:12]):
+                try:
+                    self.save_debug(k, f"walk{i:02d}")
+                except Exception as e:                   # (a full disk must not stop a round)
+                    log.warning("could not save the picture: %s", e)
             self.picture("missed")
         return None
 
@@ -722,7 +735,7 @@ class Game:
         self.path.clear()
         before = blind = None                            # (the step before this look, and where the button was)
         unseen = 0                                       # steps since it was last seen
-        beside = False                                   # something stood in the way sideways: first all the way past it
+        beside, stops = False, 0                         # something stood in the way sideways: first all the way past it
         while time.time() < end:
             lk = self.look()
             if not lk.hud:
@@ -750,11 +763,16 @@ class Game:
             dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
             side = "a" if off >= 0 else "d"              # past it on the nearer side (live: the far one took too long)
             clear = self.cfg["button_w"] - (off if side == "a" else -off)
-            went = before and before[0][0] in "ad" and not unseen and abs(at[0] - before[1][0]) / (before[2] * self.cfg["x_per_s"])
-            beside = abs(dx) > 0.02 and (beside or bool(before) and before[0][0] in "ad" and not unseen and went < 0.3)
-            if before and (not self._moved(before[1], at) or beside and went is not False and went < 0.3):
-                # that step went nowhere, or slid along something: a stand or the button is in the way
-                key, seconds = ("s", 0.25) if before[0][0] in "ad" else ("a" if off >= 0 else "d", self.cfg["round_s"])
+            sideways = bool(before) and before[0][0] in "ad"
+            blocked = bool(before) and not self._moved(before[1], at)
+            if before and not unseen and before[2] >= 0.2:            # (live: a slide of a tenth of the way counted as going)
+                i, per = (0, "x_per_s") if sideways else (1, "y_per_s")
+                blocked |= abs(at[i] - before[1][i]) < 0.3 * before[2] * self.cfg[per]
+            stops += blocked and sideways
+            beside = abs(dx) > 0.02 and (beside or blocked and sideways)
+            if blocked:                                  # a stand, the button or the sign is in the way
+                # (back a little, and sideways again; from the third time on forward: behind the sign, that is the way out)
+                key, seconds = ("s", 0.25) if sideways and stops % 4 in (1, 2) else ("w", 0.4) if sideways else ("a" if off >= 0 else "d", self.cfg["round_s"])
                 keys = [key]
             elif beside:                                 # (live: forward again at once led back into the same corner)
                 keys, seconds = ["d" if dx > 0 else "a"], abs(dx) / self.cfg["x_per_s"]
@@ -895,6 +913,13 @@ class Game:
         self.squared = False
         if self.at_button():
             return
-        if not self._look_round(lambda k: k.button or k.roll or self._boards(k)):
+        for key in ("s", "a", "w", None):                # (live: it stood hidden behind the sign, and no turn helped)
+            if self._look_round(lambda k: k.button or k.roll or self._boards(k)):
+                break
+            if key:
+                log.info("nothing to go by all the way round: a few steps (%s), and again", key)
+                self._ready()
+                self.inp.hold([key], 0.6)
+        else:
             raise Stuck("it can't find the Roll button. Walk to it and press Start")
         self.go_back()

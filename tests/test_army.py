@@ -1505,8 +1505,33 @@ def test_it_gets_back_round_a_stand_in_its_way(play, x, y):
         roll = tuple(at) if abs(at[0] - 0.52) < 0.04 and abs(at[1] - 0.5635) < 0.08 else None
         return types.SimpleNamespace(hud=True, roll=roll, button=tuple(at))
 
+    b.cfg.update(x_per_s=0.21, y_per_s=0.15, me=[0.50, 0.53], button_w=0.085)
     g.path.clear()
     g.home, g._ready, g.look, g.inp.hold = (0.52, 0.5635), lambda: None, look, hold
     t = w.clock.now
     g.go_back()
     assert w.clock.now - t < 8
+
+
+def test_it_gets_out_from_behind_the_sign(play):
+    """Live: hidden behind the sign, steps back never got it past: forward round it did."""
+    b, w = play([FILLER[:3]])(0)
+    g, at = b.game, [0.70, 0.50]
+    b.cfg.update(x_per_s=0.21, y_per_s=0.15, me=[0.50, 0.53], button_w=0.085)
+
+    def hold(keys, seconds):
+        for _ in range(int(seconds / 0.01)):
+            u = at[0] + 0.0021 * (("a" in keys) - ("d" in keys))
+            v = at[1] + 0.0015 * (("w" in keys) - ("s" in keys))
+            if not (0.64 < u < 0.69 and 0.30 < v < 0.55):
+                at[:] = u, v
+        w.clock.now += seconds
+
+    def look(safe=True):
+        w.clock.now += 0.1
+        roll = tuple(at) if abs(at[0] - 0.56) < 0.04 and abs(at[1] - 0.47) < 0.06 else None
+        return types.SimpleNamespace(hud=True, roll=roll, button=tuple(at))
+
+    g.path.clear()
+    g.home, g._ready, g.look, g.inp.hold = (0.56, 0.47), lambda: None, look, hold
+    g.go_back()
