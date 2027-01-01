@@ -55,10 +55,8 @@ DEFAULTS: dict = {
     "slope_per_pt": 0.00086,                  # (live) how much one point of drag tilts their line
     "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
     "zoom_out": [0.1] * 10 + [0.05],          # then O in these steps. After 11 of 0.1 all names showed, after 12 none (live)
-    "board_y": 0.31,                          # the boards this far down (live: 8 rolls read well; at 0.28 the names were too high)
-    "board_tol": 0.02,
-    "board_far": 0.08,                        # further off than this and it doesn't start
-    "y_per_pt": 0.0008,                       # (0.0007-0.0008 live) how far a point of drag moves the boards; measured again each time
+    "tilt_up": 220,                           # LIVE: drag points up from looking straight down. All names show, over the army's heads
+                                              # (from 280 up the soldiers behind stand in the way; --tilt-test shows each step)
     # ---------------------------------------------------------------- limits
     "max_unread": 10,                         # rolls in a row
     "max_failed_buys": 3,                     # in a row

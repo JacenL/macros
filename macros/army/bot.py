@@ -88,9 +88,9 @@ class Bot(BaseBot):
 
     def _round(self):
         g = self.game
-        if getattr(self.args, "zoom_test", False):
+        if getattr(self.args, "zoom_test", False) or getattr(self.args, "tilt_test", False):
             try:
-                g.zoom_test()
+                (g.zoom_test if getattr(self.args, "zoom_test", False) else g.tilt_test)()
             except (Paused, Stopped, ScreenBlocked):
                 raise
             except Exception as e:               # (no recovery either: this check only zooms)
@@ -165,7 +165,7 @@ class Bot(BaseBot):
 
     def _buy(self, w):
         g, name = self.game, full_name(w.troop, w.variant)
-        for _ in range(2):
+        for k in range(2):
             self.status.activity(f"Buying {name}")
             version = g.buy(w)
             w = g.want or w                      # (guessed by its price, and its name showed on the way)
@@ -179,7 +179,7 @@ class Bot(BaseBot):
             g.go_back()
             if version is not None:
                 return
-            if w.guess:                          # no wanted name came up there: it was some other troop's price
+            if w.guess and k:                    # twice no wanted name came up there: it was some other troop's price
                 self.left.pop(0)
                 log.info("not a wanted troop after all")
                 return
@@ -270,6 +270,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Platooner: rolls for troops in Build an Army!")
     ap.add_argument("--dry-run", action="store_true", help="press nothing, only read the screen")
     ap.add_argument("--rolls", type=int, default=0, help="stop after this many rolls")
+    ap.add_argument("--tilt-test", action="store_true", help="only tilt the camera, in steps, with a picture of each")
     ap.add_argument("--zoom-test", action="store_true", help="only zoom, in steps, with a picture of each")
     ap.add_argument("--no-auto-pause", action="store_true", help="only the hotkeys pause it")
     ap.add_argument("--no-monitor-ok", action="store_true", help="run even if the input monitor cannot start")

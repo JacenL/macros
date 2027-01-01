@@ -165,7 +165,7 @@ class World:
                 self.press_e()
         elif kind == "rdrag":
             self.yaw += desc[1] / 1100.0
-            self.tilt += desc[2]
+            self.tilt = min(220, self.tilt + desc[2])         # (the game's own limit, looking down)
 
     def near_button(self):
         return abs(self.x) < 2.5 and abs(self.z) < 2.5
@@ -256,7 +256,6 @@ def play(tmp_path, monkeypatch):
         b = B.Bot(ns)
         b.cfg["button_at"], b.cfg["stand_at"] = [0.505, 0.505], None
         b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130      # the pretend game's own
-        b.cfg["board_y"], b.cfg["board_tol"] = 0.28, 0.03         # where the pretend game has its boards
         b.inp.focus_check = lambda: True
         post = b.inp._post
         b.inp.dry = True                           # nothing real is ever sent from a test
@@ -319,8 +318,7 @@ def test_the_camera_is_set_so_that_a_tall_troops_name_shows(play, tilt):
     b, w = run(0)
     w.tilt = tilt
     run()
-    board = 0.27 - w.tilt * 0.0003
-    assert w.got == ["Titan"] and abs(board - b.cfg["board_y"]) < 0.04
+    assert w.got == ["Titan"] and w.tilt == 0
 
 
 def test_zoom_once_at_start_and_after_a_pause_even_without_boards(play):
@@ -348,7 +346,6 @@ def test_a_board_out_of_view_while_the_camera_goes_up(play):
     b, w = run(0)
     real = w.text
     w.text = lambda: [t for t in real() if not (t.text.startswith("Top") and w.tilt < -300)]    # gone past there
-    b.cfg["board_y"] = 0.34
     run()
     assert b.game.squared and w.got == ["Titan"] and w.tilt >= -300
 
@@ -586,7 +583,7 @@ def test_the_zoom_check_only_zooms(play):
     b.args.zoom_test = True
     b.step()
     assert b.ctl.stopped.is_set() and not w.rolled
-    assert {e[1] for e in b.inp.posted} == {KEY["i"], KEY["o"]} and all(e[0] == "key" for e in b.inp.posted)
+    assert {e[1] for e in b.inp.posted if e[0] == "key"} == {KEY["i"], KEY["o"]} and not any(e[0] == "down" for e in b.inp.posted)
 
 
 def test_the_zoom_check_ends_after_an_error_too(play):
@@ -653,16 +650,6 @@ def test_roblox_on_top_means_its_window_fills_the_screen(monkeypatch, wins, ok):
     monkeypatch.setattr(roblox, "Quartz", fake)
     monkeypatch.setattr(roblox, "_pid", lambda: 7)
     assert roblox.on_top() is ok
-
-
-def test_a_camera_that_goes_the_wrong_way_is_put_back(play):
-    run = play([FILLER[:3]])
-    b, w = run(0)
-    real = w.post
-    w.post = lambda d: real((d[0], d[1], -d[2]) if d[0] == "rdrag" else d)
-    w.tilt = 400                                      # too low to begin with
-    run()
-    assert w.tilt == 400 and w.rolled == 1 and b.exit_code == 0      # and it plays on from there
 
 
 def test_a_camera_that_does_not_move_does_not_stop_it(play):
@@ -1012,13 +999,13 @@ def test_atlas_under_banner_then_medevac_from_roll(play, rival):
     assert w.near_button() and not w.wasted and b.exit_code == 0
 
 
-def test_one_outer_board_can_still_set_the_height(play):
+def test_the_tilt_is_right_with_only_one_board_in_view(play):
     run = play([FILLER[:3]])
     b, w = run(0)
     w.covered.update(["Top Distance", "Top Spent"])
     w.tilt = -500
     run()
-    assert w.rolled == 1 and abs(R.read(w.text()).board_y - b.cfg["board_y"]) < 0.04
+    assert w.rolled == 1 and w.tilt == 0
 
 
 def test_hidden_name_needs_a_known_stand_and_visible_names_must_win_clearly():
@@ -1281,7 +1268,7 @@ def test_odds_and_price_rule_a_wanted_troop_out(odds, price, other):
     assert R.not_wanted(odds, price) is other
 
 
-@pytest.mark.parametrize("price,other", [("$200B", True), ("$5K", True), ("$3T", False), ("$15M", False), ("$150", False), ("$8", False)])
+@pytest.mark.parametrize("price,other", [("$200B", True), ("$5K", True), ("$3T", False), ("$3B", False), ("$15M", False), ("$150", False), ("$8", False)])
 def test_a_price_in_billions_is_no_wanted_troops(price, other):
     assert R.other_price(price) is other
 
@@ -1380,3 +1367,12 @@ def test_another_troop_with_a_wanted_ones_price_is_not_bought(play):
     _message_over(w, "Golden General", "$3T")
     run()
     assert w.got == [] and b.sched.stats["missed"] == 0 and b.sched.stats["rolls"] == 5
+
+
+def test_its_own_badly_read_lines_do_not_keep_it_from_buying():
+    """Live: "1 in 60M" of the Titan it stood at came out as a word, and it walked on."""
+    buy = box("Buy!", 0.56, 0.635)
+    near = [box("Titan", 0.561, 0.556), box("olinGOMo", 0.56, 0.58), box("SP Howitzer", 0.44, 0.52)]
+    assert G.Game._is_at(R.read([buy, *near]), "titan")
+    assert G.Game._is_at(R.read([buy, *near[1:]]), "titan", walked_to_stand=True)            # its name not read at all
+    assert not G.Game._is_at(R.read([buy, *near[1:], box("Sky Fortress", 0.60, 0.55)]), "titan", walked_to_stand=True)

@@ -20,6 +20,7 @@ from . import reading as R
 
 log = logging.getLogger("bot.game")
 
+TILT_ALL = 1500                  # drag points: more than the whole range (~1050), so it ends at the game's own limit, looking down
 FRESH_S = 0.6                    # a prompt read longer ago than this is read again before E
 
 
@@ -304,8 +305,6 @@ class Game:
 
         def settle(lk) -> None:                          # (the stands stay where they are across the screen, look after look)
             if lk.marks >= R.SURE_MARKS:
-                for w in lk.likely:
-                    likely.append(w)
                 for x in lk.settled + [w.x for w in sure]:
                     if not any(abs(x - o) < 0.065 for o in settled):
                         settled.append(x)
@@ -339,6 +338,8 @@ class Game:
             labels = labels or any(c.kinds - {"name"} for c in lk.columns + near.columns)
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
+            if lk.marks >= R.SURE_MARKS:                 # (each look once, however often it was read)
+                likely += near.likely or lk.likely
             maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
             told = now if lk.told else told
@@ -539,12 +540,18 @@ class Game:
         x = lk.buy[0]
         mine = min((w for w in lk.wanted if w.troop == troop), key=lambda w: abs(w.x - x), default=None)
         others = [abs(w.x - x) for w in lk.wanted if w is not mine]
-        for rx, ry, clear in lk.rivals:
+        for rx, ry, clear, _known in lk.rivals:
             if clear or mine is None or abs(rx - mine.x) >= 0.02 or abs(ry - mine.y) >= 0.07:
                 others.append(abs(rx - x))
         nearest = min(others, default=1.0)
+        # Right at it, and no name that is certainly another troop's near: badly read lines don't count (live: it ran past
+        # a Medevac and two Titans because of their own odds and prices). A needless purchase costs only the game's money.
+        alone = not any(known and abs(rx - x) < 0.08 for rx, _y, _c, known in lk.rivals) and not any(
+            w is not mine and abs(w.x - x) < 0.08 for w in lk.wanted)
         if mine is None:
-            return walked_to_stand and nearest > 0.08
+            return walked_to_stand and (nearest > 0.08 or alone)
+        if alone and abs(mine.x - x) < 0.035:
+            return True
         return abs(mine.x - x) < 0.08 and abs(mine.x - x) + 0.012 <= nearest
 
     def _bought(self, troop: str, told: bool, before) -> str | None:
@@ -623,6 +630,7 @@ class Game:
                 break
         self.path.clear()
         before = blind = None                            # (the step before this look, and where the button was)
+        unseen = 0                                       # steps since it was last seen
         while time.time() < end:
             lk = self.look()
             if not lk.hud:
@@ -632,12 +640,21 @@ class Game:
             if not lk.button:
                 if blind is None:
                     blind = time.time()
-                elif time.time() - blind > 0.8:          # covered: towards the boards, it is on the way
-                    self._towards_boards(lk)
+                    continue
+                if before and unseen < 4:                # covered (live: by the army): on from where it must be by now
+                    if time.time() - blind < 0.25:
+                        continue
+                    (keys, at, seconds), unseen = before, unseen + 1
+                    at = (at[0] + self.cfg["x_per_s"] * seconds * (("a" in keys) - ("d" in keys)),
+                          at[1] + self.cfg["y_per_s"] * seconds * (("w" in keys) - ("s" in keys)))
                     before = None
-                continue
-            blind = None
-            at = lk.button
+                else:
+                    if time.time() - blind > 0.8:        # not seen for long: towards the boards, it is on the way
+                        self._towards_boards(lk)
+                        before = None
+                    continue
+            else:
+                blind, unseen, at = None, 0, lk.button
             dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
             side = "a" if off >= 0 else "d"              # past it on the nearer side (live: the far one took too long)
             clear = self.cfg["button_w"] - (off if side == "a" else -off)
@@ -655,8 +672,8 @@ class Game:
                 nudge = "w" if nudge == "s" else "s"
                 keys, seconds = [nudge], 0.12
             seconds = max(0.08, min(0.5, seconds))
-            log.info("going back: button at (%.3f, %.3f), %s %.2f s", *at, "+".join(keys), seconds)
-            before = (keys, at)
+            log.info("going back: button %s (%.3f, %.3f), %s %.2f s", "about at" if unseen else "at", *at, "+".join(keys), seconds)
+            before = (keys, at, seconds)
             self._ready()
             self.inp.hold(keys, seconds)
         if self.trace:
@@ -676,7 +693,7 @@ class Game:
 
     # ---------------------------------------------------------------- camera
     def zoom_out(self) -> None:
-        """The same zoom from any start: all the way in, where the game stops, then out for a set time.
+        """The same zoom and tilt from any start: all the way in, where the game stops, then out for a set time.
         (All the way out the game no longer draws the names: live, 2026-12-31.)"""
         self._ready()
         self.inp.tap("i", self.cfg["zoom_in_s"])
@@ -684,6 +701,12 @@ class Game:
             self._ready()
             self.inp.tap("o", s)
             self.sleep(0.1)
+        # the same tilt from any start too: down to the game's own limit, then up again. (By how high the boards
+        # show it came out looking steeply down when it started in front of the button: live, 2026-12-31.)
+        self._ready()
+        self._drag(0, TILT_ALL)
+        self._drag(0, -self.cfg["tilt_up"])
+        self.tilted = 0.0
         self.sleep(0.2)
         self.nearer = 0
 
@@ -701,6 +724,23 @@ class Game:
             self.picture(f"zoom{k:02d}")
         self.zoom_out()
 
+    def tilt_test(self, steps: int = 8, each: int = 20, first: int = 220) -> None:
+        """From looking straight down, a picture after every step up, to choose ``tilt_up`` by."""
+        self.zoom_out()
+        if not self.at_button():
+            self.find_button()
+        self.square()
+        self.stand()
+        self.square()
+        self._drag(0, TILT_ALL)
+        self._drag(0, -first)
+        for k in range(steps + 1):
+            self.sleep(0.25)
+            lk = self._until(self._boards, 0.6) or self.look()
+            log.info("tilt %d up: boards %s slope %s, roll %s, words %s", first + k * each, lk.board_y, lk.slope, lk.roll, lk.button)
+            self.picture(f"tilt{first + k * each}")
+            self._drag(0, -each)
+
     def _boards(self, lk) -> bool:
         """Are the boards behind the stands readable? Their titles are small from here: enlarged if need be."""
         if lk.slope is None and lk.hud and lk.frame.img is not None:
@@ -711,13 +751,13 @@ class Game:
         return lk.board_y is not None
 
     def square(self) -> None:
-        """Centre the stands and look over the army when the boards are readable."""
+        """Centre the stands and face them squarely, when the boards are readable."""
         self._level()
         self.home = None
         if self._until(self._boards, 0.8) is None and not self._look_round(self._boards):
             self._drag(-11 * self.cfg["turn_pts"], 0)    # nowhere: as it was
             log.info("camera: no board is readable")
-        per, high = self.cfg["slope_per_pt"], False
+        per = self.cfg["slope_per_pt"]
         for _ in range(8):
             lk = self._until(self._boards, 0.8)
             if lk is None:
@@ -725,41 +765,16 @@ class Game:
             log.info("camera: the boards are at %s, %.3f, slope %s", lk.board and round(lk.board[0], 3), lk.board_y,
                      lk.slope and round(lk.slope, 3))
             at = lk.board[0] if lk.board else lk.board_side
-            if not high:                                 # the height first: from low down they all look level
-                high = True
-                self._set_height(lk)
-                continue
             if abs(at - 0.5) > 0.2 or lk.slope is None and abs(at - 0.5) > 0.15:       # far off: first into the middle
                 pts = (at - 0.5) * self.cfg["drag_per_x"]
             elif lk.slope is not None and abs(lk.slope) > self.cfg["slope_tol"]:       # then straight on
                 pts = -lk.slope / per
             else:
                 self.mid = at
-                self._set_height(lk)
                 break
             self._drag(max(-500, min(500, pts)), 0)
             self.sleep(0.15)
         self.squared = True
-
-    def _set_height(self, lk) -> None:
-        want, per = self.cfg["board_y"], self.cfg["y_per_pt"]
-        for _ in range(4):
-            off = lk.board_y - want
-            if abs(off) <= self.cfg["board_tol"]:
-                return
-            pts = max(-400, min(400, off / per))
-            self._drag(0, pts)
-            self.sleep(0.15)
-            now = self._until(self._boards, 0.8)
-            if now is None:
-                return
-            per = (lk.board_y - now.board_y) / pts
-            if per <= 0:
-                self._drag(0, -pts)
-                break
-            lk = now
-        if abs(want - lk.board_y) > self.cfg["board_far"]:
-            log.info("camera: the boards stay at %.3f", lk.board_y)
 
     def _look_round(self, test) -> bool:
         """Turn in steps, at most once round, until a look passes."""

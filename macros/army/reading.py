@@ -170,6 +170,8 @@ def not_wanted(odds: str, price: str) -> bool:
 
 def other_price(price: str) -> bool:
     """A price in thousands or billions: no wanted troop has one in any version (they cost millions or trillions)."""
+    if _amount(_bare(price)) in (3e9, 4e9, 9e9, 12e9):   # ("$3T" with its letter misread)
+        return False
     return bool(re.match(r"^\s?[\dSIOGZA][\dSIOGZA.,]*\s?[KB][\s\-]*$", _bare(price)))
 
 
@@ -333,8 +335,8 @@ def _rarity_in(text: str) -> bool:
 
 def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
     """Where any other troop's name could be, however badly it was read: for whose "Buy!" it is, a doubtful
-    name counts. (``columns`` leaves those out, since there they must not count as read.) As (x, y, clear):
-    ``clear`` when it reads like a name, and not like a badly read line of some label."""
+    name counts. (``columns`` leaves those out, since there they must not count as read.) As (x, y, clear, known):
+    ``clear`` when it reads like a name, and not like a badly read line of some label, ``known`` when it is one."""
     x0, y0, x1, y1 = LABEL_ZONE
     zone = [b for b in boxes if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 and b.y1 - b.y0 >= 0.0145 * H]
     of_a_label = [b for b in zone if _kind(b.text) == "price" or _ODDS.search(b.text) or _kind(b.text) == "rarity" or _rarity_in(b.text)]
@@ -344,7 +346,7 @@ def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
         if b in of_a_label or _NOT_A_LABEL.search(t) or _ROLL.match(t) or _BUY.match(t):
             continue
         if wanted_in(b, W, H):
-            out += [(x / W, b.cy / H, True) for x in _beside(b)]
+            out += [(x / W, b.cy / H, True, True) for x in _beside(b)]
             continue
         if b.x1 - b.x0 > NAME_W * W:                     # (after the wanted ones: three names can run into one line)
             continue
@@ -353,7 +355,7 @@ def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
             continue
         whole = left == t and b.y1 - b.y0 >= NAME_H * H and not re.search(r"\d", t)
         if whole or any(abs(o.cx - b.cx) < 0.045 * W and abs(o.cy - b.cy) < 0.09 * H for o in of_a_label):
-            out.append((b.cx / W, b.cy / H, whole))
+            out.append((b.cx / W, b.cy / H, whole, troops_in(t) > 0))
     return out
 
 
@@ -370,7 +372,7 @@ class Look:
     wanted: list = field(default_factory=list)       # [Name]: wanted troops in view
     sure: set = field(default_factory=set)           # indexes into it: read with their price, odds or rarity
     columns: list = field(default_factory=list)
-    rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
+    rivals: list = field(default_factory=list)       # (x, y, clear, known) of whatever could be another troop's name
     known: int = 0                  # troops named in all the lines of names, also three run into one line
     likely: list = field(default_factory=list)       # [Name]: by their price alone, the rest covered
     settled: list = field(default_factory=list)      # x of each stand of which it is certain who is on it, or that nobody wanted is

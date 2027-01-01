@@ -33,7 +33,7 @@ time it can save is between the names coming up and the next E.
 
 ## The camera
 
-At startup and after a pause it holds I until the game stops zooming in, then O in a fixed number of short steps (`zoom_out`), so the zoom is always the same. All the way out, the game no longer draws the names (live, 2026-12-31). `--zoom-test` only zooms, in steps, with a picture of each, to choose that time. It uses the boards to face the stands and look over the army.
+At startup and after a pause it holds I until the game stops zooming in, then O in a fixed number of short steps (`zoom_out`), so the zoom is always the same. All the way out, the game no longer draws the names (live, 2026-12-31). `--zoom-test` only zooms, in steps, with a picture of each, to choose that time. The tilt is always the same too: down to the game's own limit, then up by `tilt_up` (`--tilt-test` shows each step). It uses the boards to face the stands.
 If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.
 It tilts back before walking.
 
