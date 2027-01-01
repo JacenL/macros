@@ -1801,3 +1801,23 @@ def test_a_garbled_name_without_a_price_gets_a_look_from_higher_up(play):
     w.text = text
     b.game.switched = False
     assert [(x.variant, x.troop) for x in b.game.read_names()[0]] == [("Gold", "titan")] and b.game.tilted == 0
+
+
+def test_a_troop_met_on_the_way_to_a_guess_leaves_the_guess_to_do(play, monkeypatch):
+    """Live: bound for a $3T (a Titan) it came to the Medevac beside it, bought that, and then looked for the Medevac again."""
+    b, w = play([FILLER[:3]])(0)
+    titan = R.Name("titan", "", 0.54, 0.2, stand=0, guess=True)
+    medevac = R.Name("medevac", "", 0.45, 0.3, stand=-1)
+    b.left, tried = [titan, medevac], []
+
+    def buy(want):
+        tried.append(want.troop)
+        b.game.want = replace(want, troop="medevac", guess=False) if len(tried) == 1 else replace(want, guess=False)
+        b.game.confirmed, b.game.pressed = "message", True
+        return ""
+    monkeypatch.setattr(b.game, "buy", buy)
+    monkeypatch.setattr(b.game, "go_back", lambda: None)
+    b._buy(b.left[0])
+    assert [x.troop for x in b.left] == ["titan"]
+    b._buy(b.left[0])
+    assert tried == ["titan", "titan"] and b.left == []

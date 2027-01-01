@@ -171,7 +171,7 @@ class Bot(BaseBot):
             t0 = time.time()
             self.status.activity(f"Buying {name}")
             version = g.buy(w)
-            w = g.want or w                      # (guessed by its price, and its name showed on the way)
+            w = self._met(g.want or w)           # (guessed by its price, and its name showed on the way)
             sure = version is not None and g.confirmed == "message"
             if sure:
                 self._count(w, version, "its message")
@@ -213,6 +213,16 @@ class Bot(BaseBot):
         log.warning("could not buy %s", name)
         if self.failed_buys >= self.cfg["max_failed_buys"]:
             raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
+
+    def _met(self, w):
+        """On the way to a guess it may have come to another troop of this roll. That one is then the one being bought,
+        and the guess stays to do (live: a Medevac bought so struck a Titan off the list)."""
+        if self.left[0].guess and w.troop != self.left[0].troop:
+            i = next((i for i, o in enumerate(self.left) if i and o.troop == w.troop), None)
+            if i is not None:
+                self.left.insert(0, self.left.pop(i))
+                return self.left[0]
+        return w
 
     def _count(self, w, version: str, by: str):
         self.left.pop(0)
