@@ -397,7 +397,7 @@ class Game:
             return lk.known >= 3 or len(settled) >= 3
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
-            return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
+            return [c for c in lk.columns if c.y < 0.26 and not any(abs(c.x - x) < 0.05 for x in settled) and c.kinds & {"price", "odds", "rarity"}
                     and not c.kinds & {"facts", "other"} and not any(R.troops_in(n) for n in c.names)]
 
         def named(lk, x) -> bool:
@@ -662,7 +662,11 @@ class Game:
                 still, since = None, time.time()
                 continue
             if there(lk):
-                lk = self.look()                         # at rest, check ownership again
+                over = [w for w in lk.wanted if w.troop == want.troop and abs(w.x - lk.buy[0]) < 0.05]
+                if not over or len(lk.wanted) > 1 or time.time() - lk.t > FRESH_S:
+                    # (with its own name right over it: E at once. Live, it slid on for a step during this second look,
+                    # and the prompt was gone)
+                    lk = self.look()                     # at rest, check ownership again
                 if not there(lk):                        # a step too far: back the way it came
                     if not lk.buy and backs < 3:
                         backs += 1
@@ -803,7 +807,8 @@ class Game:
             self.inp.hold([key], seconds)
         else:
             log.info("it did not get to the stands' side in %.0f s: from here, then", self.cfg["stand_max_s"])
-        if not self.at_button():                         # (the prompt reaches a little further than this)
+        if not (self.seen and self.seen.roll and time.time() - self.seen.t < 0.3) and not self.at_button():
+            # (the prompt reaches a little further than this)
             self.go_back()
         if moved:
             self.home = None                             # (the button is somewhere else on the screen now)

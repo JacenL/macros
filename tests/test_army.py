@@ -1691,3 +1691,30 @@ def test_a_purchase_window_missed_in_one_look_is_not_closed(play, monkeypatch):
     with pytest.raises(G.Stuck):
         b.game._close_purchase(fr)
     assert set(clicks) == {"purchase window X"}
+
+
+@pytest.mark.parametrize("read, is_", [
+    ("$1.5B:Ployad", "$1.5B"), ("$1.5BPloyad", "$1.5B"), ("1.5B: Ployed", "1.5B: Ployed"), ("-$1.2\u0e3f", "$1.2B"), ("$1:5B.=", "$1.5B"),
+    (".$200B", "$200B"), ("$240M.", "$240M"), ("-Tin G\u043eM-", "-Tin GoM-"), ("Atlas Walker", "Atlas Walker"), ("$4.5Qa", "$4.5Qa"),
+    ("Your army earns $1.72Sp/day offline!", "Your army earns $1.72Sp/day offline!")])
+def test_lines_as_they_were_read_live_are_put_right(read, is_):
+    assert R.tidy(read) == is_
+
+
+def test_a_clean_price_of_another_troop_settles_it():
+    """Live: a Gold Railgun Tank, 1 in 570K and $240M, made the camera tilt each time: a Gold Medevac is 1 in 550K."""
+    assert R.not_wanted("o1in 570Ko", "$240M") and not R.not_wanted("-1 in 550K-", "$240M") and not R.not_wanted("-1 in 570K-", "$45M")
+
+
+def test_with_its_name_right_over_buy_it_does_not_look_twice(play):
+    run = play([["Titan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    seen, press, look = [], b.game._press, b.game.look
+
+    def counted(*a, **k):
+        seen.append("look")
+        return look(*a, **k)
+    b.game.look = counted
+    b.game._press = lambda lk, prompt: (seen.append((prompt, lk is b.game.seen)), press(lk, prompt))
+    run()
+    assert w.got == ["Titan"] and ("Buy!", True) in seen

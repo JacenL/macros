@@ -6,7 +6,7 @@ The misreadings allowed for here were all seen in the recording (docs/PLATOONER.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 from ..ocr import TextBox
@@ -26,7 +26,7 @@ _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^(?:\W*\w?\s?(?=[$§]))?[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
 _PRICE_AS_WORD = re.compile(r"^\W*(?:[A-Z]\s)?[$S5§][\dSIOGZAB.]{1,5}[KMBT]\W*$")       # "$15M" read "SISM", "$20T" read "O SZOT"
-_ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b|^\W*[1IlTJ]\s?[il1]n\s+[GSOB\d][GSOB\d.]*\s?[KMBT]?\W*$", re.I)
+_ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b|^\W*[1IlTJ]\s?[il1][nh]\s+[GSOB\d][GSOB\d.]*\s?[KMBT]?\W*$", re.I)
 # "1 in ..." and the price of the wanted troops, which say who it is when the name itself is covered (live, 2026-12-31),
 # and what a version multiplies them by (the same for every troop seen)
 _FACTS = {"medevac": (68.8e3, 15e6), "titan": (60e6, 3e12), "atlas": (51.1e6, 4e12)}
@@ -133,6 +133,19 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
     return out
 
 
+# letters of other alphabets that look the same (read live: "$1.2\u0e3f", "TinG\u043eM\u043e")
+_ALIKE = str.maketrans("\u043e\u041e\u041c\u0412\u0422\u041a\u0415\u0435\u0430\u0410\u0441\u0421\u0440\u0420\u041d\u0445\u0425\u0417\u0437\u0e3f",
+                       "oOMBTKEeaAcCpPHxX33B")
+_WHOLE_PRICE = re.compile(r"^\W{0,3}\w?\W{0,3}([$\u00a7]\s?\d[\d.,:]*\s?(?:Qa|Qi|S[xp]|[KMBT])?)\W*(?:P?l[aoe]y\w*)?\W*$")
+
+
+def tidy(text: str) -> str:
+    """A line with such letters put right, and a price without what ran into it ("$1.5B:Ployad", a board's title behind it)."""
+    text = text.translate(_ALIKE)
+    m = _WHOLE_PRICE.match(text)
+    return re.sub(r"(?<=\d)[:,](?=\d)", ".", m[1]) if m else text
+
+
 def _amount(text: str) -> float | None:
     """The number at the end of "- 1 in 60M -" or "$3T", misread digits allowed ("Tin GOM")."""
     m = re.search(r"([\dGSOIlZA][\dGSOIlZA.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
@@ -146,7 +159,7 @@ def _amount(text: str) -> float | None:
 
 
 def _facts(odds: str, price: str) -> tuple:
-    return (_amount(re.sub(r"^.*?[il1]n(?![a-z])", "", odds, count=1, flags=re.I)), _amount(_bare(price)))
+    return (_amount(re.sub(r"^.*?[il1][nh](?![a-z])", "", odds, count=1, flags=re.I)), _amount(_bare(price)))
 
 
 def _bare(price: str) -> str:
@@ -183,7 +196,8 @@ def not_wanted(odds: str, price: str) -> bool:
     o, p = _facts(odds, price)
     if p and p < 100:                                    # its letter was not read ("$4" of "$4T"): no whole price is that small
         return False
-    return bool(o and p) and not any(abs(o / (o1 * ox) - 1) < 0.05 or abs(p / (p1 * px) - 1) < 0.05
+    near = 0.012 if re.match(r"^[$]\d+(\.\d+)?[KMBT]$", price) else 0.05       # (a price read cleanly: odds of 570K are not 550K)
+    return bool(o and p) and not any(abs(o / (o1 * ox) - 1) < near or abs(p / (p1 * px) - 1) < 0.05
                                      for o1, p1 in _FACTS.values() for ox, px in _TIMES.values())
 
 
@@ -485,6 +499,7 @@ def event_window(boxes, W, H) -> tuple | None:
 
 def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
     lk = Look()
+    boxes = [b if (t := tidy(b.text)) == b.text else replace(b, text=t) for b in boxes]
     at = lambda b: (b.cx / W, b.cy / H)                                                       # noqa: E731
     for b in boxes:
         x, y = at(b)
