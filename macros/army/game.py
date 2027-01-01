@@ -360,7 +360,10 @@ class Game:
         part = fr.img[int(y0 * fr.H):int(y1 * fr.H), int(x0 * fr.W):int(x1 * fr.W)]
         ink = cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (35, 90, 150), (75, 255, 255))
         _n, _marks, boxes, _mid = cv2.connectedComponentsWithStats(ink)
-        digits = sum(0.018 * fr.H <= h <= 0.051 * fr.H for _x, _y, _w, h, _a in boxes[1:])
+        marks = [(y + h, h) for _x, y, _w, h, _a in boxes[1:] if 0.018 * fr.H <= h <= 0.051 * fr.H]
+        foot, tall = max(marks, key=lambda m: m[1], default=(0, 0))
+        # (only what stands in one line with the tallest and is about as tall: a soldier's green behind a "0" is no digit)
+        digits = sum(h >= 0.65 * tall and abs(y1 - foot) < 0.008 * fr.H for y1, h in marks)
         if digits < 3:
             return True if digits else None
         page = cv2.copyMakeBorder(255 - ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
@@ -950,7 +953,7 @@ class Game:
         out = 8 if self.past else 0                      # (behind the stands the boards are no way home: back out first)
         self.past = False
         before = blind = None                            # (the step before this look, and where the button was)
-        unseen = 0                                       # steps since it was last seen
+        unseen = hidden = 0                              # steps since it was last seen; and by the boards alone, in all
         beside, stops = False, 0                         # something stood in the way sideways: first all the way past it
         while time.time() < end:
             lk = self.look()
@@ -977,8 +980,8 @@ class Game:
                     before = None
                 else:
                     if time.time() - blind > 0.8:        # not seen for long: towards the boards, it is on the way
-                        self._towards_boards(lk)
-                        before = None
+                        self._towards_button(lk, hidden)
+                        before, hidden = None, hidden + 1
                     continue
             else:
                 blind, unseen, at = None, 0, lk.button
@@ -1017,16 +1020,27 @@ class Game:
             self.picture("lost")
         raise NeedRecovery("could not walk back to the Roll button")
 
-    def _towards_boards(self, lk) -> None:
-        """One step towards the boards behind the stands: the button is in front of them."""
-        if self._boards(lk):
-            at = lk.board[0] if lk.board else lk.board_side
-            if abs(at - 0.5) > 0.12:
+    def _towards_button(self, lk, n: int) -> None:
+        """The button is out of sight, for the ``n``th look: one step to where it must be, by the boards behind the stands. How high
+        they show says how far forward it is, and their middle how far to one side.
+
+        With the camera known to be straight it is not turned. (Live, 2027-01-01, three times in 62 rolls: turned to the boards from
+        beside a stand it looked along them, and "forward" led behind the stands.)"""
+        at = (lk.board[0] if lk.board else lk.board_side) if self._boards(lk) else None
+        keys = ["w"]
+        if at is not None and abs(at - 0.5) > 0.12:
+            if self.squared:
+                keys = ["d" if at > 0.5 else "a"]
+            else:
                 self._drag(max(-500, min(500, (at - 0.5) * self.cfg["drag_per_x"])), 0)
                 self.sleep(0.15)
-        log.info("the button is out of sight: on towards the boards (%s)", lk.board_y and round(lk.board_y, 3))
+        if self.squared and keys == ["w"] and (lk.board_y < self.cfg["near_boards_y"] if at is not None else n % 8 < 3):
+            keys = ["s"]                                 # level with the stands or further (nothing in view: most likely so, at first)
+        log.info("the button is out of sight, the boards at (%s, %s): %s", at and round(at, 2), lk.board_y and round(lk.board_y, 3), keys[0])
+        if self.trace:
+            self.picture(f"unseen{n}")
         self._ready()
-        self.inp.hold(["w"], 0.3)
+        self.inp.hold(keys, 0.3)
 
     # ---------------------------------------------------------------- camera
     def zoom_out(self) -> None:
@@ -1098,7 +1112,13 @@ class Game:
         for _ in range(8):
             lk = self._until(self._boards, 0.8)
             if lk is None:
-                break
+                self.sure = False
+                if not (pts := self._by_stands()):
+                    break
+                log.info("camera: troops hide all the boards; by the stands, %d", pts)
+                self._drag(pts, 0)
+                self.sleep(0.15)
+                continue
             log.info("camera: the boards are at %s, %.3f, slope %s", lk.board and round(lk.board[0], 3), lk.board_y,
                      lk.slope and round(lk.slope, 3))
             at = lk.board[0] if lk.board else lk.board_side
@@ -1134,9 +1154,13 @@ class Game:
             lk = self._until(lambda k: self._boards(k) and k.slope is not None, 0.0 if self.sure else 0.5)
             if lk is None:
                 return
-            self.sure = True
             if abs(lk.slope) <= 2 * self.cfg["slope_tol"]:
+                self.sure = True
                 return
+            again = self._until(lambda k: self._boards(k) and k.slope is not None, 0.3)
+            if again is None or abs(again.slope - lk.slope) > self.cfg["slope_tol"]:
+                return                                   # (one misread title must not turn it: the next roll looks again)
+            self.sure = True
             log.info("camera: turned (slope %.3f), straight again", lk.slope)
             self._drag(max(-500, min(500, -lk.slope / self.cfg["slope_per_pt"])), 0)
             self.home = None

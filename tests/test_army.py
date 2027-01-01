@@ -1960,4 +1960,42 @@ def test_a_lone_zero_is_no_cash_and_a_misread_amount_is(play):
     for text, size, none in (("0", 3.4, True), ("76.5Sx", 2.3, False), ("289Sx", 2.3, False), ("", 1, None)):
         img = np.zeros((1964, 3024, 3), np.uint8)
         cv2.putText(img, text, (200, 1890), cv2.FONT_HERSHEY_SIMPLEX, size, (60, 230, 120), 14)
+        if text == "0":                                  # (green soldiers behind it)
+            cv2.rectangle(img, (330, 1775), (360, 1835), (60, 230, 120), -1)
+            cv2.rectangle(img, (420, 1780), (440, 1830), (60, 230, 120), -1)
         assert G.Game.broke(types.SimpleNamespace(frame=Frame(img, 0.0))) is none, text
+
+
+def test_one_misread_title_does_not_turn_the_camera(play):
+    g, drags, slopes = play([FILLER[:3]])(0)[0].game, [], [0.10, 0.0, 0.0]
+    g._drag, g._boards = lambda dx, dy: drags.append(dx), lambda k: True
+    g.look = lambda *a: types.SimpleNamespace(slope=slopes.pop(0) if len(slopes) > 1 else slopes[0])
+    g._straighten()
+    assert not drags
+    slopes[:] = [0.10, 0.10, 0.0]
+    g._straighten()
+    assert len(drags) == 1 and drags[0] < 0
+
+
+def test_with_every_board_hidden_it_goes_by_the_stands(play):
+    g, drags, steps = play([FILLER[:3]])(0)[0].game, [], [100.0, 100.0, 0.0]
+    g._drag, g._by_stands, g._level = lambda dx, dy: drags.append(dx), lambda: steps.pop(0), lambda: None
+    first = []
+    g._until = lambda test, wait, each=None: first.append(1) or (object() if len(first) == 1 else None)
+    g.square()
+    assert drags == [100.0, 100.0] and g.squared and not g.sure
+
+
+def test_from_beside_a_stand_the_camera_is_not_turned_to_the_boards(play):
+    g, drags, held = play([FILLER[:3]])(0)[0].game, [], []
+    g._drag, g._ready = lambda dx, dy: drags.append(dx), lambda: None
+    g._boards = lambda k: k.board_y is not None
+    g.inp.hold = lambda keys, s: held.append(keys[0])
+    look = lambda x, y: types.SimpleNamespace(board=(x, y) if x else None, board_side=None, board_y=y)
+    g.squared = True
+    for lk, n in ((look(0.8, 0.25), 0), (look(0.2, 0.33), 0), (look(0.5, 0.25), 0), (look(0.5, 0.41), 0), (look(None, None), 0), (look(None, None), 4)):
+        g._towards_button(lk, n)
+    assert held == ["d", "a", "s", "w", "s", "w"] and not drags
+    g.squared = False                                    # (lost for good: then it may)
+    g._towards_button(look(0.8, 0.33), 0)
+    assert held[-1] == "w" and len(drags) == 1

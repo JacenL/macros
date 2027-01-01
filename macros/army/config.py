@@ -47,6 +47,7 @@ DEFAULTS: dict = {
     "stand_ok": [0.42, 0.45, 0.60, 0.64],     # away, and the names small, high up or not drawn (live: 15 of 20 rolls unread).
                                               # Anywhere in this box (x0, y0, x1, y1) all names were in view (live)
     "stand_max_s": 6.0,
+    "near_boards_y": 0.29,                    # LIVE: the boards this high up: level with the stands (from Roll 0.31 to 0.36)
     "passed_y": 0.60,                         # LIVE: with its words this low it is beside or behind (nearly all of 30 bumps were above 0.58)
     "button_w": 0.085,                        # LIVE: this far to one side of the button, it walks past it
     "x_per_s": 0.21,                          # LIVE: how fast it moves across the screen while walking sideways,
