@@ -3,6 +3,7 @@ import inspect
 import random
 import types
 
+import cv2
 import numpy as np
 import pytest
 
@@ -858,7 +859,7 @@ def test_no_key_goes_down_while_the_games_own_screen_is_hidden(play):
 # ----------------------------------------------------------------------- safety
 def test_the_allow_list():
     a = registry.MACROS["platooner"].allow
-    assert a.keys == {"w", "a", "s", "d", "i", "o"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X", "No to Skip troop?"}
+    assert a.keys == {"w", "a", "s", "d", "i", "o"} and a.prompts == {"Roll!", "Buy!"} and a.clicks == {"purchase window X", "No to Skip troop?", "event window X"}
     assert not a.scroll and not a.masked
 
 
@@ -1384,3 +1385,54 @@ def test_a_wanted_name_run_into_the_next_does_not_settle_its_stand():
                  box("oTin 46.6Mo", 0.48, 0.259), box("$2T", 0.49, 0.285)])
     assert [n.troop for n in lk.likely] == ["atlas"] and not any(abs(x - 0.41) < 0.06 for x in lk.settled)
     assert R.one_troop("Gold Orbital Mech") and R.one_troop("Seraph.") and not R.one_troop("Atlas Walorbital Mech")
+
+
+EVENT = [("Christmas Event", 0.461, 0.313), ("EARN THIS UNIT", 0.363, 0.657), ("32/ 100 wins", 0.365, 0.705),
+         ("Defeat Rimebell in Zone 14", 0.593, 0.523), ("PLAY", 0.593, 0.696)]
+
+
+def test_the_event_window_is_known_by_all_its_parts():
+    event = lambda said: R.read([box(*t, h=0.03) for t in said]).event                                         # noqa: E731
+    assert event(EVENT)[1] == pytest.approx(0.313)
+    for gone in ("Christmas Event", "PLAY"):
+        assert event([t for t in EVENT if t[0] != gone]) is None
+    assert event(EVENT + [("49 Robux", 0.5, 0.6)]) is None and event(EVENT + [("Buy", 0.5, 0.6)]) is None
+
+
+@pytest.mark.parametrize("closes", [True, False])
+def test_the_event_window_is_closed_with_its_x(play, closes):
+    """Live: it opened by itself and the macro stopped."""
+    run = play([["Titan", "Tesla Tank", "Seraph"]])
+    b, w = run(0)
+    clicks, real = [], w.text
+    w.text = lambda: [box(*t, h=0.03) for t in EVENT] if not (clicks and closes) else real()
+    G.event_x, keep = (lambda fr, x, y: (0.708, 0.317)), G.event_x
+    b.inp.to_points = lambda x, y, W, H: (x * 1512, y * 982)
+    b.inp.click = lambda x, y, what="", **k: clicks.append(what)
+    try:
+        run(30)
+    finally:
+        G.event_x = keep
+    assert set(clicks) == {"event window X"} and len(clicks) == (1 if closes else 3)
+    assert w.got == (["Titan"] if closes else []) and (closes or b.ctl.stopped.is_set())
+
+
+def test_the_event_windows_x_is_found_by_its_looks():
+    img = np.full((1964, 3024, 3), 60, np.uint8)
+    img[560:690, 1000:2230] = (40, 35, 130)                                                                     # the title bar
+    assert G.event_x(types.SimpleNamespace(img=img, W=3024, H=1964), 0.6, 0.317) is None
+    img[566:690, 2080:2204] = (142, 77, 200)
+    for sign in ("R$", "S", "+"):                                                                               # (never anything but an X)
+        other = img.copy()
+        cv2.putText(other, sign, (2100, 660), cv2.FONT_HERSHEY_SIMPLEX, 2.4 if len(sign) < 2 else 1.6, (255, 255, 255), 14)
+        assert G.event_x(types.SimpleNamespace(img=other, W=3024, H=1964), 0.6, 0.317) is None
+    cv2.putText(img, "X", (2105, 665), cv2.FONT_HERSHEY_SIMPLEX, 3, (255, 255, 255), 14)
+    assert G.event_x(types.SimpleNamespace(img=img, W=3024, H=1964), 0.6, 0.317) == pytest.approx((0.708, 0.32), abs=0.01)
+
+
+def test_windows_that_keep_coming_back_stop_it(play):
+    b, _w = play([["Titan", "Tesla Tank", "Seraph"]])(0)
+    for _ in range(5):
+        b.game._not_again()
+    with pytest.raises(G.Stuck):
+        b.game._not_again()

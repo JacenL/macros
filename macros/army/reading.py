@@ -395,6 +395,7 @@ class Look:
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
     told: float | None = None       # height of the "You rolled a ...!" message, which covers a tall troop's name
     skip_no: tuple | None = None    # (x, y) of "No" in the game's "Skip troop?" window
+    event: tuple | None = None      # (right end, height) of the title of the game's event window
     hud: bool = False               # the game's own screen shows
     marks: int = 0                  # how many of its own words are where they belong
     alert: str = ""                 # a kick, a warning, an "are you there"
@@ -441,6 +442,20 @@ def skip_window(said) -> tuple | None:
     rolls = [(x, y) for t, x, y in said if re.fullmatch(r"\W*roll\W*", t) and y > asks[0]]
     return next(((x, y) for t, x, y in said if re.fullmatch(r"\W*no\W*", t) and y > asks[0]
                  and any(0.08 < x - rx < 0.30 and abs(y - ry) < 0.03 for rx, ry in rolls)), None)
+
+
+def event_window(boxes, W, H) -> tuple | None:
+    """The game's own "Christmas Event" window, which opens by itself when an event starts: (right end, height) of its
+    title. Only with its PLAY button and the unit to earn, and nothing of Robux anywhere near."""
+    said = [(b.text.strip().lower(), b) for b in boxes if 0.28 < b.cx / W < 0.75 and 0.20 < b.cy / H < 0.80]
+    if any(re.search(r"robux|r\$|purchase|\bbuy\b", t) for t, _b in said):
+        return None
+    title = next((b for t, b in said if re.search(r"\bevent\W*$", t) and b.cy / H < 0.45 and b.y1 - b.y0 > 0.025 * H), None)
+    if title is None or not any(re.fullmatch(r"\W*play\W*", t) and b.cy > title.cy for t, b in said):
+        return None
+    if not any(re.search(r"earn this|\d+ ?/ ?100 ?wins|guaranteed at", t) for t, _b in said):
+        return None
+    return title.x1 / W, title.cy / H
 
 
 def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
@@ -490,6 +505,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                    for p, (x0, y0, x1, y1) in _HUD)
     lk.hud = lk.marks >= 2
     lk.told = next((at(b)[1] for b in boxes if re.search(r"\byou roll", b.text, re.I) and at(b)[1] < 0.35), None)
+    lk.event = event_window(boxes, W, H)
     lk.skip_no = skip_window([(b.text.strip().lower(), *at(b)) for b in boxes])
     spent = next((at(b) for b in boxes if re.search(r"^\W*t\S?p\s?sp", b.text.strip(), re.I)), None)
     ends = [b for b in boxes if re.search(r"pl[ao]y.d\W*$", b.text.strip(), re.I)]

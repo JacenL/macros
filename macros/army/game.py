@@ -36,6 +36,36 @@ def in_front() -> bool:
     return roblox.frontmost_is_roblox() and roblox.on_top() and not roblox.blocking_dialog()
 
 
+def x_shaped(white) -> bool:
+    """The white in the middle of a button is an X: both diagonals, and nothing halfway along its four sides."""
+    m = white[int(0.1 * white.shape[0]):int(0.9 * white.shape[0]), int(0.1 * white.shape[1]):int(0.9 * white.shape[1])]
+    c = max(cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0], key=cv2.contourArea, default=None)
+    if c is None:
+        return False
+    x, y, w, h = cv2.boundingRect(c)
+    m = cv2.resize(m[y:y + h, x:x + w], (40, 40), interpolation=cv2.INTER_AREA) > 127
+    at = lambda u, v: m[int(v * 40) - 2:int(v * 40) + 3, int(u * 40) - 2:int(u * 40) + 3].mean()                 # noqa: E731
+    return (all(at(u, v) > 0.5 for d in (0.2, 0.35, 0.5, 0.65, 0.8) for u, v in ((d, d), (d, 1 - d)))
+            and all(at(u, v) < 0.3 for u, v in ((0.5, 0.1), (0.5, 0.9), (0.1, 0.5), (0.9, 0.5))))
+
+
+def event_x(fr, x1: float, y: float) -> tuple | None:
+    """The pink X button at the right end of the event window's title bar, by its colour, size and white X."""
+    if fr.img is None:
+        return None
+    ax, ay, bx, by = int(x1 * fr.W), int((y - 0.045) * fr.H), int(0.785 * fr.W), int((y + 0.045) * fr.H)
+    hsv = cv2.cvtColor(fr.img[ay:by, ax:bx, :3], cv2.COLOR_BGR2HSV)
+    pink = cv2.inRange(hsv, (155, 110, 120), (174, 255, 255))
+    found = []
+    for c in cv2.findContours(pink, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        x, y0, w, h = cv2.boundingRect(c)
+        if 0.025 * fr.W < w < 0.055 * fr.W and 0.7 < w / h < 1.4:
+            white = cv2.inRange(hsv[y0:y0 + h, x:x + w], (0, 0, 220), (179, 60, 255))
+            if 0.05 < white.mean() / 255 < 0.5 and x_shaped(white):
+                found.append(((ax + x + w / 2) / fr.W, (ay + y0 + h / 2) / fr.H))
+    return found[0] if len(found) == 1 else None
+
+
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
@@ -52,6 +82,7 @@ class Game:
         self.cfg, self.inp, self.ctl, self.tally, self.debug_dir = cfg, inp, ctl, tally, debug_dir
         self.last_input_time = time.time()
         self.windows = 0                 # purchase windows closed in this run
+        self.answered: list[float] = []  # when the game's own windows (skip, event) were clicked away
         self.squared = False             # the camera looks straight at the stands
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.want = None                 # what the last walk was for: a guess gets its name on the way
@@ -145,6 +176,8 @@ class Game:
             raise NeedRecovery("a purchase window was open (closed with its X)")
         if lk.skip_no:
             return self._check(self._not_skipped(lk))
+        if lk.event:
+            return self._check(self._close_event(lk))
         if lk.alert:
             # said once more a second later, or it was a passing misreading
             self.inp.release_all()
@@ -169,6 +202,7 @@ class Game:
 
     def _not_skipped(self, lk) -> R.Look:
         """The game asks whether to roll past a rare troop: No, and the names are read again."""
+        self._not_again()
         self.inp.release_all()
         for _ in range(3):
             self._no_dialog()
@@ -181,6 +215,34 @@ class Game:
             if not lk.skip_no or dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
                 return lk                                # (_check deals with a purchase window first)
         raise Stuck('the game\'s "Skip troop?" window doesn\'t close')
+
+    def _not_again(self) -> None:
+        """Windows that keep coming back, one behind the other, are for a person."""
+        now = time.time()
+        self.answered = [t for t in self.answered if now - t < 60.0] + [now]
+        if len(self.answered) > 5:
+            raise Stuck("the game's own windows keep opening")
+
+    def _close_event(self, lk) -> R.Look:
+        """The game's event window opened over everything: its X, never its PLAY."""
+        self._not_again()
+        self.inp.release_all()
+        for _ in range(3):
+            self._no_dialog()
+            lk = self.look(safe=False)                   # (as it is now, right before the click)
+            if not lk.event or dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
+                return lk
+            at = event_x(lk.frame, *lk.event)
+            if at is None:
+                break
+            log.info("the game's event window: closing it with its X at (%.3f, %.3f)", *at)
+            x, y = self.inp.to_points(at[0] * lk.frame.W, at[1] * lk.frame.H, lk.frame.W, lk.frame.H)
+            self.inp.click(x, y, what="event window X")
+            self.sleep(0.8)
+            lk = self.look(safe=False)
+            if not lk.event or dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
+                return lk                                # (_check deals with a purchase window first)
+        raise Stuck("the game's event window is open and couldn't be closed. Close it with its X, then press Start")
 
     def _close_purchase(self, fr: Frame) -> None:
         """The only thing ever done with a purchase window: its X."""
@@ -365,7 +427,7 @@ class Game:
             elif now - first >= self.cfg["names_wait_s"] + (1.0 if maybe else 0.0):      # (a wanted name just seen: confirm it)
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
                 # (not when three whole labels show, one of them a troop it doesn't know: nothing is hidden then)
-                hidden = any(not named(near, c.x) for c in covered(lk)) or not all_known(lk) and len(up) < 3
+                hidden = any(not named(near, c.x) for c in covered(lk)) or near.unclear or not all_known(lk) and len(up) < 3
                 if not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = 1
