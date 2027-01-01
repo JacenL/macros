@@ -1,4 +1,4 @@
-# dmgbuild settings for the Sandwicher installer -- used by packaging/build.sh
+# dmgbuild settings for the Macros installer -- used by packaging/build.sh
 import os
 
 defines = globals().get("defines", {})     # given by dmgbuild (-D key=value)

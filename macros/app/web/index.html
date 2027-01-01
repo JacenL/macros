@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macros</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-theme="ocean" data-macro="sandwicher" data-phase="idle">
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div id="art"></div>
+    <div class="macros" role="radiogroup" aria-label="Macro"><div class="tab-slab" id="slab"></div><div id="macros"></div></div>
+    <nav class="nav">
+      <button data-page="dashboard" class="active"><svg viewBox="0 0 20 20"><path d="M3 11.500a7 7 0 1 1 14 0"/><path d="M10 11.500 13 8"/><path d="M5 15.500h10"/></svg>Now</button>
+      <button data-page="activity"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h8"/></svg>Activity <b id="act-badge"></b></button>
+      <button data-page="settings"><svg viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>Settings <b id="set-badge"></b></button>
+      <button data-page="guide"><svg viewBox="0 0 20 20"><path d="M10 5.500C8.500 4.300 6 4 3.500 4v11c2.500 0 5 .3 6.500 1.500 1.500-1.200 4-1.500 6.500-1.500V4C14 4 11.500 4.300 10 5.500zM10 5.500v11"/></svg>Guide</button>
+    </nav>
+    <b id="sample" hidden>Sample numbers, not a real run</b>
+  </aside>
+
+  <main class="main">
+    <!-- what is happening, and the controls. The same on every page. -->
+    <header class="top" id="hero">
+      <div class="say"><h1 id="hero-title"></h1><p class="sub" id="hero-sub"></p></div>
+      <div class="go" id="go">
+        <button class="key" id="stop-btn" data-action="stop" hidden><svg viewBox="0 0 12 12"><rect x="1.500" y="1.500" width="9" height="9" rx="2"/></svg><span>Stop</span><kbd data-hk="stop"></kbd></button>
+        <button class="key main" id="big-btn"><span class="drain" id="drain"></span><svg viewBox="0 0 12 12"><path id="big-i" d=""/></svg><span id="big-t">Start</span><kbd data-hk="toggle"></kbd></button>
+      </div>
+    </header>
+
+    <div class="pages">
+      <section class="page active" id="page-dashboard">
+        <div id="notices"></div>
+        <div class="figs" id="figs"></div>
+        <div data-for="sandwicher"><div class="head"><h2>Machines</h2><p id="below"></p></div><div id="board"></div></div>
+        <div data-for="platooner" id="roll-sec"><div class="head"><h2>Last roll</h2><p id="roll-note"></p></div><div id="stands"></div></div>
+        <div class="two">
+          <div data-for="sandwicher"><div class="head"><h2>Next to finish</h2></div><div id="next"></div></div>
+          <div data-for="platooner"><div class="head"><h2>Bought</h2></div><div id="troops"></div></div>
+          <div><div class="head"><h2>Lately</h2><a data-goto="activity" href="#">Show all</a></div><div id="dash-tl"></div></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-activity">
+        <div class="bar"><div class="keys" id="tabs"><button class="key active" data-tab="timeline">Events</button><button class="key" data-tab="log">Log</button></div></div>
+        <div id="tab-timeline"><div id="full-tl"></div></div>
+        <div id="tab-log" hidden>
+          <div class="bar">
+            <input class="input" id="log-q" placeholder="Search" style="width:200px" aria-label="Search the log">
+            <div class="keys" id="log-lvl"><button class="key active" data-l="all">All</button><button class="key" data-l="important">Without details</button><button class="key" data-l="problems">Problems</button></div>
+            <span class="grow"></span>
+            <button class="key" data-action="copy-log">Copy</button>
+            <button class="key" data-action="open-log">Open the file</button>
+            <button class="key" data-action="clear-log">Clear</button>
+          </div>
+          <div class="logbox" id="logbox"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="set">
+          <section><h2>Theme</h2><div><div id="themes" role="radiogroup" aria-label="Theme"></div><p id="theme-tip"></p>
+            <div class="opt"><div><b>Light or dark</b></div><div class="keys" id="look"><button class="key" data-look="auto">Like the Mac</button><button class="key" data-look="light">Light</button><button class="key" data-look="dark">Dark</button></div></div></div></section>
+
+          <section><h2>Keys</h2><div>
+            <div class="opt"><div><b>Start, pause and resume</b><p>Works inside Roblox too.</p><p class="err" id="hk-err-toggle"></p></div><button class="key hk" data-hk-rec="toggle"></button></div>
+            <div class="opt"><div><b>Stop</b><p class="err" id="hk-err-stop"></p></div><button class="key hk" data-hk-rec="stop"></button></div>
+            <div class="opt"><div><b>Pause when I touch the mouse or keyboard</b></div><button class="switch" data-set="auto_pause" aria-label="Pause when I touch the mouse or keyboard"></button></div>
+            <div class="opt"><div><b>Countdown before it takes over</b></div><div class="range"><input type="range" min="0" max="10" step="1" id="cd-range" aria-label="Countdown"><span class="num" id="cd-val"></span></div></div>
+          </div></section>
+
+          <section><h2 data-macro-game></h2><div>
+            <div class="opt"><div><b>Private server link</b>
+              <p data-for="sandwicher">Where Sandwicher goes back to after a disconnect. Without one it joins a public server.</p>
+              <p data-for="platooner">Platooner opens it if Roblox is closed when you press Start.</p>
+              <p>In Roblox: your private server, Share, copy link.</p></div>
+              <div class="wide"><input class="input" id="server-link" data-link placeholder="https://www.roblox.com/share?code=…" spellcheck="false" aria-label="Private server link"><button class="key" data-save-link="server-link">Save</button><button class="key" data-action="join">Join</button></div></div>
+            <div class="opt" data-for="sandwicher"><div><b>Collect money when I have less than</b><p>Collecting takes a few seconds each trip.</p></div>
+              <div class="wide"><div class="keys" id="collect-seg"><button class="key" data-v="0">Never</button><button class="key" data-v="1e12">$1T</button><button class="key" data-v="1e15">$1Qa</button><button class="key" data-v="1e18">$1Qi</button><button class="key" data-v="1e300">Always collect</button></div></div></div>
+          </div></section>
+
+          <section><h2>In the game</h2><div>
+            <div class="opt"><div><b>Show the small panel over Roblox</b><p>It has the status and the Pause and Stop keys. Drag it by its top edge.</p></div><button class="switch" data-set="overlay.enabled" aria-label="Show the small panel over Roblox"></button></div>
+            <div class="opt"><div><b>Lost the panel?</b></div><button class="key" data-action="overlay-reset">Put it back</button></div>
+          </div></section>
+
+          <section><h2>Alerts</h2><div>
+            <div class="opt"><div><b>Notifications</b><p>When it stops by itself, needs you, or closes a purchase window.</p></div><button class="switch" data-set="notifications" aria-label="Notifications"></button></div>
+            <div class="opt"><div><b>Sounds</b><p>On start, pause and stop.</p></div><button class="switch" data-set="sounds" aria-label="Sounds"></button></div>
+          </div></section>
+
+          <section><h2>If it breaks</h2><div>
+            <div class="opt"><div><b>Start again after a crash</b><p>At most 3 times in half an hour.</p></div><button class="switch" data-set="auto_restart" aria-label="Start again after a crash"></button></div>
+            <div class="opt" data-for="sandwicher"><div><b>Ask Claude when Sandwicher is stuck</b><p>After 3 failed tries, Claude gets one picture of the game and picks a move from a short list. It uses your Anthropic key and stops at $1 a day.</p><p id="key-state"></p></div><button class="switch" data-set="rescue.enabled" aria-label="Ask Claude when Sandwicher is stuck"></button>
+              <div class="wide"><input class="input" type="password" id="api-key" placeholder="sk-ant-…" spellcheck="false" autocomplete="off" aria-label="Anthropic API key"><button class="key" data-action="save-key">Save key</button><button class="key" data-action="clear-key" id="clear-key">Remove</button></div></div>
+          </div></section>
+
+          <section><h2>Permissions</h2><div id="perm-checks"></div></section>
+
+          <section><h2>Tests</h2><div data-for="sandwicher">
+            <div class="opt"><div><b>Test run</b><p>Delivers one of each food, then stops.</p></div><button class="key" data-action="test-once">Run it</button></div>
+            <div class="opt"><div><b>Lever test</b><p>30 pulls, reading each food and buying nothing.</p></div><button class="key" data-action="test-dry">Run it</button></div>
+          </div><div data-for="platooner">
+            <div class="opt"><div><b>Test run</b><p>One roll. It buys what it wants, then stops.</p></div><button class="key" data-action="test-once">Run it</button></div>
+            <div class="opt"><div><b>Just watch</b><p>It presses nothing. You roll, and it says what it would buy.</p></div><button class="key" data-action="test-dry">Run it</button></div>
+          </div></section>
+
+          <section><h2>Data</h2><div>
+            <div class="opt"><div><b>Folder</b><p id="data-dir"></p></div><button class="key" data-action="open-data">Show in Finder</button></div>
+            <div class="opt"><div><b>Write more to the log</b></div><button class="switch" data-set="verbose" aria-label="Write more to the log"></button></div>
+            <div class="opt" id="mem-opt" hidden><div><b>Memory</b><p>Above 1.5 GB the macro stops and starts fresh.</p></div><span class="num muted" id="mem-line"></span></div>
+            <div class="opt" data-for="sandwicher"><div><b>Learned walks and camera</b><p>Forget them if it keeps going to the wrong machine. It learns them again while it plays.</p></div><button class="key" data-action="reset-routes">Forget</button></div>
+            <div class="opt" data-for="sandwicher"><div><b>Machine timers</b><p>It reads them all again at the next start.</p></div><button class="key" data-action="reset-timers">Forget</button></div>
+          </div></section>
+        </div>
+      </section>
+
+      <section class="page guide" id="page-guide">
+        <nav class="toc" id="toc"></nav>
+        <article class="text">
+          <section id="g-start" data-title="Starting">
+            <h2>Starting</h2>
+            <ol>
+              <li>Pick a macro at the top left. Only one runs at a time.</li>
+              <li>Join its game in Roblox and stand on your own plot. A private server is best.</li>
+              <li>Press Start here, or <kbd data-hk="toggle"></kbd> from anywhere. You get a few seconds to let go of the mouse, then Roblox comes to the front.</li>
+            </ol>
+            <p data-for="sandwicher">The first time, try <a href="#" data-goto="settings">a test run</a>. It delivers one of each food and stops.</p>
+            <h3>Your Mac</h3>
+            <p>Macros needs Apple silicon and macOS 15 or later. Sandwicher was measured on a 14-inch MacBook Pro, and works best on a screen of that shape.</p>
+            <h3>Roblox</h3>
+            <p>Set Camera Mode to Classic in the Roblox settings, and pick a fixed graphics quality. The macro does the rest: full screen, zoom and camera angle.</p>
+            <p>Leave the Mac plugged in and unlocked. It stays awake while a macro runs, but nothing can read a locked screen. Do Not Disturb keeps banners off the game.</p>
+          </section>
+
+          <section id="g-controls" data-title="Pausing and stopping">
+            <h2>Pausing and stopping</h2>
+            <p>Move the mouse or press any key and it pauses. That's the quickest way to take over. <kbd data-hk="toggle"></kbd> pauses too, and resumes after the same countdown.</p>
+            <p><kbd data-hk="stop"></kbd> stops it. It lets go of every key and saves what it knows.</p>
+            <p>If you need the mouse on a second screen, turn off "Pause when I touch the mouse or keyboard" in Settings, and pause with the keys.</p>
+            <h3>In this window</h3>
+            <p>⌘R starts and pauses, ⌘. stops. ⌘1 to ⌘3 change the page, ⌥⌘1 and ⌥⌘2 the macro. Closing the window with ⌘W leaves the macro running.</p>
+          </section>
+
+          <section id="g-panel" data-title="The panel in the game">
+            <h2>The panel in the game</h2>
+            <p>While a macro runs, a small panel sits at the right edge of Roblox. It covers the paid buttons, which the macro never clicks. The macro can't see the panel either.</p>
+            <p>Drag it by the top edge. The minus shrinks it to one line.</p>
+            <p data-for="sandwicher">Each square is a machine with its time left, in the same order as on the Now page. The one it's walking to is outlined.</p>
+          </section>
+
+          <section id="g-play" data-title="How it plays" data-for="sandwicher">
+            <h2>How Sandwicher plays</h2>
+            <p>It keeps 15 machines full: Toaster Strudel in 5 toasters, Raspberry in 5 pans, Kiwi on 5 cutting boards upstairs.</p>
+            <p>First it goes home, sets the camera and reads every machine's timer. Any machine that has food but was never started gets started.</p>
+            <p>When a machine is empty it pulls the lever until the right food comes up, buys it, walks it over, checks that the machine takes that food, and clicks the lever, knob or knife that pulses green.</p>
+            <p>When all 15 are cooking, it buys the food for the machine that finishes first and waits beside the lever.</p>
+            <h3>Walks</h3>
+            <p>In quiet moments it learns the walk to each machine by trying it. Until it knows one, it looks for the machine's green glow, which is slower. If a walk ends at the wrong machine twice in a row, it forgets it and learns it again.</p>
+            <h3>Throwing food away</h3>
+            <p>It does this only when another machine is about to finish and the food's own machines finish much later.</p>
+            <h3>Money</h3>
+            <p>It steps on the Collect pad only when you have less than the amount in Settings.</p>
+          </section>
+
+          <section id="g-play-p" data-title="How it plays" data-for="platooner">
+            <h2>How Platooner plays</h2>
+            <p>Stand at the Roll button in <i>Build an Army!</i> and press Start. It buys Medevac, Titan and Atlas Walker in any version, such as Gold or Frozen, and leaves everything else.</p>
+            <p>It presses E on Roll!, waits for the three troops and reads the names over them. If none of the three is wanted, it rolls again straight away.</p>
+            <p>If one is, it walks to that stand, checks that the name is right over the Buy! prompt, presses E and waits for the game to say it was bought. Then it walks back.</p>
+            <h3>Camera and zoom</h3>
+            <p>It faces the three stands and sets the zoom and height itself, from any starting angle. It checks the angle again after every roll. If a tall troop's name is hidden behind the game's buttons, it tilts the camera for a moment to look.</p>
+            <h3>Money</h3>
+            <p>It doesn't look at prices. If three purchases in a row don't go through, it stops and tells you. At $0 it stops, because the game then offers the troop for Robux.</p>
+          </section>
+
+          <section id="g-safe" data-title="What it won't do">
+            <h2>What it won't do</h2>
+            <p>It won't spend Robux. Each macro has a short list of keys, prompts and buttons it may use, and everything else is blocked. Paid buttons aren't on any list.</p>
+            <p data-for="sandwicher">Sandwicher presses E on three prompts: Pull Lever, Buy Food (the right food, with empty hands) and Insert (at a machine that takes it).</p>
+            <p data-for="platooner">Platooner presses E on two prompts: Roll! and Buy! (only with a wanted troop's name over it). Rebirth, Auto Roll, Clear Army and the shop aren't on its list.</p>
+            <p>If a purchase window opens anyway, it clicks the X. If it can't find the X, it stops and tells you.</p>
+            <p>It never presses Return, Space, Escape or a modifier key, and it only types and clicks while Roblox is in front.</p>
+          </section>
+
+          <section id="g-wrong" data-title="When something goes wrong">
+            <h2>When something goes wrong</h2>
+            <dl>
+              <dt data-for="sandwicher">Roblox disconnects or closes</dt><dd data-for="sandwicher">Sandwicher clicks Reconnect, then rejoins your private server. After 3 failed tries it joins a public one and tells you.</dd>
+              <dt data-for="platooner">Roblox disconnects, or asks if you're there</dt><dd data-for="platooner">Platooner stops and tells you. It doesn't answer for you.</dd>
+              <dt data-for="platooner">It can't find the Roll button</dt><dd data-for="platooner">It turns once round to look for it, then stops. Walk back to the button and press Start.</dd>
+              <dt>A macOS dialog covers the game</dt><dd>Only you can answer it. For screen recording, choose Allow. The macro waits and carries on afterwards, and clicking the dialog doesn't pause it.</dd>
+              <dt>It stopped on its own</dt><dd>Something kept failing, so it gave up. Activity says what. Fix what you see in Roblox and press Start.</dd>
+              <dt>It keeps pausing</dt><dd>Something is moving the mouse or pressing keys: a bumped trackpad, a wireless mouse, another app.</dd>
+              <dt>A permission is on but shows as missing</dt><dd>Quit Macros and open it again. If that doesn't help, switch it off and on in System Settings. An update can make macOS ask again.</dd>
+              <dt>The keys do nothing</dt><dd>They need Input Monitoring. Another app may also be using the same combination.</dd>
+              <dt data-for="sandwicher">Machines stay "not read"</dt><dd data-for="sandwicher">Check that Camera Mode is Classic and nothing covers the game.</dd>
+              <dt data-for="sandwicher">It walks to the wrong machine</dt><dd data-for="sandwicher">It usually sorts itself out. If not, forget the learned walks in Settings.</dd>
+              <dt>macOS won't open Macros</dt><dd>It isn't from the App Store. Go to System Settings, Privacy &amp; Security, scroll down and click Open Anyway. You do this once.</dd>
+            </dl>
+            <p data-for="sandwicher">If you turned on Claude help, it steps in after 3 failed tries. It can press home, turn, step, close a purchase window, reconnect, rejoin, wait, or stop and call you.</p>
+          </section>
+
+          <section id="g-privacy" data-title="Permissions and privacy">
+            <h2>Permissions and privacy</h2>
+            <dl>
+              <dt>Screen Recording</dt><dd>To see the game.</dd>
+              <dt>Accessibility</dt><dd>To press keys and click in Roblox.</dd>
+              <dt>Input Monitoring</dt><dd>To notice when you touch the mouse, and for the keys that work everywhere.</dd>
+            </dl>
+            <p>What it sees stays in memory. It keeps the last 40 pictures of the game for troubleshooting, and never one with another app in front. Nothing leaves your Mac, unless you turn on Claude help.</p>
+            <p>Your data is in <span id="g-data-dir"></span></p>
+          </section>
+
+          <section id="g-about" data-title="About">
+            <h2>About</h2>
+            <p>Macros <span id="g-version"></span> is made by a fan, not by Roblox or the games' makers. It looks at the screen and presses keys, and changes nothing in Roblox itself. Macros can be against a game's rules, so using it is at your own risk.</p>
+            <p><a href="#" data-action="setup">Open the setup again</a></p>
+          </section>
+        </article>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- setup -->
+<div class="sheet" id="setup">
+  <div class="scrim"></div>
+  <div class="box">
+    <div class="step active" data-step="0">
+      <h2>macOS needs your OK first</h2>
+      <p>Press Allow, then switch Macros on in the window that opens.</p>
+      <div id="setup-perms"></div>
+      <p id="relaunch-note" hidden style="margin-top:12px">Switched it on, but it still says Allow? <a href="#" data-action="relaunch">Relaunch Macros</a>. macOS only tells apps when they start.</p>
+    </div>
+    <div class="step" data-step="1">
+      <h2>Now Roblox</h2>
+      <p data-for="sandwicher">Join <i>My Giant Sandwich</i> and stand on your own plot. In the Roblox settings, Camera Mode should be Classic.</p>
+      <p data-for="platooner">Join <i>Build an Army!</i> and stand at the Roll button, facing the three stands.</p>
+      <div id="setup-roblox"></div>
+      <div class="opt" style="margin-top:14px"><div><b>Private server link</b><p>So it can get back in after a disconnect. You can skip this.</p></div>
+        <div class="wide"><input class="input" id="setup-link" data-link placeholder="https://www.roblox.com/share?code=…" spellcheck="false" aria-label="Private server link"></div></div>
+    </div>
+    <div class="step" data-step="2">
+      <h2>Two keys to know</h2>
+      <div class="need"><b>Start, pause and resume</b><p>You get a few seconds to let go of the mouse.</p><kbd data-hk="toggle" style="font-size:20px"></kbd></div>
+      <div class="need"><b>Stop</b><p>It lets go of every key.</p><kbd data-hk="stop" style="font-size:20px"></kbd></div>
+      <p style="margin-top:12px">They work inside Roblox. Touching the mouse pauses it too.</p>
+    </div>
+    <div class="foot"><span id="setup-n"></span><button class="key" id="setup-back">Back</button><button class="key main" id="setup-next">Next</button></div>
+  </div>
+</div>
+
+<div class="sheet small" id="confirm">
+  <div class="scrim" data-action="confirm-no"></div>
+  <div class="box"><h2 id="cf-title"></h2><p id="cf-text"></p>
+    <div class="foot"><span></span><button class="key" data-action="confirm-no">Cancel</button><button class="key main" data-action="confirm-yes" id="cf-yes"></button></div></div>
+</div>
+
+<div class="toasts" id="toasts" role="status"></div>
+<script src="common.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

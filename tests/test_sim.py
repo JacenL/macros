@@ -12,10 +12,10 @@ import types
 
 import pytest
 
-from sandwich_bot import bot as B
-from sandwich_bot import config, scheduler
-from sandwich_bot.config import FOODS
-from sandwich_bot.game import NoFreeMachine
+from macros.sandwich import bot as B
+from macros.sandwich import config, scheduler
+from macros.sandwich.config import FOODS
+from macros.sandwich.game import NoFreeMachine
 
 N = 5
 TYPES = ("toaster", "pan", "board")

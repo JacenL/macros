@@ -8,9 +8,9 @@ import numpy as np
 import Quartz
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import roblox  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import snap  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import snap  # noqa: E402
 
 SRC = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
 B = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())

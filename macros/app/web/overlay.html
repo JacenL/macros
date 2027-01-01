@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Macros overlay</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body data-theme="ocean" data-macro="sandwicher">
+<div class="ov" id="ov" data-phase="idle">
+  <div class="head" id="head"><span id="art"></span><b id="name"></b><span class="num" id="run"></span><button class="mini" id="collapse" aria-label="Shrink"><svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+  <div class="slim" id="slim"><b id="slim-t"></b><span class="num" id="slim-time"></span><button class="mini" id="expand" aria-label="Expand"><svg viewBox="0 0 12 12"><path d="M2 6h8M6 2v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+  <div class="body" id="body">
+    <p class="act-a" id="act-a"></p>
+    <p class="act-d" id="act-d"></p>
+    <div class="rows" id="rows" data-for="sandwicher"></div>
+    <div class="figs" id="figs"></div>
+    <p class="facts" id="facts"></p>
+    <p class="banner" id="banner"></p>
+    <div class="btns">
+      <button class="key" id="b-pause"><span class="drain" id="drain"></span><span id="b-pause-t">Pause</span><kbd data-hk="toggle"></kbd></button>
+      <button class="key" id="b-stop"><span>Stop</span><kbd data-hk="stop"></kbd></button>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script src="scene.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

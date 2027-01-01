@@ -11,6 +11,7 @@ A script is ';'-separated steps:
 Never presses E and never clicks anything but the Home button.
 """
 import logging
+import dataclasses
 import os
 import sys
 import time
@@ -18,12 +19,14 @@ import time
 import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import config, roblox  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import screen_points, snap  # noqa: E402
-from sandwich_bot.game import Game  # noqa: E402
-from sandwich_bot.inputs import Controller, Inputs  # noqa: E402
-from sandwich_bot.scheduler import Scheduler  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import config  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import screen_points, snap  # noqa: E402
+from macros.sandwich.game import Game  # noqa: E402
+from macros.inputs import Controller, Inputs  # noqa: E402
+from macros.registry import MACROS  # noqa: E402
+from macros.sandwich.scheduler import Scheduler  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "debug", "probe_route")
@@ -31,9 +34,11 @@ os.makedirs(OUT, exist_ok=True)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 cfg = config.load()
 ctl = Controller()
-inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"])
+_ALLOW = MACROS["sandwicher"].allow
+ALLOW = dataclasses.replace(_ALLOW, keys=_ALLOW.keys | {"o"})   # this probe also tries the zoom
+inp = Inputs(ctl, screen_points(), cfg["screen"]["no_click"], allow=ALLOW)
 inp.focus_check = roblox.frontmost_is_roblox
-g = Game(cfg, inp, ctl, Scheduler(os.path.join(ROOT, "state.json")), config.load_env())
+g = Game(cfg, inp, ctl, Scheduler(os.path.join(config.DATA, "state.json")), config.load_env())
 KEYS = {"w", "a", "s", "d"}
 
 

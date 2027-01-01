@@ -1,15 +1,20 @@
 """The Sandwicher app without windows: hotkeys, settings, the status pipe, the
 bot's life cycle in the controller, and the input monitor ignoring app hotkeys."""
+import dataclasses
 import json
 import os
+import re
 import stat
 
 import pytest
 import Quartz
 
-from sandwich_bot import keys, status
-from sandwich_bot import settings as S
-from sandwich_bot.inputs import Controller as Ctl, InputMonitor, Inputs
+from macros import keys, status
+from macros import settings as S
+from macros.inputs import Controller as Ctl, InputMonitor, Inputs
+from macros.registry import MACROS
+
+ALLOW = MACROS["sandwicher"].allow
 
 
 # ------------------------------------------------------------------ hotkeys
@@ -35,7 +40,7 @@ def test_settings_clean_and_private(tmp_path):
                   "hotkeys": {"toggle": {"code": 11, "mods": []}, "stop": {"code": 12, "mods": ["ctrl", "alt"]}},
                   "rescue": {"enabled": True, "api_key": " sk-ant-x "}})
     assert st["countdown_s"] == 10 and st["auto_pause"] is True and "junk" not in st
-    assert st["collect_below"] == 1e15
+    assert st["macros"]["sandwicher"]["collect_below"] == 1e15
     assert st["hotkeys"]["toggle"] == keys.DEFAULT["toggle"]          # plain B refused
     assert st["rescue"]["api_key"] == "sk-ant-x"
     S.save(st, p)
@@ -52,12 +57,14 @@ def test_settings_same_hotkey_twice_resets():
 
 def test_settings_json_safe():
     for v in S.COLLECT_CHOICES:
-        json.dumps(S.clean({"collect_below": v}), allow_nan=False)
+        got = S.clean({"macros": {"sandwicher": {"collect_below": v}}})
+        assert got["macros"]["sandwicher"]["collect_below"] == v
+        json.dumps(got, allow_nan=False)
 
 
 # ------------------------------------------------------------------- status
 def test_status_pipe_lines(tmp_path):
-    from sandwich_bot.scheduler import Scheduler
+    from macros.sandwich.scheduler import Scheduler
     r, w = os.pipe()
     st = status.Status(fd=w)
     sched = Scheduler(str(tmp_path / "s.json"))
@@ -79,7 +86,7 @@ def test_status_pipe_lines(tmp_path):
 
 
 def test_status_is_a_no_op_without_the_app(monkeypatch):
-    monkeypatch.delenv("SANDWICHER_STATUS_FD", raising=False)
+    monkeypatch.delenv("MACROS_STATUS_FD", raising=False)
     st = status.Status()
     assert not st.enabled
     st.activity("x")
@@ -95,7 +102,7 @@ def _key(code, flags):
 
 def test_monitor_ignores_the_apps_hotkeys():
     ctl = Ctl()
-    inp = Inputs(ctl, (1512.0, 982.0), [], dry=True)
+    inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
     inp.last_post = 0.0
     ctrl_alt = keys.flags_of(["ctrl", "alt"])
     mon = InputMonitor(ctl, inp, own_hotkeys=False, ignore=[(35, ctrl_alt), (12, ctrl_alt)])
@@ -106,9 +113,22 @@ def test_monitor_ignores_the_apps_hotkeys():
     assert ctl.paused.is_set() and not ctl.stopped.is_set()
 
 
+def test_keys_and_clicks_pause_even_right_after_the_bots_own_input():
+    import time
+    for etype, pauses in ((Quartz.kCGEventKeyDown, True), (Quartz.kCGEventLeftMouseDown, True),
+                          (Quartz.kCGEventMouseMoved, False)):            # (a move can be an echo)
+        ctl = Ctl()
+        inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
+        inp.last_post = time.time() + 1
+        ev = _key(0, 0) if etype == Quartz.kCGEventKeyDown else \
+            Quartz.CGEventCreateMouseEvent(None, etype, (5, 5), Quartz.kCGMouseButtonLeft)
+        InputMonitor(ctl, inp)._cb(None, etype, ev, None)
+        assert ctl.paused.is_set() is pauses
+
+
 def test_monitor_own_hotkeys_still_work_from_a_terminal():
     ctl = Ctl()
-    inp = Inputs(ctl, (1512.0, 982.0), [], dry=True)
+    inp = Inputs(ctl, (1512.0, 982.0), [], allow=ALLOW, dry=True)
     mon = InputMonitor(ctl, inp)
     mon._cb(None, Quartz.kCGEventKeyDown, _key(12, keys.flags_of(["ctrl", "alt"])), None)
     assert ctl.stopped.is_set()
@@ -121,7 +141,8 @@ class FakeProc:
         self.running = False
         self.started, self.sent, self.stopped = [], [], 0
 
-    def start(self, flags):
+    def start(self, macro, flags):
+        assert macro == "sandwicher"
         self.running = True
         self.started.append(flags)
         return True
@@ -147,6 +168,9 @@ class FakeUI:
     def send(self, kind, data, overlay=True):
         self.sent.append(kind)
 
+    def macro_changed(self):
+        self.sent.append("init")
+
     def toast(self, text, kind="info"):
         self.toasts.append((text, kind))
 
@@ -171,8 +195,8 @@ class FakeUI:
 
 @pytest.fixture
 def ctl(tmp_path, monkeypatch):
-    from sandwich_bot.app import controller as C
-    monkeypatch.setattr(C, "DATA", str(tmp_path))
+    from macros.app import controller as C
+    monkeypatch.setattr(C, "macro_dir", lambda key: str(tmp_path))
     monkeypatch.setattr(S, "DATA", str(tmp_path))
     monkeypatch.setattr(C.perms, "status", lambda: {"screen": True, "accessibility": True, "input": True})
     monkeypatch.setattr(C.roblox, "is_running", lambda: True)
@@ -197,7 +221,7 @@ def test_start_counts_down_then_launches(ctl):
     assert True in ctl.ui.overlay
     ctl.proc.on_status({"state": "running", "stats": {"delivered": {"kiwi": 7}, "pulls": 40}})
     ctl.tick()
-    assert ctl.phase == "running" and ctl.session["delivered0"] == 7
+    assert ctl.phase == "running" and ctl.session["stats0"] == {"delivered": {"kiwi": 7}, "pulls": 40}
 
 
 def test_pause_resume_and_stop(ctl):
@@ -284,16 +308,16 @@ def test_reset_routes_keeps_timers(ctl, tmp_path):
 
 
 def test_bot_flags():
-    from sandwich_bot.app.botproc import bot_flags
+    from macros.app.botproc import bot_flags
     st = S.clean({})
     assert bot_flags(st) == ["--no-rescue"]
     st = S.clean({"auto_pause": False, "verbose": True, "rescue": {"enabled": True, "api_key": "k"}})
     assert bot_flags(st, "once") == ["--no-auto-pause", "-v", "--once"]
-    assert bot_flags(S.clean({}), "dry", 30)[-3:] == ["--dry-run", "--pulls", "30"]
+    assert bot_flags(S.clean({}), "dry")[-3:] == ["--dry-run", "--pulls", "30"]
 
 
 def test_parse_log():
-    from sandwich_bot.app.controller import parse_log
+    from macros.app.controller import parse_log
     e = parse_log("2026-12-10 02:30:00 WARNING bot.input: PAUSED: you used the mouse or keyboard")
     assert e == {"t": "02:30:00", "lvl": "warning", "src": "input", "msg": "PAUSED: you used the mouse or keyboard"}
     assert parse_log("2026-12-10 02:30:00 INFO    bot.game: saved debug frame x.jpg")["lvl"] == "debug"
@@ -301,7 +325,7 @@ def test_parse_log():
 
 
 def test_runner_bot_job_uses_the_usual_flags():
-    from sandwich_bot import jobs
+    from macros import jobs
     name, argv, out = jobs.bot_job()
     assert name == "bot" and out == "bot" and argv[-1].startswith("--")
 
@@ -353,7 +377,7 @@ def test_stuck_bot_is_never_restarted(ctl):
 
 
 def test_app_ends_a_bot_past_the_memory_cap(ctl):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     ctl.settings["countdown_s"] = 0
     ctl.start()
     ctl.inbox.put(("memkill", C.HARD_CAP_MB + 300))
@@ -364,7 +388,7 @@ def test_app_ends_a_bot_past_the_memory_cap(ctl):
 
 
 def test_no_start_or_restart_when_the_mac_is_short_of_memory(ctl, monkeypatch):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     monkeypatch.setattr(C.sysmon, "mac_is_short_of_memory", lambda: "only 4% of the Mac's memory is free")
     ctl.start()
     assert ctl.phase == "idle" and not ctl.proc.started and "4%" in ctl.exit_info["text"]
@@ -377,7 +401,7 @@ def test_no_start_or_restart_when_the_mac_is_short_of_memory(ctl, monkeypatch):
 
 
 def test_health_reaches_the_page(ctl, monkeypatch):
-    from sandwich_bot.app import controller as C
+    from macros.app import controller as C
     monkeypatch.setattr(C.sysmon, "footprint_mb", lambda pid=None: 312.4)
     monkeypatch.setattr(C.sysmon, "free_memory_percent", lambda: 71)
     monkeypatch.setattr(C.sysmon, "swap_used_mb", lambda: 0.0)
@@ -396,3 +420,106 @@ def test_a_flood_of_messages_never_holds_the_window(ctl):
     assert ctl.inbox.qsize() >= 4600                    # the rest waits for the next ticks (+ a health look)
     logs = [d for k, d in [(k, None) for k in ctl.ui.sent] if k == "logs"]
     assert logs
+
+
+# ------------------------------------------------------------- choosing a macro
+def test_switching_macros_when_nothing_runs(ctl):
+    ctl.timeline.append({"t": 1, "kind": "session", "text": "Started"})
+    ctl.select_macro("platooner")
+    assert ctl.macro == "platooner" and "init" in ctl.ui.sent and not ctl.timeline
+    assert S.load()["macro"] == "platooner"                            # remembered
+    assert ctl.init_payload()["macro"] == "platooner"
+    ctl.select_macro("nosuch")
+    assert ctl.macro == "platooner"
+    ctl.select_macro("sandwicher")
+    assert [e["text"] for e in ctl.timeline] == ["Started"]           # its own timeline is back
+
+
+def test_keys_are_let_go_after_a_kill_but_not_after_only_watching(ctl, monkeypatch):
+    let_go = []
+    monkeypatch.setattr(ctl.ui, "release_keys", lambda: let_go.append(ctl.mode), raising=False)
+    ctl.user_stop = True
+    ctl._on_exit(-9)                                                  # stopped by the user, ended by force
+    assert let_go == ["normal"]
+    ctl.select_macro("platooner")
+    ctl.mode, ctl.user_stop = "dry", False
+    ctl._on_exit(2)
+    assert let_go == ["normal"]
+
+
+def test_a_macro_that_is_not_built_never_starts(ctl, monkeypatch):
+    monkeypatch.setitem(MACROS, "platooner", dataclasses.replace(MACROS["platooner"], module=""))
+    ctl.select_macro("platooner")
+    ctl.start()
+    ctl.toggle()                                                      # (the hotkey)
+    _advance(ctl, 10)
+    assert ctl.phase == "idle" and not ctl.proc.started and ctl.ui.toasts
+
+
+def test_switching_asks_to_stop_the_running_macro_first(ctl):
+    ctl.start()
+    _advance(ctl, 3.1)
+    ctl.proc.on_status({"state": "running"})
+    ctl.tick()
+    ctl.select_macro("platooner")                                      # not agreed to: only told
+    assert ctl.macro == "sandwicher" and ctl.phase == "running" and not ctl.proc.stopped
+    ctl.select_macro("platooner", stop=True)
+    assert ctl.proc.stopped == 1 and ctl.macro == "sandwicher"        # it is still ending
+    ctl.tick()
+    assert ctl.macro == "sandwicher"
+    ctl.proc.running = False
+    ctl.proc.on_exit(0)
+    ctl.tick()
+    ctl.tick()
+    assert ctl.phase == "idle" and ctl.macro == "platooner"
+
+
+def test_the_macro_is_not_changed_through_a_settings_patch(ctl):
+    ctl.update_settings({"macro": "platooner", "macros": {"platooner": {"server_link": "x"}}})
+    assert ctl.macro == "sandwicher"
+    assert ctl.settings["macros"]["platooner"]["server_link"] == "x"
+    assert ctl.settings["macros"]["sandwicher"]["server_link"] == ""
+
+
+def test_the_apps_own_window_is_never_taken_for_a_dialog():
+    from macros import paths, roblox
+    assert paths.TITLE in roblox._NEVER_BLOCKERS
+
+
+def test_the_exit_always_comes_after_the_bots_last_status(monkeypatch):
+    """A status read late would show up under the macro switched to meanwhile."""
+    import sys
+    import time
+
+    from macros.app import botproc
+    code = ("import os,sys;fd=int(os.environ['MACROS_STATUS_FD']);"
+            "os.write(fd, b'{\"n\": 1}\\n' * 2000)")
+    monkeypatch.setattr(botproc, "command", lambda macro, flags: [sys.executable, "-c", code])
+    monkeypatch.setattr(botproc, "HOME", "/tmp")
+    got = []
+
+    def slow_status(obj):
+        time.sleep(0.0001)
+        got.append("status")
+    p = botproc.BotProcess(on_log=lambda line: None, on_status=slow_status, on_exit=lambda c: got.append("exit"))
+    assert p.start("sandwicher", [])
+    end = time.time() + 10
+    while "exit" not in got and time.time() < end:
+        time.sleep(0.02)
+    time.sleep(0.1)
+    assert got[-1] == "exit" and got.count("status") == 2000
+
+
+def test_the_theme_and_the_look_are_kept_and_wrong_ones_are_not(ctl):
+    ctl.update_settings({"theme": "samurai", "look": "dark"})
+    assert (S.load()["theme"], S.load()["look"]) == ("samurai", "dark")
+    ctl.update_settings({"theme": "plaid", "look": "neon"})
+    assert (S.load()["theme"], S.load()["look"]) == (S.DEFAULTS["theme"], "auto")
+
+
+def test_every_theme_has_its_colours_scene_name_and_drawing():
+    web = os.path.join(os.path.dirname(S.__file__), "app", "web")
+    css, scene, js = (open(os.path.join(web, f)).read() for f in ("themes.css", "scene.js", "app.js"))
+    for t in S.THEMES:
+        assert f'[data-theme="{t}"]' in css and re.search(rf"^    {t}\(\) {{", scene, re.M) and f"{t}: [" in js, t
+        assert os.path.exists(os.path.join(web, "art", f"{t}.svg")), t

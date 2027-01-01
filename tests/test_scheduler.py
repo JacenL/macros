@@ -1,4 +1,4 @@
-from sandwich_bot.scheduler import Scheduler
+from macros.sandwich.scheduler import Scheduler
 
 
 def test_unknown_slots_are_wanted(tmp_path):
@@ -51,7 +51,7 @@ def test_presume_busy_forgets_expired_timers(tmp_path):
 
 
 def test_next_event_picks_soonest_machine(tmp_path):
-    from sandwich_bot.config import FOODS
+    from macros.sandwich.config import FOODS
     s = Scheduler(str(tmp_path / "s.json"))
     now = 1000.0
     for m, t in (("toaster", 900), ("pan", 300), ("board", 2000)):
@@ -85,7 +85,7 @@ def test_unknown_recheck_is_not_a_free_time(tmp_path):
 
 
 def test_distinct_readings():
-    from sandwich_bot.game import _distinct
+    from macros.sandwich.game import _distinct
     # two boards 8 s apart, each read twice, plus a one-off misread
     reads = [1000.0, 1000.6, 1008.0, 1008.4, 3000.0, 3001.0, 5000.0, 6000.0, 6000.5, 7000.0, 7000.2, 200.0]
     out = _distinct(reads, 5)
@@ -95,14 +95,14 @@ def test_distinct_readings():
 
 
 def test_distinct_drops_hour_misreads():
-    from sandwich_bot.game import _distinct
+    from macros.sandwich.game import _distinct
     reads = [100.0 + 6268, 100.0 + 2667]       # '1:44:28' and its hour-dropped misread '44:27'
     assert _distinct(reads, 5) == [6368.0]
 
 
 def test_merge_ground_maps_turned_views_back():
-    from sandwich_bot.game import _merge_ground
-    from sandwich_bot.vision import Sign
+    from macros.sandwich.game import _merge_ground
+    from macros.sandwich.vision import Sign
     mid0 = 1500.0
     straight = [Sign(400, 0, 1200, "20:00"), Sign(1300, 0, 960, "16:00"), Sign(1650, 0, 820, "13:40"),
                 Sign(2600, 0, 580, "9:40")]                       # the toaster behind the sandwich is hidden
@@ -119,7 +119,7 @@ def test_merge_ground_maps_turned_views_back():
 
 
 def test_distinct_needs_two_reads_for_a_timer_about_to_end():
-    from sandwich_bot.game import _distinct
+    from macros.sandwich.game import _distinct
     now = 1000.0
     assert _distinct([now + 94], 5, now) == []                      # '1:34' once: a partial read
     assert _distinct([now + 94, now + 94.5], 5, now) == [now + 94.25]
@@ -127,13 +127,13 @@ def test_distinct_needs_two_reads_for_a_timer_about_to_end():
 
 
 def test_distinct_suspect_reads_need_two():
-    from sandwich_bot.game import _distinct
+    from macros.sandwich.game import _distinct
     reads = [(5000.0, True), (5000.5, True), (9000.0, True), (7000.0, False)]
     assert _distinct(reads, 5, 0.0) == [5000.25, 7000.0]
 
 
 def test_prune_debug_keeps_newest_stamped_frames(tmp_path):
-    from sandwich_bot.game import prune_debug
+    from macros.sandwich.game import prune_debug
     names = [f"20261209-2{i:05d}_start_pan.jpg" for i in range(10)] + ["latest_scan_ground.jpg", "run_bot.command"]
     for n in names:
         (tmp_path / n).write_text("x")
@@ -227,7 +227,7 @@ def test_a_top_scan_keeps_the_boards_started_here_over_stray_reads(tmp_path):
     33:17/33:18, 36:23, 39:19/39:25/39:26, and 1:05:22/1:06:23 for a board started
     here, due in 66 min. Cut to five readings before the boards started here were
     matched, it kept 25:10 and lost the 66-minute board."""
-    from sandwich_bot.game import _surest_first
+    from macros.sandwich.game import _surest_first
     now = 100000.0
     s = Scheduler(str(tmp_path / "s.json"))
     for r in (1569, 1994, 2179, 2359, 3977):                  # started here, due in r s

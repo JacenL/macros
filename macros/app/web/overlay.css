@@ -1,0 +1,71 @@
+/* Macros: the panel over the game (236 pt wide; the window takes the height of .ov).
+   Dark glass on a bright game (an NSVisualEffectView behind this page). Rules in docs/DESIGN.md. */
+:root { color-scheme: dark; --ink: rgb(255 255 255 / .95); --ink2: rgb(255 255 255 / .66); --pane: rgb(255 255 255 / .1); --line: rgb(255 255 255 / .12);
+  --out: cubic-bezier(.22, 1, .36, 1); --spring: linear(0, .27 8%, .72 20%, .94 30%, 1.02 40%, 1.03 48%, 1.01 64%, 1);
+  font: 12px/1.35 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+[data-m="toaster"] { --food: #e6b06d; } [data-m="pan"] { --food: #ea93aa; } [data-m="board"] { --food: #aed184; }
+body:not([data-macro="sandwicher"]) [data-for="sandwicher"],
+body:not([data-macro="platooner"]) [data-for="platooner"] { display: none !important; }
+* { box-sizing: border-box; min-width: 0; }
+html, body, p { margin: 0; }
+html, body { background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; }
+kbd { font: 500 10px/1 -apple-system, sans-serif; letter-spacing: .04em; opacity: .55; }
+.num { font-variant-numeric: tabular-nums; }
+
+.ov { position: relative; isolation: isolate; overflow: hidden; width: 236px; background: linear-gradient(155deg, var(--w1), var(--w2) 52%, var(--w3)); }
+.ov::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(8 9 14 / .62); }
+.scene { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; pointer-events: none; }
+.head, .slim { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 7px 0 13px; }
+.head svg, .slim > svg { width: 17px; height: 17px; flex: none; }
+.head b, .slim b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .num, .slim .num { color: var(--ink2); font-size: 11.5px; }
+.ov.hover .head, .ov.hover .slim { cursor: grab; }
+.ov.dragging .head, .ov.dragging .slim { cursor: grabbing; }
+.mini { width: 22px; height: 22px; border-radius: 11px; display: grid; place-items: center; color: var(--ink2); transition: background-color .15s; }
+.ov.hover .mini:hover { background: var(--pane); color: var(--ink); }
+.mini svg { width: 10px; height: 10px; }
+.slim { display: none; }
+.ov.collapsed .slim { display: flex; }
+.ov.collapsed .head, .ov.collapsed .body { display: none; }
+
+.body { padding: 1px 13px 13px; }
+.act-a { font-weight: 600; font-size: 13px; text-wrap: balance; transition: opacity .18s, transform .26s var(--out), filter .18s; }
+.act-a.out { opacity: 0; transform: translateY(-3px); filter: blur(2px); transition-duration: .09s; }
+.act-d { margin-top: 2px; color: var(--ink2); font-size: 11px; }
+.act-d:empty { display: none; }
+
+/* each machine: its time left, and how far along it is */
+.rows { display: grid; gap: 4px; margin-top: 10px; }
+.mrow { display: grid; grid-template-columns: 17px repeat(5, 1fr); gap: 4px; align-items: center; }
+.mrow > svg { width: 15px; height: 15px; }
+.t { position: relative; height: 25px; padding-bottom: 7px; text-align: center; font-size: 11px; line-height: 17px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.t::before { content: ""; position: absolute; inset: auto 1px 2px; height: 5px; border-radius: 3px; background: linear-gradient(180deg, rgb(0 0 0 / .4), rgb(255 255 255 / .13)); box-shadow: 0 .5px 0 rgb(255 255 255 / .22); }
+.t i { position: absolute; left: 1px; right: 1px; bottom: 2px; height: 5px; border-radius: 3px; clip-path: inset(0 round 3px); background: linear-gradient(180deg, color-mix(in srgb, var(--food) 45%, #fff), var(--food) 45%); transform-origin: left; transform: scaleX(0); transition: transform .9s var(--out); }
+.t.open, .t.loaded { color: var(--food); }
+.t.open { font-size: 9.5px; letter-spacing: -.02em; }
+.t.unknown { color: var(--ink2); }
+.t.target { border-radius: 9px; background: linear-gradient(180deg, color-mix(in srgb, var(--food) 34%, transparent), color-mix(in srgb, var(--food) 12%, transparent)); box-shadow: inset 0 1px .5px rgb(255 255 255 / .4), inset 0 0 0 .5px rgb(255 255 255 / .16); }
+
+.figs { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 8px; margin-top: 11px; }
+.figs span { display: block; font-size: 10.5px; color: var(--ink2); }
+.figs b { font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.facts { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.facts:empty { display: none; }
+.banner { display: none; margin-top: 8px; font-weight: 550; }
+.banner.on { display: block; animation: up .3s var(--out); }
+.banner.error { color: #ffa195; }
+@keyframes up { from { opacity: 0; transform: translateY(6px); } }
+
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
+.key { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 29px; border-radius: 15px; font-weight: 600; background: linear-gradient(180deg, rgb(255 255 255 / .24), rgb(255 255 255 / .08) 50%, rgb(255 255 255 / .15)); box-shadow: inset 0 1px .5px rgb(255 255 255 / .45), inset 0 0 0 .5px rgb(255 255 255 / .14); overflow: hidden;
+  transition: transform .35s var(--spring), background-color .15s; }
+.key > * { position: relative; }
+.ov.hover .key:hover { background: linear-gradient(180deg, rgb(255 255 255 / .36), rgb(255 255 255 / .16) 50%, rgb(255 255 255 / .24)); }
+.key:active { transform: scale(.95); transition-duration: .07s; }
+.key.main, .ov.hover .key.main:hover { background: #f2f2f3; color: #1b1b1d; }
+.key[disabled] { opacity: .45; }
+.key .drain { position: absolute; inset: 0; background: rgb(0 0 0 / .17); transform: scaleX(0); transform-origin: right; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }

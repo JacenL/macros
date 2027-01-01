@@ -4,9 +4,9 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sandwich_bot import roblox  # noqa: E402
-from sandwich_bot import vision as V  # noqa: E402
-from sandwich_bot.capture import snap  # noqa: E402
+from macros import roblox  # noqa: E402
+from macros.sandwich import vision as V  # noqa: E402
+from macros.capture import snap  # noqa: E402
 
 print("roblox running:", roblox.is_running(), flush=True)
 ok = roblox.focus(wait_visible=10)

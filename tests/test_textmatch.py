@@ -1,5 +1,5 @@
-from sandwich_bot import textmatch as tm
-from sandwich_bot.ocr import TextBox
+from macros.sandwich import textmatch as tm
+from macros.ocr import TextBox
 
 
 def box(text, cx, cy, w=120, h=40):
@@ -74,7 +74,7 @@ def test_classify_action_is_strict():
 
 
 def test_short_name_with_a_stray_trailing_stroke():
-    from sandwich_bot import textmatch as tm
+    from macros.sandwich import textmatch as tm
     assert tm.match_food("Kiwil")[0] == "kiwi"
     assert tm.match_food("Kiwi|")[0] == "kiwi"
     for other in ("Kiwis", "Kiwila", "Lkiwi", "Kiw"):
