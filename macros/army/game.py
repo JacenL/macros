@@ -50,16 +50,17 @@ def x_shaped(white) -> bool:
 
 
 def event_x(fr, x1: float, y: float) -> tuple | None:
-    """The pink X button at the right end of the event window's title bar, by its colour, size and white X."""
+    """The X button at the right end of the event window's title bar: pink fading to red in a dark frame, by its
+    colours, size and white X."""
     if fr.img is None:
         return None
     ax, ay, bx, by = int(x1 * fr.W), int((y - 0.045) * fr.H), int(0.785 * fr.W), int((y + 0.045) * fr.H)
     hsv = cv2.cvtColor(fr.img[ay:by, ax:bx, :3], cv2.COLOR_BGR2HSV)
     pink = cv2.inRange(hsv, (155, 110, 120), (174, 255, 255))
+    body = pink | cv2.inRange(hsv, (174, 110, 120), (179, 255, 255)) | cv2.inRange(hsv, (0, 110, 120), (5, 255, 255))
     found = []
-    for c in cv2.findContours(pink, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
-        x, y0, w, h = cv2.boundingRect(c)
-        if 0.025 * fr.W < w < 0.055 * fr.W and 0.7 < w / h < 1.4:
+    for x, y0, w, h, _area in cv2.connectedComponentsWithStats(body, connectivity=4)[2][1:]:      # (1:, without the background)
+        if 0.025 * fr.W < w < 0.055 * fr.W and 0.7 < w / h < 1.4 and pink[y0:y0 + h // 2, x:x + w].mean() > 0.4 * 255:
             white = cv2.inRange(hsv[y0:y0 + h, x:x + w], (0, 0, 220), (179, 60, 255))
             if 0.05 < white.mean() / 255 < 0.5 and x_shaped(white):
                 found.append(((ax + x + w / 2) / fr.W, (ay + y0 + h / 2) / fr.H))

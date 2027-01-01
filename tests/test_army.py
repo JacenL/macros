@@ -1,5 +1,6 @@
 """Platooner: reading the names, and whole rounds against a pretend game."""
 import inspect
+import os
 import random
 import types
 
@@ -1421,6 +1422,7 @@ def test_the_event_windows_x_is_found_by_its_looks():
     img = np.full((1964, 3024, 3), 60, np.uint8)
     img[560:690, 1000:2230] = (40, 35, 130)                                                                     # the title bar
     assert G.event_x(types.SimpleNamespace(img=img, W=3024, H=1964), 0.6, 0.317) is None
+    img[562:694, 2076:2208] = (28, 20, 17)                                                                       # a dark frame around it
     img[566:690, 2080:2204] = (142, 77, 200)
     for sign in ("R$", "S", "+"):                                                                               # (never anything but an X)
         other = img.copy()
@@ -1436,3 +1438,13 @@ def test_windows_that_keep_coming_back_stop_it(play):
         b.game._not_again()
     with pytest.raises(G.Stuck):
         b.game._not_again()
+
+
+def test_the_event_windows_real_x_is_found():
+    """Live, at full size: pink at the top, red at the bottom (the pink part alone looked too flat)."""
+    f = os.path.join(os.path.dirname(__file__), "fixtures", "army_event_x.png")
+    if not os.path.exists(f):
+        pytest.skip("no fixture")
+    img, cut = np.zeros((1964, 3024, 3), np.uint8), cv2.imread(f)
+    img[526:526 + cut.shape[0], 1819:1819 + cut.shape[1]] = cut
+    assert G.event_x(types.SimpleNamespace(img=img, W=3024, H=1964), 0.6017, 0.3131) == pytest.approx((0.708, 0.32), abs=0.01)
