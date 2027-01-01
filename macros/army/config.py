@@ -23,6 +23,7 @@ DEFAULTS: dict = {
     # ---------------------------------------------------------------- a roll
     "prompt_wait_s": 3.0,                     # no "Roll!" for this long: lost
     "roll_tries": 3,                          # presses while the prompt stays
+    "switch_s": 1.2,                          # after Roblox comes to the front: its own screen shows by then
     "quiet_s": 2.6,                           # after E nothing can be read this soon
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three

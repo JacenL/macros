@@ -1200,6 +1200,7 @@ def test_three_names_run_into_one_line_are_all_read(play):
                 box("Rebirth", 0.05, 0.5), box("Roll!", 0.5, 0.52), box(names, 0.524, 0.32, w=0.3)]
     b, w = play([FILLER[:3]])(0)
     w.text = lambda: look("Battle Tank Breacher Field Medic")
+    b.game.switched = False                              # (the wait after a switch to Roblox is over)
     t = w.clock.now
     assert b.game.read_names() == ([], 3) and w.clock.now - t < 0.5
     w.text = lambda: look("Battle Tank Gold Titan Field Medic")
@@ -1646,42 +1647,47 @@ def test_a_zigzag_is_walked_back_straight(play):
 
 
 def test_a_lost_dot_in_the_odds_does_not_rule_a_medevac_out():
-    assert not R.other_odds("- 1 in 688K -", R.Name("medevac", "", 0.45, 0.2, guess=True))
+    w = R.Name("medevac", "", 0.45, 0.2, guess=True)
+    assert not R.other_odds("- 1 in 688K -", w) and not R.other_odds("- 1 in 8.8K -", w)
 
 
-def _purchase(monkeypatch, b, w, texts, x_point=None, after=None):
-    """What each capture says, in turn; the last one stays."""
-    real, said, closed = w.text, list(texts), []
-    w.text = lambda: {"chat": [box("no purchase window here", 0.5, 0.5)], "game": real(),
-                      "window": real() + [box("Buy Item", 0.5, 0.4)]}[said.pop(0) if len(said) > 1 else said[0]]
-    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues=None: types.SimpleNamespace(x_point=x_point) if any(
-        "purchase" in t.text or t.text == "Buy Item" for t in fr.text) else None)
+def test_any_sign_of_a_purchase_window_counts_as_one(play, monkeypatch):
+    """Even on a capture with nothing of the game, at the very first look."""
+    b, w = play([FILLER[:3]])(0)
+    closed = []
+    w.text = lambda: [box("no purchase window here", 0.5, 0.5)]
+    monkeypatch.setattr(G.dialogs, "purchase_window", lambda fr, cues=None: types.SimpleNamespace(x_point=None))
     monkeypatch.setattr(b.game, "_close_purchase", closed.append)
-    b.game.seen = after
     with pytest.raises(G.NeedRecovery):
         b.game.look()
-    assert not w.held
-    return len(closed)
+    assert len(closed) == 1 and not w.held
 
 
-def test_another_windows_text_before_the_switch_is_no_purchase_window(play, monkeypatch):
+def test_it_waits_for_robloxs_own_screen_after_the_switch(play, monkeypatch):
     b, w = play([FILLER[:3]])(0)
-    assert _purchase(monkeypatch, b, w, ["chat", "game", "game"]) == 0
-
-
-@pytest.mark.parametrize("texts, x", [(["window", "game", "game"], None), (["chat", "game", "window"], None),
-                                      (["chat", "chat"], None), (["chat", "game", "game"], (0.6, 0.3))])
-def test_any_doubt_about_a_purchase_window_is_a_purchase_window(play, monkeypatch, texts, x):
-    b, w = play([FILLER[:3]])(0)
-    assert _purchase(monkeypatch, b, w, texts, x) == 1
-
-
-def test_later_in_a_run_every_sign_of_a_purchase_window_counts(play, monkeypatch):
-    b, w = play([FILLER[:3]])(0)
-    assert _purchase(monkeypatch, b, w, ["chat", "game", "game"], after=b.game.look()) == 1
+    for again in (lambda: None, b.game.invalidate_home):         # at the start, and after a pause or an unlock
+        again()
+        t = w.clock.now
+        b.game.look()
+        assert w.clock.now - t >= 1.0
+        t = w.clock.now
+        b.game.look()
+        assert w.clock.now - t < 0.5
 
 
 def test_a_price_without_its_letter_rules_no_troop_out():
     """Live, 2027-01-01: an Atlas Walker fading in, its name unread, "1 in 54M" and "$4" | "T": rolled past."""
     assert not R.not_wanted("•1in 54M-", "S4") and not R.not_wanted("-1 in 54M-", "$4")
     assert R.not_wanted("- 1 in 3 -", "$120") and R.not_wanted("- 1 in 54.2K -", "$2.5M")
+
+
+def test_a_purchase_window_missed_in_one_look_is_not_closed(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    clicks, looks = [], iter([1, None, 1, 1, 1, 1, 1] + [1] * 40)
+    monkeypatch.setattr(dialogs, "purchase_window",
+                        lambda fr, cues="": types.SimpleNamespace(x_point=(0.62, 0.3)) if next(looks) else None)
+    monkeypatch.setattr(b.inp, "click", lambda x, y, what="": clicks.append(what))
+    fr = types.SimpleNamespace(text=[], W=1, H=1, ts=0.0, roblox=True, img=None)
+    with pytest.raises(G.Stuck):
+        b.game._close_purchase(fr)
+    assert set(clicks) == {"purchase window X"}

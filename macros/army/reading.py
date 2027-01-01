@@ -174,7 +174,7 @@ def other_odds(odds: str, guess: Name) -> bool:
         return False
     own = _FACTS[guess.troop][0] * _TIMES.get(guess.variant, (1, 1))[0]
     times = o / own
-    return not 0.4 < times < 2.5 and not any(abs(times / t - 1) < 0.05 for t in (10, 0.1))       # (a dot lost: 688K for 68.8K)
+    return times > 2.5 and abs(times / 10 - 1) > 0.05    # (smaller may be a digit lost, 8.8K for 68.8K; ten times a dot, 688K)
 
 
 def not_wanted(odds: str, price: str) -> bool:

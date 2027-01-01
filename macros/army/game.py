@@ -118,6 +118,7 @@ class Game:
         self.confirmed = ""              # how the last purchase is known: "message", "stand", or "" (to be checked)
         self.path = []                  # keys and seconds from Roll to the stand
         self._blocked_checked = 0.0
+        self.switched = True             # Roblox may have come to the front only just now
         self.seen: R.Look | None = None                  # the last look
 
     # --------------------------------------------------------------- basics
@@ -125,11 +126,13 @@ class Game:
         """The user may have moved the character or the camera (after a pause)."""
         self.squared = False
         self.home = None
+        self.switched = True
         self.path.clear()
 
     def ensure_focus(self) -> None:
         if not roblox.frontmost_is_roblox():
             roblox.focus()
+            self.switched = True
             if not roblox.frontmost_is_roblox() and not self.inp.dry:      # (a dry run just waits for it)
                 raise NotFocused("could not bring Roblox to the front")
 
@@ -158,8 +161,14 @@ class Game:
             owner = roblox.blocking_dialog()
             if owner:
                 raise ScreenBlocked(owner)
+        if self.switched:
+            # Right after the switch a capture can still show the app before it (live: its text said "purchase",
+            # and that stopped the run as a purchase window).
+            self.sleep(self.cfg["switch_s"])
+            self.switched = False
         fr = self.snap()
         if not fr.roblox:
+            self.switched = True
             raise NotFocused("Roblox was not in front for that capture")
         lk = R.read(fr.text, fr.W, fr.H)
         lk.frame, lk.t = fr, fr.ts
@@ -198,10 +207,8 @@ class Game:
 
     def _check(self, lk) -> R.Look:
         """The look, if it is safe to act on: a fresh one after a doubtful message."""
-        if pw := dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
+        if dialogs.purchase_window(lk.frame, cues=R.PURCHASE):
             self.inp.release_all()
-            if self.seen is None and not self.rolls and pw.x_point is None and lk.marks == 0 and self._was_not_the_game():
-                raise NeedRecovery("another window's text was on that capture")
             self._close_purchase(lk.frame)
             raise NeedRecovery("a purchase window was open (closed with its X)")
         if lk.skip_no:
@@ -274,18 +281,6 @@ class Game:
                 return lk                                # (_check deals with a purchase window first)
         raise Stuck("the game's event window is open and couldn't be closed. Close it with its X, then press Start")
 
-    def _was_not_the_game(self) -> bool:
-        """A capture with nothing of the game on it said "purchase", at the very first look: the screen from before the switch to Roblox?
-        Only if the game's own screen then shows twice without it. Nothing is pressed meanwhile."""
-        for _ in range(2):
-            self.sleep(0.6)
-            fr = self.snap()
-            if (not fr.roblox or dialogs.purchase_window(fr, cues=R.PURCHASE)
-                    or R.read(fr.text, fr.W, fr.H).marks < R.SURE_MARKS):
-                return False
-        log.warning("that was another window's text, not a purchase window")
-        return True
-
     def _close_purchase(self, fr: Frame) -> None:
         """The only thing ever done with a purchase window: its X."""
         self.windows += 1
@@ -308,12 +303,14 @@ class Game:
             self._no_dialog()
             log.warning("closing a purchase window with its X at %s", pw.x_point)
             self.inp.click(xp, yp, what="purchase window X")
-            for _ in range(5):
+            clean = 0
+            for _ in range(6):
                 self.sleep(0.5)
                 fr = self.snap()
                 if not fr.roblox:
                     raise NotFocused("Roblox left the front while closing a purchase window")
-                if dialogs.purchase_window(fr, cues=R.PURCHASE) is None and R.read(fr.text, fr.W, fr.H).hud:
+                clean = clean + 1 if dialogs.purchase_window(fr, cues=R.PURCHASE) is None and R.read(fr.text, fr.W, fr.H).hud else 0
+                if clean >= 2:                           # (one look can miss its words)
                     notify("A Robux purchase window opened and was closed with its X. Nothing was bought.")
                     if self.windows > self.cfg["max_purchase_windows"]:
                         raise Stuck("purchase windows keep opening")
@@ -591,10 +588,9 @@ class Game:
             if not k.buy:
                 return False
             own = by_order(k, want.stand) if self._nearest(k, want.troop, x) is None else None
-            if own is not None and (any(r[3] and abs(r[0] - own) < 0.05 for r in k.rivals) or any(
-                    w.troop != want.troop and abs(w.x - own) < 0.05 for w in k.wanted)):
-                own = None                               # (the label there certainly names another troop)
-            ok = abs(own - k.buy[0]) < 0.05 if own is not None else self._is_at(k, want.troop, not on_the_way)
+            clash = own is not None and (any(r[3] and abs(r[0] - own) < 0.05 for r in k.rivals) or any(
+                    w.troop != want.troop and abs(w.x - own) < 0.05 for w in k.wanted))
+            ok = not clash and abs(own - k.buy[0]) < 0.05 if own is not None else self._is_at(k, want.troop, not on_the_way)
             if not ok:
                 refused.append((round(time.time() - began, 1), round(k.buy[0], 2), [(round(r[0], 2), round(r[1], 2), "known" if r[3] else "") for r in k.rivals]))
                 if self.trace and len(refused) <= 3:

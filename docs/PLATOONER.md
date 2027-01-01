@@ -25,7 +25,7 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 | 4. Decide | Rarity, name, "1 in ..." and price over each troop | Nothing wanted: rolls at once | |
 | 5. Walk | A wanted troop on the left, middle or right stand | Steers by its name and keeps heading to that stand if the banner hides it | No "Buy!" within 4 s: walks back |
 | 6. Buy | "E Buy!" | Looks again at rest. Presses E if the wanted name is clearly nearest, or if it walked to the known stand and the name is hidden | Another name near the prompt when the wanted name is hidden: leaves it alone |
-| 7. Check | "Purchased Titan!" at the top, or the name and prompt are gone | Counts it | No sign of it in 2 s: counts the attempt as a miss |
+| 7. Check | "Purchased Titan!" at the top | Counts it | Without the message: back at the button it looks at that stand again, and counts it only when the stand is empty. Still there: one more try |
 | 8. Return | "Roll Troops" and "E Roll!" | Retraces the walk after every buy or miss. From Roll, retries a miss once before going for another troop | Can't find Roll: go to "Lost" |
 
 The game's reveal takes most of a round, so about 15 rolls a minute is the ceiling, less when it buys. The
@@ -68,7 +68,7 @@ both fit no wanted troop, or a price in thousands or billions alone (`not_wanted
 looks of one roll add up.
 
 Sometimes only the price shows, for example behind "You rolled a ...!". It waits up to 7 s for the message to go. If the
-price still fits a wanted troop, it walks there, and the name it then sees decides. A wrong purchase costs only the game's money.
+price still fits a wanted troop, it walks there, and the name it then sees decides. Odds that are far above that troop's own rule the guess out: a Gold Leviathan costs $3T, as a Titan does (live, 2027-01-01). A wrong purchase costs only the game's money.
 
 "Buy!" is refused only when a troop it knows by name stands clearly nearer. Its own badly read lines ("SISM" for $15M,
 "Mythicance" for Mythic in front of Top Distance) don't count. Live, they made it walk past a Medevac and two Titans.
