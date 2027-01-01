@@ -626,7 +626,7 @@ class Game:
             if self.trace:
                 trail.append((f"{time.time() - began:.1f} {'+'.join(keys)}", k, x))
             on_the_way = want.stand is None or want.stand and time.time() - began < self.cfg["side_walk_s"]
-            if not k.buy:
+            if not k.buy or k.roll:                      # (with both on the screen, whose E is it?)
                 return False
             own = by_order(k, want.stand) if self._nearest(k, want.troop, x) is None else None
             clash = own is not None and (any(r[3] and abs(r[0] - own) < 0.05 for r in k.rivals) or any(
@@ -698,11 +698,9 @@ class Game:
                 still, since = None, time.time()
                 continue
             if there(lk):
-                over = [w for w in lk.wanted if w.troop == want.troop and abs(w.x - lk.buy[0]) < 0.05]
-                if not over or len(lk.wanted) > 1 or time.time() - lk.t > FRESH_S:
-                    # (with its own name right over it: E at once. Live, it slid on for a step during this second look,
-                    # and the prompt was gone)
-                    lk = self.look()                     # at rest, check ownership again
+                # At rest, look again, always. (Live, 2027-01-01: E straight after the look taken while walking went to
+                # "Roll!" instead, and rolled a Gold Titan away.)
+                lk = self.look()
                 if not there(lk):                        # a step too far: back the way it came
                     if not lk.buy and backs < 3:
                         backs += 1

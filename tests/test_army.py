@@ -1830,3 +1830,21 @@ def test_an_unlisted_troop_met_on_the_way_to_a_guess(play, met, still):
     b.left = [R.Name("titan", "", 0.54, 0.2, stand=0, guess=True)]
     b._count(b._met(R.Name(met, "", 0.45, 0.3, stand=-1)), "", "its message")
     assert [x.troop for x in b.left] == still
+
+
+def test_a_buy_seen_only_on_the_move_gets_no_e(play):
+    """Live: "Buy!" was read while walking, and the E after it landed on "Roll!". A Gold Titan was rolled away."""
+    b, w = play([["Dawnstar", "Titan", "Seraph"]])(0)
+    real = w.text
+    rolled = []
+
+    def text():
+        out = real()
+        if not w.held & {KEY[k] for k in "wasd"}:        # standing still: the prompt is the Roll button's
+            out = [t for t in out if t.text != "Buy!"] + ([] if any(t.text == "Roll!" for t in out) else [box("Roll!", 0.5, 0.52)])
+        return out
+    w.text, w.troops, w.up_at = text, ["Dawnstar", "Titan", "Seraph"], None
+    w.press_e = lambda: rolled.append(1)
+    b.game.switched = False
+    assert b.game.buy(R.Name("titan", "", 0.5, 0.25, stand=0)) is None
+    assert rolled == [] and not b.game.pressed
