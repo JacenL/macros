@@ -25,6 +25,7 @@ _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled
                           r"^\W*n?ew\W{0,2}\w{0,3}[pdn]|b?ilities|\ban ?arm", re.I)       # (the "New Update!" sign, "Abilities")
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
 _PRICE = re.compile(r"^(?:\W*\w?\s?(?=[$§]))?[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
+_PRICE_AS_WORD = re.compile(r"^\W*(?:[A-Z]\s)?[$S5§][\dSIOGZAB.]{1,5}[KMBT]\W*$")       # "$15M" read "SISM", "$20T" read "O SZOT"
 _ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b|^\W*[1IlTJ]\s?[il1]n\s+[GSOB\d][GSOB\d.]*\s?[KMBT]?\W*$", re.I)
 # "1 in ..." and the price of the wanted troops, which say who it is when the name itself is covered (live, 2026-12-31),
 # and what a version multiplies them by (the same for every troop seen)
@@ -65,6 +66,7 @@ class Name:
     x: float             # centre of the name itself, normalised
     y: float
     stand: int | None = None    # -1 left, 0 middle, 1 right, as seen from Roll
+    guess: bool = False         # by its price alone: the name that shows on the way there decides
 
 
 def _words(text: str):
@@ -133,11 +135,11 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
 
 def _amount(text: str) -> float | None:
     """The number at the end of "- 1 in 60M -" or "$3T", misread digits allowed ("Tin GOM")."""
-    m = re.search(r"([\dGSOIl][\dGSOIl.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
+    m = re.search(r"([\dGSOIlZA][\dGSOIlZA.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
     if not m:
         return None
     try:
-        n = float(m[1].translate(str.maketrans("GSOIl", "65011")))
+        n = float(m[1].translate(str.maketrans("GSOIlZA", "6501124")))
     except ValueError:
         return None
     return n * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12, "Qa": 1e15}.get(m[2], 1)
@@ -148,7 +150,14 @@ def _facts(odds: str, price: str) -> tuple:
 
 
 def _bare(price: str) -> str:
-    return re.sub(r"^(?:\W*\w?\s?(?=[$§]))?[\-\s]*[$S5§]", "", price, count=1)
+    return re.sub(r"^(?:\W*\w?\s?(?=[$§])|\W*[A-Z]\s(?=S))?[\-\s]*[$S5§]", "", price, count=1)
+
+
+def by_price(price: str) -> tuple | None:
+    """(troop, version) of the wanted troop with this price, its odds unread: likely, not certain."""
+    p = _amount(_bare(price))
+    return next(((troop, version) for troop, (_o, p1) in _FACTS.items() for version, (_ox, px) in _TIMES.items()
+                 if p and abs(p / (p1 * px) - 1) < 0.012), None)
 
 
 def not_wanted(odds: str, price: str) -> bool:
@@ -161,7 +170,7 @@ def not_wanted(odds: str, price: str) -> bool:
 
 def other_price(price: str) -> bool:
     """A price in thousands or billions: no wanted troop has one in any version (they cost millions or trillions)."""
-    return bool(re.match(r"^\s?\d[\d.,]*\s?[KB][\s\-]*$", _bare(price)))
+    return bool(re.match(r"^\s?[\dSIOGZA][\dSIOGZA.,]*\s?[KB][\s\-]*$", _bare(price)))
 
 
 def by_facts(odds: str, price: str) -> tuple | None:
@@ -227,7 +236,7 @@ def _hints(text: str) -> bool:
 def _kind(text: str) -> str | None:
     """price | odds | rarity | name | None (nothing of a label)."""
     t = text.strip()
-    if _PRICE.match(t):
+    if _PRICE.match(t) or _PRICE_AS_WORD.match(t):
         return "price"
     if _ODDS.search(t):
         return "odds"
@@ -328,7 +337,7 @@ def rivals(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> list[tuple]:
     ``clear`` when it reads like a name, and not like a badly read line of some label."""
     x0, y0, x1, y1 = LABEL_ZONE
     zone = [b for b in boxes if x0 <= b.cx / W <= x1 and y0 <= b.cy / H <= y1 and b.y1 - b.y0 >= 0.0145 * H]
-    of_a_label = [b for b in zone if _PRICE.match(b.text.strip()) or _ODDS.search(b.text) or _kind(b.text) == "rarity" or _rarity_in(b.text)]
+    of_a_label = [b for b in zone if _kind(b.text) == "price" or _ODDS.search(b.text) or _kind(b.text) == "rarity" or _rarity_in(b.text)]
     out = []
     for b in zone:
         t = b.text.strip()
@@ -363,6 +372,7 @@ class Look:
     columns: list = field(default_factory=list)
     rivals: list = field(default_factory=list)       # (x, y, clear) of whatever could be another troop's name
     known: int = 0                  # troops named in all the lines of names, also three run into one line
+    likely: list = field(default_factory=list)       # [Name]: by their price alone, the rest covered
     settled: list = field(default_factory=list)      # x of each stand of which it is certain who is on it, or that nobody wanted is
     unclear: bool = False           # a wanted name is in there that was not told apart from its neighbours
     bought: dict = field(default_factory=dict)       # troop -> version, from a "Purchased ...!" message
@@ -507,6 +517,9 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         elif c.price and (all(not_wanted(o, p) or _facts(o, p)[0] is None and other_price(p) for o, _x, _y, p in pairs)
                           if pairs else not c.odds and all(other_price(p) for p, _x, _y in c.price)):
             c.kinds.add("other")
+        elif c.price and not other and all(_facts(o, "")[0] is None for o, _x, _y in c.odds):
+            lk.likely += [Name(*w, x, y - 0.05, guess=True) for p, x, y in c.price[:1] if (w := by_price(p))]
+        if "other" in c.kinds:
             if not any(abs(c.price[0][1] - x) < 0.065 for x in lk.settled):
                 lk.settled.append(c.price[0][1])
     return lk

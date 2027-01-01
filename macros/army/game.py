@@ -53,6 +53,7 @@ class Game:
         self.windows = 0                 # purchase windows closed in this run
         self.squared = False             # the camera looks straight at the stands
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
+        self.want = None                 # what the last walk was for: a guess gets its name on the way
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
         self.asked = False               # the game asked before rolling past a rare troop, and was told No
@@ -276,7 +277,7 @@ class Game:
     def read_names(self) -> tuple[list[R.Name], int]:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
-        first, seen, sure, up, settled = None, [], [], [], []
+        first, seen, sure, up, settled, likely, told = None, [], [], [], [], [], 0.0
         t0, looks_up, peeked, labels, known = time.time(), 0, 0, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
@@ -303,9 +304,15 @@ class Game:
 
         def settle(lk) -> None:                          # (the stands stay where they are across the screen, look after look)
             if lk.marks >= R.SURE_MARKS:
+                for w in lk.likely:
+                    likely.append(w)
                 for x in lk.settled + [w.x for w in sure]:
                     if not any(abs(x - o) < 0.065 for o in settled):
                         settled.append(x)
+
+        def open_() -> list:                             # a wanted troop's price, twice, over a stand that nothing else settles
+            return [w for i, w in enumerate(likely) if sum(abs(w.x - o.x) < 0.065 for o in likely[:i]) == 1
+                    and not any(abs(w.x - x) < 0.065 for x in settled)]
 
         def keep(lk, before) -> None:
             for c in stands(lk):                         # the stands read so far, each once
@@ -332,10 +339,11 @@ class Game:
             labels = labels or any(c.kinds - {"name"} for c in lk.columns + near.columns)
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
-            maybe = any(not any(same(s, w) for s in sure) for w in seen)
+            maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
-            if (lk.told and first and now - first < self.cfg["told_s"]
-                    and any(abs(c.y - lk.told) < 0.06 for c in lk.columns)):
+            told = now if lk.told else told
+            if (first and now - first < self.cfg["told_s"] and (
+                    lk.told and any(abs(c.y - lk.told) < 0.06 for c in lk.columns) or now - told < 0.5 and open_())):
                 continue                                 # a tall troop's name is under that message: it goes away
             if done and not maybe:
                 break
@@ -360,6 +368,10 @@ class Game:
                 peeked = 1
                 self._tilt(-self.cfg["peek_pts"])
                 self.sleep(self.cfg["peek_wait_s"])
+        for w in open_():                                # still covered: by its price, then (a wrong one costs only the game's money)
+            if not any(abs(s.x - w.x) < 0.065 for s in sure):
+                log.info("%s by its price alone", w.troop)
+                sure.append(w)
         if self.tilted:                                  # (after a safe look: an interruption leaves it to _level)
             self._tilt(self.tilted)
         if self.rolls and not up and not labels and self.nearer < 2:                   # no names at all: a bit too far out for the game to draw them
@@ -425,6 +437,7 @@ class Game:
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
+        self.want = want
         lk = self._until(lambda k: k.hud and k.roll, 0.5)
         if not lk:
             return None
@@ -462,6 +475,9 @@ class Game:
                         blocked = True
                         break
                     mine = self._nearest(lk, want.troop, x)
+                    if want.guess and (named := min((w for w in lk.wanted if abs(w.x - x) < 0.06), key=lambda w: abs(w.x - x), default=None)):
+                        mine = named                     # now its name shows
+                        self.want = want = replace(want, troop=named.troop, variant=named.variant, guess=False)
                     if mine:
                         x = mine.x
                     else:                                # hidden behind the banner: by how far it has gone sideways

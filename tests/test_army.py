@@ -1325,3 +1325,58 @@ def test_its_own_rarity_run_into_the_board_is_no_other_troop():
     assert G.Game._is_at(lk, "medevac")
     lk = R.read([box("Mythicance", 0.488, 0.405), box("Medevac", 0.474, 0.43), box("Tesla Tank", 0.54, 0.40), box("Buy!", 0.535, 0.565)])
     assert not G.Game._is_at(lk, "medevac")
+
+
+@pytest.mark.parametrize("text,amount", [("SISM", 15e6), ("O SZOT", 20e12), ("SAOB", 40e9), ("$15M", 15e6), ("2$250B", 250e9), ("S250B", 250e9)])
+def test_a_price_read_as_letters(text, amount):
+    assert R._kind(text) == "price" and R._facts("", text)[1] == amount
+
+
+def test_a_price_read_as_a_word_is_no_neighbour():
+    """Live: it ran past a Medevac whose own price was read "SISM"."""
+    lk = R.read([box("Medevac", 0.47, 0.44), box("SISM", 0.5, 0.50), box("Dawnstar", 0.61, 0.44), box("Buy!", 0.49, 0.565)])
+    assert G.Game._is_at(lk, "medevac")
+
+
+def test_a_troop_behind_the_games_message_is_bought_by_its_price(play):
+    """Live: "You rolled a Divine Frozen Leviathan!" stood over an Atlas Walker; only its $4T showed."""
+    run = play([["Seraph", "Atlas Walker", "Leviathan"]])
+    b, w = run(0)
+    w.facts = dict(REAL, **{"Atlas Walker": ("x", "$4T")})
+    w.covered.add("Atlas Walker")
+    run()
+    assert w.got == ["Atlas Walker"] and w.wasted == 0
+
+
+def test_another_troop_with_such_a_price_is_left_alone():
+    assert not R.read([box("Seraph", 0.5, 0.30), box("$4T", 0.5, 0.35)]).likely
+    assert not R.read([box("- 1 in 42.2M -", 0.5, 0.325), box("$4T", 0.5, 0.35)]).likely
+    assert R.read([box("$4T", 0.5, 0.35)]).likely[0].troop == "atlas"
+
+
+def _message_over(w, name, price):
+    """The game's message stands over a troop's name: its price shows, badly read. Close up the name is free."""
+    w.facts = dict(REAL, **{name: ("x", price)})
+    real = w.text
+
+    def text():
+        w.covered.discard(name) if abs(w.z) > 2 or abs(w.x) > 2 else w.covered.add(name)
+        return real()
+    w.text = text
+
+
+def test_a_price_misread_for_another_wanted_troops(play):
+    """"$4T" read "$3T": it goes for a Titan, and the name on the way says Atlas Walker."""
+    run = play([["Seraph", "Leviathan", "Atlas Walker"]])
+    b, w = run(0)
+    _message_over(w, "Atlas Walker", "$3T")
+    run()
+    assert w.got == ["Atlas Walker"] and b.sched.stats["bought"]["atlas"] == 1 and b.sched.stats["missed"] == 0
+
+
+def test_another_troop_with_a_wanted_ones_price_is_not_bought(play):
+    run = play([["Seraph", "Leviathan", "Golden General"]] * 5)
+    b, w = run(0)
+    _message_over(w, "Golden General", "$3T")
+    run()
+    assert w.got == [] and b.sched.stats["missed"] == 0 and b.sched.stats["rolls"] == 5

@@ -168,6 +168,7 @@ class Bot(BaseBot):
         for _ in range(2):
             self.status.activity(f"Buying {name}")
             version = g.buy(w)
+            w = g.want or w                      # (guessed by its price, and its name showed on the way)
             if version is not None:
                 self.left.pop(0)
                 self.failed_buys = 0
@@ -177,6 +178,10 @@ class Bot(BaseBot):
             self.status.activity("Walking back to the Roll button")
             g.go_back()
             if version is not None:
+                return
+            if w.guess:                          # no wanted name came up there: it was some other troop's price
+                self.left.pop(0)
+                log.info("not a wanted troop after all")
                 return
         self.left.pop(0)
         self.failed_buys += 1
