@@ -1914,7 +1914,7 @@ def test_it_jumps_once_in_front_of_the_stands(play, monkeypatch):
     assert w.got == ["Atlas Walker"] and len(jumps) <= 1 and all(hud and KEY["w"] in held for _z, hud, held in jumps)
 
 
-@pytest.mark.parametrize("cash", ["0", None, "150T", "2.5B", "28"])
+@pytest.mark.parametrize("cash", ["0", None, "150T", "289T", "28"])
 def test_without_the_cash_for_it_buy_is_never_pressed(play, cash):
     """Live (2027-01-01): with $0, E on "Buy!" opened a Robux window for the troop."""
     run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
@@ -1928,4 +1928,23 @@ def test_without_the_cash_for_it_buy_is_never_pressed(play, cash):
 def test_the_players_money():
     assert R.cash("289Sx") == 289e21 and R.cash("1.72Sp") == 1.72e24 and R.cash("$ 4T") == 4e12
     assert all(R.cash(t) is None for t in ("0", "+", "2895x", "289S", "B Build", "3.49K left"))
-    assert R.DEAREST == 200e12
+
+
+def test_a_turned_camera_is_put_right_at_every_roll(play):
+    """The owner, 2027-01-01: the camera should keep moving to the right angle, wherever it starts."""
+    b, w = play([FILLER[:3], ["Dawnstar", "Titan", "Seraph"], FILLER[:3]])(0)
+    b.game.squared = True                                # (it takes the camera for straight)
+    w.yaw = 0.06
+    b.game.stand = lambda: False
+    b.game.roll()
+    assert abs(w.yaw) < 0.03
+
+
+def test_hidden_boards_are_no_proof_of_a_straight_camera(play):
+    b, _w = play([FILLER[:3]])(0)
+    g, drags = b.game, []
+    g._drag = lambda dx, dy: drags.append(dx)
+    col = lambda x: types.SimpleNamespace(x=x, y=0.3, kinds={"price"})
+    for xs, way in (((0.432, 0.517, 0.637), 1), ((0.387, 0.48, 0.545), -1), ((0.444, 0.547, 0.654), 0), ((0.44, 0.55), 0)):
+        g.look = lambda xs=xs: types.SimpleNamespace(columns=[col(x) for x in xs])
+        assert (g._by_stands() > 0) - (g._by_stands() < 0) == way

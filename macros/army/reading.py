@@ -164,7 +164,8 @@ def _amount(text: str) -> float | None:
 
 _CASH = re.compile(r"^\W*(\d{1,3}(?:[.,]\d{1,2})?)\s?(K|M|B|T|Qa|Qi|Sx|Sp|Oc|No|Dc)\W*$")
 _STEPS = ("K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc")
-DEAREST = max(p for _o, p in _FACTS.values()) * max(px for _ox, px in _TIMES.values())       # the most a wanted troop can cost
+# Enough for any wanted troop: the dearest costs $200T. More than that, so that a lost dot ("2.89T" read "289T") can't pass.
+CASH_NEEDED = 1e15
 
 
 def cash(text: str) -> float | None:

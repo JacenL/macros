@@ -117,6 +117,7 @@ class Game:
         self.windows = 0                 # purchase windows closed in this run
         self.answered: list[float] = []  # when the game's own windows (skip, event) were clicked away
         self.squared = False             # the camera looks straight at the stands
+        self.sure = False                # ...by the boards' own line, not by what troops left in view of it
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
         self.want = None                 # what the last walk was for: a guess gets its name on the way
         self.rolls = 0                   # E pressed on Roll! in this run
@@ -362,13 +363,13 @@ class Game:
 
     def _can_pay(self) -> None:
         """Before every walk to a stand. (Live, 2027-01-01: with $0, E on "Buy!" opened a Robux window for the troop.)
-        Enough for the dearest wanted troop, whichever one it is, and it has to be read."""
+        Enough for the dearest wanted troop, and it has to be read."""
         end, c = time.time() + 1.5, None
         while c is None and time.time() < end:
             c = self.cash(self.look())
-        if c is None or c < R.DEAREST:
+        if c is None or c < R.CASH_NEEDED:
             log.info("the money at the bottom left: %s", c)
-            raise Stuck("there isn't enough cash, or it couldn't be read. Platooner needs $200T, since a troop you can't "
+            raise Stuck("there isn't enough cash, or it couldn't be read. Platooner needs $1Qa, since a troop you can't "
                         "afford opens a Robux window. Earn some, then press Start")
 
     def _press(self, lk, prompt: str) -> None:
@@ -376,7 +377,7 @@ class Game:
         shown = lk.roll if prompt == "Roll!" else lk.buy
         if shown is None or not lk.hud or time.time() - lk.t > FRESH_S:
             raise NeedRecovery(f"{prompt} was not on the screen any more")
-        if prompt == "Buy!" and (c := self.cash(lk)) is not None and c < R.DEAREST:
+        if prompt == "Buy!" and (c := self.cash(lk)) is not None and c < R.CASH_NEEDED:
             raise Stuck("the cash is running out. Earn some, then press Start")
         self._ready()
         if self.seen is not lk and (self.seen.roll if prompt == "Roll!" else self.seen.buy) is None:
@@ -422,6 +423,7 @@ class Game:
                 if gone >= 2:                            # (one look can miss it)
                     self.path.clear()
                     self.tally.count("rolls")
+                    self._straighten()
                     self.sleep(max(0.0, self.cfg["quiet_s"] - (time.time() - t0)))
                     return True
         self.rolls -= 1
@@ -1095,12 +1097,41 @@ class Game:
                 pts = (at - 0.5) * self.cfg["drag_per_x"]
             elif lk.slope is not None and abs(lk.slope) > self.cfg["slope_tol"]:       # then straight on
                 pts = -lk.slope / per
+            elif lk.slope is None and (pts := self._by_stands()):
+                log.info("camera: troops hide the boards; by the stands, %d", pts)
             else:
-                self.mid = at
+                self.mid, self.sure = at, lk.slope is not None
                 break
             self._drag(max(-500, min(500, pts)), 0)
             self.sleep(0.15)
         self.squared = True
+
+    def _by_stands(self) -> float:
+        """Troops hide the boards (live: taken for straight so, it was turned some 20 degrees and every walk went askew): a step
+        towards seeing the three stands evenly spaced. The nearer side is the wider one. 0 when they are, or can't be seen."""
+        odd = []
+        for _ in range(4):
+            xs = sorted(c.x for c in self.look().columns if c.kinds & {"price", "odds", "rarity"} and c.y < 0.42)
+            if len(xs) == 3 and all(0.04 < b - a < 0.2 for a, b in zip(xs, xs[1:])):
+                odd.append(xs[2] - 2 * xs[1] + xs[0])
+        odd.sort()
+        uneven = odd[len(odd) // 2] if len(odd) >= 2 else 0.0
+        return 0.0 if abs(uneven) < 0.022 else 100.0 if uneven > 0 else -100.0
+
+    def _straighten(self) -> None:
+        """Just after E on Roll!: the stands are empty and the boards in full view. Is the camera still straight? Whatever
+        turned it, it is put right here, roll after roll, in the time the game takes to show the new troops."""
+        for _ in range(3):
+            lk = self._until(lambda k: self._boards(k) and k.slope is not None, 0.0 if self.sure else 0.5)
+            if lk is None:
+                return
+            self.sure = True
+            if abs(lk.slope) <= 2 * self.cfg["slope_tol"]:
+                return
+            log.info("camera: turned (slope %.3f), straight again", lk.slope)
+            self._drag(max(-500, min(500, -lk.slope / self.cfg["slope_per_pt"])), 0)
+            self.home = None
+            self.sleep(0.15)
 
     def _look_round(self, test) -> bool:
         """Turn in steps, at most once round, until a look passes."""
