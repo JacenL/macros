@@ -107,6 +107,9 @@ def prices_only(fr: Frame) -> list:
     return [replace(b, x0=b.x0 + left, x1=b.x1 + left, y0=b.y0 + top, y1=b.y1 + top) for b in boxes]
 
 
+CASH = (0.05, 0.90, 0.17, 0.975)        # the player's money, at the bottom left
+
+
 class Game:
     def __init__(self, cfg: dict, inp, ctl, tally, debug_dir: str | None = None):
         self.cfg, self.inp, self.ctl, self.tally, self.debug_dir = cfg, inp, ctl, tally, debug_dir
@@ -343,11 +346,38 @@ class Game:
             os.remove(os.path.join(self.debug_dir, n))
 
     # -------------------------------------------------------------- pressing
+    @staticmethod
+    def cash(lk) -> float | None:
+        """The money shown at the bottom left, or None when it can't be read (a lone "0" can't either)."""
+        fr = lk.frame
+        x0, y0, x1, y1 = CASH
+        if fr.img is None:
+            boxes = [b for b in fr.text if x0 < b.cx / fr.W < x1 and y0 < b.cy / fr.H < y1]
+        else:                                            # (its green alone: read whole in 157 of 161 pictures, never wrongly; as it is, in 73)
+            part = fr.img[int(y0 * fr.H):int(y1 * fr.H), int(x0 * fr.W):int(x1 * fr.W)]
+            ink = 255 - cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (35, 90, 150), (75, 255, 255))
+            ink = cv2.copyMakeBorder(ink, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
+            boxes = Frame(cv2.cvtColor(ink, cv2.COLOR_GRAY2BGR), fr.ts).ocr()
+        return next((c for b in boxes if (c := R.cash(b.text)) is not None), None)
+
+    def _can_pay(self) -> None:
+        """Before every walk to a stand. (Live, 2027-01-01: with $0, E on "Buy!" opened a Robux window for the troop.)
+        Enough for the dearest wanted troop, whichever one it is, and it has to be read."""
+        end, c = time.time() + 1.5, None
+        while c is None and time.time() < end:
+            c = self.cash(self.look())
+        if c is None or c < R.DEAREST:
+            log.info("the money at the bottom left: %s", c)
+            raise Stuck("there isn't enough cash, or it couldn't be read. Platooner needs $200T, since a troop you can't "
+                        "afford opens a Robux window. Earn some, then press Start")
+
     def _press(self, lk, prompt: str) -> None:
         """E on a prompt that ``lk``, a fresh look, shows."""
         shown = lk.roll if prompt == "Roll!" else lk.buy
         if shown is None or not lk.hud or time.time() - lk.t > FRESH_S:
             raise NeedRecovery(f"{prompt} was not on the screen any more")
+        if prompt == "Buy!" and (c := self.cash(lk)) is not None and c < R.DEAREST:
+            raise Stuck("the cash is running out. Earn some, then press Start")
         self._ready()
         if self.seen is not lk and (self.seen.roll if prompt == "Roll!" else self.seen.buy) is None:
             raise NeedRecovery(f"{prompt} was not on the screen any more")       # (_ready looked again)
@@ -610,6 +640,7 @@ class Game:
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
+        self._can_pay()
         self.want, self.confirmed, self.pressed = want, "", False
         self.words.clear()                               # (a message about the one before is not about this one)
         lk = self._until(lambda k: k.hud and k.roll, 0.5)

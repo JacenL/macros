@@ -162,6 +162,17 @@ def _amount(text: str) -> float | None:
     return n * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12, "Qa": 1e15}.get(m[2], 1)
 
 
+_CASH = re.compile(r"^\W*(\d{1,3}(?:[.,]\d{1,2})?)\s?(K|M|B|T|Qa|Qi|Sx|Sp|Oc|No|Dc)\W*$")
+_STEPS = ("K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc")
+DEAREST = max(p for _o, p in _FACTS.values()) * max(px for _ox, px in _TIMES.values())       # the most a wanted troop can cost
+
+
+def cash(text: str) -> float | None:
+    """The player's money ("289Sx"). None unless the number and its letters are both read whole."""
+    m = _CASH.match(text.strip().translate(_ALIKE))
+    return float(m[1].replace(",", ".")) * 1000.0 ** (_STEPS.index(m[2]) + 1) if m else None
+
+
 def _facts(odds: str, price: str) -> tuple:
     return (_amount(re.sub(r"^.*?[il1][nh](?![a-z])", "", odds, count=1, flags=re.I)), _amount(_bare(price)))
 

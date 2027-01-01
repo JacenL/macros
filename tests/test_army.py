@@ -145,6 +145,7 @@ class World:
         self.speed = 14.0
         self.held, self.troops, self.up_at, self.toast = set(), [None] * 3, None, None
         self.got, self.wasted, self.rolled, self.extra = [], 0, 0, []
+        self.cash = "289Sx"
         clock.world = self
 
     # what the character does
@@ -193,7 +194,7 @@ class World:
     # what the screen says
     def text(self):
         out = [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
-               box("Titan Pack", 0.9, 0.4), box("Rebirth", 0.05, 0.5)]
+               box("Titan Pack", 0.9, 0.4), box("Rebirth", 0.05, 0.5), *([box(self.cash, 0.07, 0.94)] if self.cash else [])]
 
         def put(t, wx, wz, y, always=False):
             if t in self.covered:
@@ -1081,6 +1082,7 @@ def test_a_new_troop_only_costs_a_second_look(play):
 
 
 def test_the_sharper_read_finds_the_name(play, monkeypatch):
+    monkeypatch.setattr(G.Game, "cash", staticmethod(lambda lk: 289e21))      # (the picture is a pretend one)
     run = play([["Orbital Uplink", "Titan", "Seraph"]])
     _b, w = run(0)
     real, snap = w.text, G.snap
@@ -1910,3 +1912,20 @@ def test_it_jumps_once_in_front_of_the_stands(play, monkeypatch):
     w.follow = True
     run()
     assert w.got == ["Atlas Walker"] and len(jumps) <= 1 and all(hud and KEY["w"] in held for _z, hud, held in jumps)
+
+
+@pytest.mark.parametrize("cash", ["0", None, "150T", "2.5B", "28"])
+def test_without_the_cash_for_it_buy_is_never_pressed(play, cash):
+    """Live (2027-01-01): with $0, E on "Buy!" opened a Robux window for the troop."""
+    run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
+    b, w = run(0)
+    w.cash, pressed, press = cash, [], b.game.inp.press_prompt      # (the money, from here on)
+    b.game.inp.press_prompt = lambda p, *a: (pressed.append(p), press(p, *a))
+    run()
+    assert w.got == [] and "Buy!" not in pressed and b.exit_code == 4 and "cash" in b.ctl.reason
+
+
+def test_the_players_money():
+    assert R.cash("289Sx") == 289e21 and R.cash("1.72Sp") == 1.72e24 and R.cash("$ 4T") == 4e12
+    assert all(R.cash(t) is None for t in ("0", "+", "2895x", "289S", "B Build", "3.49K left"))
+    assert R.DEAREST == 200e12
