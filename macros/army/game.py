@@ -276,15 +276,15 @@ class Game:
     def read_names(self) -> tuple[list[R.Name], int]:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
-        first, seen, sure, up = None, [], [], []
+        first, seen, sure, up, settled = None, [], [], [], []
         t0, looks_up, peeked, labels, known = time.time(), 0, 0, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
-            return lk.known >= 3 and not lk.unclear and not covered(lk)
+            return (lk.known >= 3 or len(settled) >= 3) and not lk.unclear and not covered(lk)
 
         def covered(lk) -> list:                         # high up, by the game's own lines: a price and no real name
             return [c for c in lk.columns if c.y < 0.26 and c.kinds & {"price", "odds", "rarity"}
-                    and "facts" not in c.kinds and not any(R.troops_in(n) for n in c.names)]
+                    and not c.kinds & {"facts", "other"} and not any(R.troops_in(n) for n in c.names)]
 
         def named(lk, x) -> bool:
             return any(abs(c.x - x) < 0.05 and any(R.troops_in(n) for n in c.names) for c in lk.columns)
@@ -299,6 +299,13 @@ class Game:
             before, seen = seen, [w for lk in looks for w in lk.wanted]
             for lk in looks:
                 keep(lk, before)
+                settle(lk)
+
+        def settle(lk) -> None:                          # (the stands stay where they are across the screen, look after look)
+            if lk.marks >= R.SURE_MARKS:
+                for x in lk.settled + [w.x for w in sure]:
+                    if not any(abs(x - o) < 0.065 for o in settled):
+                        settled.append(x)
 
         def keep(lk, before) -> None:
             for c in stands(lk):                         # the stands read so far, each once
@@ -313,6 +320,7 @@ class Game:
 
         while True:
             lk = near = self.look()
+            settle(lk)
             done = clear(lk)
             if not done and (lk.columns or lk.wanted) and lk.frame.img is not None:      # in doubt: once more, sharper
                 near = R.read(lk.frame.ocr(NAMES), lk.frame.W, lk.frame.H)
@@ -364,7 +372,7 @@ class Game:
         self.tally.last = [{"name": c["name"], "want": c["want"]} for c in up[:3]]
         log.info("names: %s%s", [c["name"] for c in up],
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
-        return self.targets(sure, up), min(3, max(len(up), known))
+        return self.targets(sure, up), min(3, max(len(up), known, len(settled)))
 
     def targets(self, wanted, row):
         """Keep each stand fixed for this roll, even after its neighbour is bought."""

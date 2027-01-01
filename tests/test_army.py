@@ -133,6 +133,7 @@ class World:
         self.x = self.z = self.tilt = 0.0
         self.yaw, self.zoom = 0.0, 1.0
         self.covered = set()
+        self.facts = {}                  # troop -> (odds, price), for tests about those
         self.banner = False
         self.look_s = 0.1
         self.follow = False              # "Roll!" moves on the screen with the button, as in the game
@@ -213,7 +214,7 @@ class World:
                 top = 0.09 if i in self.tall and self.z < 3 else 0.33
                 if self.banner and t == "Atlas Walker":
                     top = 0.175
-                for k, line in enumerate(("Divine", t, "1 in 750K", "$4.5Qa")):
+                for k, line in enumerate(("Divine", t, *self.facts.get(t, ("1 in", "$4.5Qa")))):     # (odds unread: they settle nothing)
                     if top + 0.025 * k - self.tilt * 0.0003 > 0.12:         # else behind the game's buttons
                         put(line, sx, sz, top + 0.025 * k)
         if self.near_stand() is not None:
@@ -1151,7 +1152,7 @@ def test_a_wanted_name_first_seen_late_gets_its_second_look(play):
     b, w = play([FILLER[:3]])(0)
     w.troops = ["Orbital Uplink", "Gold Titan", "Seraph"]
     # no price, odds or rarity over it: only a second look can confirm it
-    _garbled(w, 12, extra=lambda k, out: [t for t in out if t.text not in ("Divine", "1 in 750K", "$4.5Qa") or abs(t.cx - 0.5) > 0.05])
+    _garbled(w, 12, extra=lambda k, out: [t for t in out if t.text not in ("Divine", "1 in", "$4.5Qa") or abs(t.cx - 0.5) > 0.05])
     b.cfg["names_wait_s"] = 1.15                      # (looks take 0.1 s: the name shows as this ends)
     assert [x.troop for x in b.game.read_names()[0]] == ["titan"]
 
@@ -1246,7 +1247,7 @@ def test_a_titan_behind_the_green_line_is_bought(play):
     run = play([["Tesla Tank", "Titan", "Seraph"]])
     b, w = run(0)
     w.covered.add("Titan")
-    real, facts = w.text, {"1 in 750K": "- 1 in 60M -", "$4.5Qa": "$3T"}
+    real, facts = w.text, {"1 in": "- 1 in 60M -", "$4.5Qa": "$3T"}
 
     def text():
         out = real()
@@ -1265,3 +1266,51 @@ def test_a_read_name_goes_before_odds_and_price():
 def test_glued_names_are_told_apart_by_odds_and_price():
     lk = R.read([box("titanrecruit", 0.5, 0.3), box("- 1 in 60M -", 0.5, 0.325), box("$3T", 0.5, 0.35)])
     assert [n.troop for n in lk.wanted] == ["titan"] and lk.sure
+
+
+REAL = {"Tesla Tank": ("- 1 in 1.21M -", "$6B"), "Seraph": ("- 1 in 42.3M -", "$200B"), "Golden General": ("- 1 in 869K -", "$400M"),
+        "Titan": ("- 1 in 60M -", "$3T"), "Medevac": ("- 1 in 68.8K -", "$15M"), "Atlas Walker": ("- 1 in 51.1M -", "$4T"),
+        "Leviathan": ("- 1 in 42.2M -", "$1T")}
+
+
+@pytest.mark.parametrize("odds,price,other", [
+    ("- 1 in 42.3M -", "$200B", True), ("- 1 in 42.2M -", "$1T", True), ("- 1 in 60M -", "$8T", False), ("- 1 in 66M -", "$3T", False),
+    ("1 in", "$1T", False), ("- 1 in 480M -", "$1T", False), ("- 1 in 869K -", "$400M", True), ("- 1 in 869K -", "$45M", False)])
+def test_odds_and_price_rule_a_wanted_troop_out(odds, price, other):
+    """One misread number in a wanted troop's label never rules it out."""
+    assert R.not_wanted(odds, price) is other
+
+
+@pytest.mark.parametrize("price,other", [("$200B", True), ("$5K", True), ("$3T", False), ("$15M", False), ("$150", False), ("$8", False)])
+def test_a_price_in_billions_is_no_wanted_troops(price, other):
+    assert R.other_price(price) is other
+
+
+def test_in_a_storm_with_every_name_covered_it_keeps_rolling(play):
+    """Live: a storm and boosts put three more lines over the names, and 12 of 20 rolls counted as unread."""
+    run = play([["Tesla Tank", "Seraph", "Golden General"]] * 14 + [["Seraph", "Titan", "Leviathan"]])
+    b, w = run(0)
+    w.facts = REAL
+    w.covered |= set(REAL)
+    run()
+    assert w.got == ["Titan"] and w.wasted == 0
+    assert b.sched.stats["unread"] == 0
+
+
+@pytest.mark.parametrize("name", ["Titan", "Medevac", "Atlas Walker"])
+def test_with_real_prices_a_covered_troop_is_bought(play, name):
+    run = play([["Tesla Tank", "Seraph", name], [name, "Leviathan", "Seraph"]])
+    b, w = run(0)
+    w.facts = REAL
+    w.covered.add(name)
+    run(4)
+    assert w.got == [name, name] and w.wasted == 0
+
+
+@pytest.mark.parametrize("lines,settled,wanted", [
+    ([("- 1 in 60M -", .20), ("$3B", .225)], 0, []),                                       # its price misread, its odds not
+    ([("1 in 10K", .18), ("- 1 in 60M -", .195), ("$5K", .21), ("$3T", .225)], 0, ["titan"]),
+    ([("- 1 in 42.3M -", .20), ("$200B", .225)], 1, []), ([("$200B", .225)], 1, []), ([("$400M", .225)], 0, [])])
+def test_what_settles_a_stand(lines, settled, wanted):
+    lk = R.read([box(t, 0.5, y) for t, y in lines])
+    assert len(lk.settled) == settled and [n.troop for n in lk.wanted] == wanted
