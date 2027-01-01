@@ -160,6 +160,13 @@ def by_price(price: str) -> tuple | None:
                  if p and abs(p / (p1 * px) - 1) < 0.012), None)
 
 
+def by_odds(odds: str) -> tuple | None:
+    """(troop, version) of the wanted troop with these odds. Alone they don't prove it: its name has to be there too."""
+    o = _facts(odds, "")[0]
+    return next(((troop, version) for troop, (o1, _p) in _FACTS.items() for version, (ox, _px) in _TIMES.items()
+                 if o and abs(o / (o1 * ox) - 1) < 0.012), None)
+
+
 def not_wanted(odds: str, price: str) -> bool:
     """Some other troop's odds and price, whoever it is: both read, and neither is near any of a wanted one's.
     (One misread digit in one of them is not enough to rule a wanted troop out.)"""
@@ -248,6 +255,12 @@ def _hints(text: str) -> bool:
     """A wanted name's letters are in there, even if nothing tells it apart from its neighbours ("titanrecruit")."""
     letters = "".join(w.lower() for w, _a, _b in _words(text))
     return any(t in letters for t in ("titan", "medevac", "atlaswalker"))
+
+
+def _run_in(text: str) -> list[str]:
+    """Wanted troops whose letters are in a line, one misread, run into another name ("Medevatleavy Gunship")."""
+    letters = "".join(w.lower() for w, _a, _b in _words(text))
+    return [k for k, t in (("titan", "titan"), ("medevac", "medevac"), ("atlas", "atlaswalker")) if _find(t, letters, len(t) // 6)]
 
 
 def _kind(text: str) -> str | None:
@@ -531,7 +544,7 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                 lk.known += n
                 if b.x1 - b.x0 < 0.15 * W and one_troop(b.text):
                     lk.settled.append(b.cx / W)
-                lk.unclear |= troops_in(b.text) > 0 and _hints(b.text) and not wanted_in(b, W, H)
+                lk.unclear |= troops_in(b.text) > 0 and bool(_run_in(b.text)) and not wanted_in(b, W, H)
             for n in wanted_in(b, W, H):
                 if any(abs(c.x - n.x) < 0.05 and abs(c.y - n.y) < 0.09 and c.whole for c in lk.columns):
                     lk.sure.add(len(lk.wanted))
@@ -542,6 +555,10 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         other = any(one_troop(n) for n in c.names)
         pairs = [(o, ox, oy, p) for o, ox, oy in c.odds for p, px, py in c.price if abs(px - ox) < 0.03 and 0 < py - oy < 0.045]
         who = None if other else next(((w, ox, oy) for o, ox, oy, p in pairs if (w := by_facts(o, p))), None)
+        if who is None and not other:                    # its odds, under a line its name has run into
+            who = next(((w, ox, oy) for o, ox, oy in c.odds if (w := by_odds(o)) and any(
+                w[0] in _run_in(b.text) and troops_in(b.text) > 1 and b.x0 / W - 0.02 < ox < b.x1 / W + 0.02
+                and 0 < oy - b.cy / H < 0.06 for b in boxes)), None)
         if who:
             (troop, version), ox, oy = who
             lk.sure.add(len(lk.wanted))

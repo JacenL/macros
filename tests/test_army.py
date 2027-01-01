@@ -1448,3 +1448,27 @@ def test_the_event_windows_real_x_is_found():
     img, cut = np.zeros((1964, 3024, 3), np.uint8), cv2.imread(f)
     img[526:526 + cut.shape[0], 1819:1819 + cut.shape[1]] = cut
     assert G.event_x(types.SimpleNamespace(img=img, W=3024, H=1964), 0.6017, 0.3131) == pytest.approx((0.708, 0.32), abs=0.01)
+
+
+def test_a_medevac_run_into_its_neighbour_is_bought_by_its_odds():
+    """Live: "Medevatleavy Gunship" counted as two troops it knows, and the Medevac rolled past."""
+    line = [box("Leviathan", 0.491, 0.24), box("Medevatleavy Gunship", 0.64, 0.316, w=0.16)]
+    lk = R.read(line)
+    assert lk.unclear and not lk.wanted
+    lk = R.read(line + [box("Mythic", 0.583, 0.295), box("1 in 68.8K-", 0.585, 0.349), box("-1in 5.84K.= tayed", 0.678, 0.34)])
+    assert [(n.troop, round(n.x, 3)) for n in lk.wanted] == [("medevac", 0.585)] and lk.sure == {0}
+    lk = R.read([box("Phantom Tank Heavy Gunship", 0.64, 0.316, w=0.16), box("1 in 68.8K-", 0.585, 0.349)])
+    assert not lk.wanted and not lk.unclear
+
+
+@pytest.mark.parametrize("xs, buy, right, middle", [      # live, 2026-12-31: a Medevac on the right, its name unread
+    ((0.43, 0.53, 0.53, 0.54, 0.65, 0.65), 0.55, False, True), ((0.33, 0.45, 0.59), 0.47, False, True),
+    ((0.30, 0.30, 0.42, 0.59), 0.56, True, False)])
+def test_whose_buy_it_is_by_the_order_of_the_three(xs, buy, right, middle):
+    lk = types.SimpleNamespace(wanted=[], rivals=[(x, 0.44, False, False) for x in xs])
+    assert (abs(G.by_order(lk, 1) - buy) < 0.05) is right and (abs(G.by_order(lk, 0) - buy) < 0.05) is middle
+
+
+def test_two_labels_do_not_tell_the_order():
+    lk = types.SimpleNamespace(wanted=[], rivals=[(x, 0.38, False, False) for x in (0.3, 0.27, 0.27, 0.44)])
+    assert G.by_order(lk, 1) is None and G.by_order(lk, None) is None

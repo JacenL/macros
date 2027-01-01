@@ -67,6 +67,23 @@ def event_x(fr, x1: float, y: float) -> tuple | None:
     return found[0] if len(found) == 1 else None
 
 
+def by_order(lk, stand: int | None) -> float | None:
+    """Where the label of stand -1, 0 or 1 is, by its place among the three, when all three are in view: whatever it
+    says (live: a Medevac's own name, badly read, was taken for another troop's, and it walked on past it)."""
+    if stand is None:
+        return None
+    groups: list[list] = []
+    for x, y, *_ in sorted([(w.x, w.y) for w in lk.wanted] + [(r[0], r[1]) for r in lk.rivals]):
+        if groups and x - groups[-1][-1][0] < 0.06:
+            groups[-1].append((x, y))
+        else:
+            groups.append([(x, y)])
+    at = [min(g, key=lambda p: p[1])[0] for g in groups]         # (the name is the highest line)
+    if len(at) != 3 or not all(0.07 < b - a < 0.25 for a, b in zip(at, at[1:])):
+        return None
+    return at[stand + 1]
+
+
 class Stuck(Exception):
     """A person should look: the run ends with this message."""
 
@@ -521,9 +538,15 @@ class Game:
         def there(k) -> bool:
             """Its "Buy!". With the name hidden: far enough along to be past the middle stand, for a side one."""
             on_the_way = want.stand is None or want.stand and time.time() - began < self.cfg["side_walk_s"]
-            if k.buy and not (ok := self._is_at(k, want.troop, not on_the_way)):
-                refused.append((round(time.time() - began, 1), round(k.buy[0], 2), [(round(r[0], 2), round(r[1], 2)) for r in k.rivals]))
-            return bool(k.buy) and ok
+            if not k.buy:
+                return False
+            own = by_order(k, want.stand) if self._nearest(k, want.troop, x) is None else None
+            ok = abs(own - k.buy[0]) < 0.05 if own is not None else self._is_at(k, want.troop, not on_the_way)
+            if not ok:
+                refused.append((round(time.time() - began, 1), round(k.buy[0], 2), [(round(r[0], 2), round(r[1], 2), "known" if r[3] else "") for r in k.rivals]))
+                if self.trace and len(refused) <= 3:
+                    self.picture(f"refused{len(refused)}")
+            return ok
 
         while time.time() < end:
             # If the banner hides the name, stay on the same heading.
@@ -546,6 +569,8 @@ class Game:
                         self.want = want = replace(want, troop=named.troop, variant=named.variant, guess=False)
                     if mine:
                         x = mine.x
+                    elif (own := by_order(lk, want.stand)) is not None:
+                        x = own
                     else:                                # hidden behind the banner: by how far it has gone sideways
                         x += self.cfg["x_per_s"] * (time.time() - t) * (("a" in keys) - ("d" in keys))
                     t = time.time()
