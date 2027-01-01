@@ -1867,3 +1867,46 @@ def test_pushing_at_the_button_is_noticed_while_its_words_jitter(play):
     assert b.game._stood(R.Look(roll=(0.541, 0.574)), R.Look(button=(0.56, 0.5), roll=(0.55, 0.575)), ["w"])
     assert not b.game._stood(a, R.Look(button=(0.542, 0.56)), ["w"]) and not b.game._stood(a, R.Look(button=(0.562, 0.524)), ["a"])
     assert not b.game._stood(a, R.Look(), ["w"])
+
+
+def test_a_slide_past_a_stand_is_walked_back(play):
+    """Live: it slid past an Atlas Walker, the camera stuck behind it showed nothing, and it walked on forward, blind."""
+    run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
+    b, w = run(0)
+    real, post, slid = w.text, w.post, []
+
+    def after(desc):
+        before = set(w.held)
+        post(desc)
+        if before and not w.held and w.near_stand() == 1 and not slid:
+            slid.append(1)
+            w.z = 18.0                                   # past it
+
+    def text():
+        out = real()
+        return [t for t in out if t.text in ("FIGHT", "AUTO: OFF", "Rebirth") or "offline" in t.text] if w.z > 11 else out
+    w.post, w.text = after, text
+    run()
+    assert slid and w.got == ["Atlas Walker"] and w.near_button() and b.exit_code == 0
+
+
+def test_behind_the_stands_it_backs_out_first(play):
+    b, w = play([FILLER[:3]])(0)
+    real = w.text
+    w.text = lambda: [t for t in real() if t.text in ("FIGHT", "AUTO: OFF", "Rebirth") or "offline" in t.text] if w.z > 11 else real()
+    w.z, b.game.past, b.game.switched, far = 16.0, True, False, []
+    step = w.move
+    w.move = lambda dt: (step(dt), far.append(w.z))
+    b.game.go_back()
+    assert w.near_button() and max(far) <= 16.0 and not b.game.past
+
+
+def test_it_jumps_once_in_front_of_the_stands(play, monkeypatch):
+    run = play([["Dawnstar", "Atlas Walker", "Seraph"]])
+    b, w = run(0)
+    b.game.cfg = {**b.game.cfg, "jump": True}
+    jumps = []
+    monkeypatch.setattr(b.game.inp, "jump", lambda *a: jumps.append((round(w.z), b.game.seen.hud, sorted(w.held))))
+    w.follow = True
+    run()
+    assert w.got == ["Atlas Walker"] and len(jumps) <= 1 and all(hud and KEY["w"] in held for _z, hud, held in jumps)

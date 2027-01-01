@@ -13,4 +13,5 @@ class Allow:
     # ...of those, the ones inside a no-click area: name -> the only rectangle (normalised)
     # where that area does not count
     masked: dict = field(default_factory=dict)
+    jump: bool = False           # may it jump (Space, only through Inputs.jump)
     scroll: bool = False         # may it turn the scroll wheel

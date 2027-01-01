@@ -1,7 +1,8 @@
 """Keyboard/mouse output (tagged CGEvents) and real-user-input monitoring.
 
 Safety properties enforced here, independent of any game logic:
-  * Enter/Return/Space/Escape and any modifier combos are never sent.
+  * Enter/Return/Escape and any modifier combos are never sent. Space goes out only through
+    ``jump``, for a macro whose allow list has it (the owner's OK, 2027-01-01: Platooner).
   * Only the keys, prompts and clicks on the macro's allow list (``allow.Allow``)
     are sent. E goes out only through ``press_prompt``, for a listed prompt.
   * Clicks inside the configured no-click rectangles are refused, except on the few
@@ -56,8 +57,9 @@ def precise_sleep(s: float, check=None) -> None:
 F8, F9 = 100, 101
 KEY_P, KEY_Q = 35, 12   # with Control+Option: pause/resume, quit
 # never sent under any circumstances (Enter could confirm a Buy button, Space
-# can activate focused GUI buttons, Escape opens menus)
+# can activate focused GUI buttons, Escape opens menus); Space has one way out, ``Inputs.jump``
 FORBIDDEN_KEYCODES = {36, 76, 52, 49, 53}
+SPACE = 49
 
 
 class Paused(Exception):
@@ -119,6 +121,7 @@ class Inputs:
         self.allow = allow
         self._key_codes = {KEY[k] for k in allow.keys} - {KEY["e"]}
         self._e_granted = False          # only while press_prompt presses it
+        self._jump_granted = False       # only while jump presses Space
         self.dry = dry                   # dry=True: log only, post nothing (tests)
         self._src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
         self._held: set[int] = set()
@@ -152,9 +155,10 @@ class Inputs:
         self.last_post = time.time()
 
     def _key(self, code: int, down: bool):
-        if code in FORBIDDEN_KEYCODES:
+        jump = code == SPACE and self._jump_granted
+        if code in FORBIDDEN_KEYCODES and not jump:
             raise ValueError(f"refusing to send forbidden key code {code}")
-        if down and code not in self._key_codes and not (code == KEY["e"] and self._e_granted):
+        if down and not jump and code not in self._key_codes and not (code == KEY["e"] and self._e_granted):
             raise ValueError(f"refusing key code {code}: not on this macro's allow list")
         if down:
             self._ensure_focus()
@@ -193,6 +197,23 @@ class Inputs:
             self.tap("e", hold_s)
         finally:
             self._e_granted = False
+
+    def jump(self, hold_s: float = 0.06):
+        """One jump: the only way Space is ever sent. The caller has just seen the game's own screen, with no
+        window open (Space could press a button of one)."""
+        if not self.allow.jump:
+            raise ValueError("refusing to jump: not on this macro's allow list")
+        self.ctl.check()
+        self._ensure_focus()
+        self._jump_granted = True
+        try:
+            self._key(SPACE, True)
+            try:
+                self._sleep(hold_s)
+            finally:
+                self._key(SPACE, False)
+        finally:
+            self._jump_granted = False
 
     def hold(self, keys: list[str], seconds: float):
         """Hold several movement keys together (e.g. ['w','d']) for a while."""

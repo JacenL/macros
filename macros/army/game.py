@@ -119,6 +119,7 @@ class Game:
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
         self.asked = False               # the game asked before rolling past a rare troop, and was told No
+        self.past = False                # on the way back from the stands (see go_back)
         self.mid = 0.5                   # where the middle board is on the screen
         self.nearer = 0                  # small steps back in since the last zoom
         self.tilted = 0.0                # drag points the camera still has to be tilted back
@@ -615,12 +616,14 @@ class Game:
         if not lk:
             return None
         self.path.clear()
+        self.past = True                                 # (from here on: with nothing in view it is among or behind the stands)
         end = time.time() + self.cfg["walk_max_s"]
         mine = self._nearest(lk, want.troop, want.x)
         x = mine.x if mine else want.x
         keys = self._steer(x)
         began = time.time()
         rounds = backs = lost = 0
+        jumped = not self.cfg["jump"]
         by = lk.button[1] if lk.button else self.cfg["button_at"][1]         # how low the button's words are: how far forward it is
         still, since = lk, time.time()                   # where the button is: it moves on the screen as the walk goes
 
@@ -654,6 +657,13 @@ class Game:
                     now = time.time()
                     by = lk.button[1] if lk.button else by + self.cfg["y_per_s"] * (now - at_t) * (("w" in keys) - ("s" in keys))
                     at_t = now
+                    if not jumped and lk.hud and "w" in keys and lk.button and lk.button[1] >= self.cfg["jump_y"] and time.time() - lk.t < FRESH_S:
+                        jumped = True                    # onto the stand, once, still walking (the look is this fresh)
+                        self._no_dialog()
+                        self.inp.jump()
+                        self.sleep(self.cfg["land_s"])
+                        still, since = None, time.time()
+                        break
                     if not lk.hud or there(lk):          # (another stand's Buy! on the way: walk on)
                         break
                     lost = 0 if lk.button or lk.roll or lk.buy or lk.wanted or lk.columns else lost + 1
@@ -707,11 +717,17 @@ class Game:
                 # At rest, look again, always. (Live, 2027-01-01: E straight after the look taken while walking went to
                 # "Roll!" instead, and rolled a Gold Titan away.)
                 lk = self.look()
-                if not there(lk):                        # a step too far: back the way it came
-                    if not lk.buy and backs < 3:
-                        backs += 1
-                        self._step([{"w": "s", "s": "w", "a": "d", "d": "a"}[k] for k in keys], 0.1)
-                        still, since = None, time.time()
+                back = [{"w": "s", "s": "w", "a": "d", "d": "a"}[k] for k in keys]
+                stepped = False
+                while not there(lk) and not lk.buy and backs < 3:
+                    # A step too far: back the way it came, until "Buy!" shows again. (Live: a slide past an Atlas Walker left
+                    # the camera stuck behind it with nothing in view; on forward from there, it ended up behind the stands.)
+                    backs, stepped = backs + 1, True
+                    self._step(back, 0.1 if self._anything(lk) else 0.2)
+                    lk = self.look()
+                # (after a step back a "Buy!" under hidden names can be the stand's before this one: then only with its name)
+                if not there(lk) or stepped and not self._nearest(lk, want.troop, lk.buy[0]):
+                    still, since = None, time.time()
                     continue
                 before = self._nearest(lk, want.troop, lk.buy[0])
                 if want.guess and (named := min(lk.wanted, key=lambda w: abs(w.x - lk.buy[0]), default=None)) and abs(named.x - lk.buy[0]) < 0.06:
@@ -744,6 +760,11 @@ class Game:
     def _mark(lk):
         """Something that stands still in the world: the Roll button, by its prompt or its words."""
         return lk.roll or lk.button
+
+    @staticmethod
+    def _anything(lk) -> bool:
+        """Something of the button or the stands is in view."""
+        return bool(lk.button or lk.roll or lk.buy or lk.wanted or lk.columns)
 
     def _stood(self, a, b, keys) -> bool:
         """Between two looks of a walk, did the button stay where it was? Its words with its words, its prompt with its
@@ -884,6 +905,8 @@ class Game:
             if self.seen is not None and self.seen.roll:
                 break
         self.path.clear()
+        out = 8 if self.past else 0                      # (behind the stands the boards are no way home: back out first)
+        self.past = False
         before = blind = None                            # (the step before this look, and where the button was)
         unseen = 0                                       # steps since it was last seen
         beside, stops = False, 0                         # something stood in the way sideways: first all the way past it
@@ -893,6 +916,12 @@ class Game:
                 continue
             if lk.roll:
                 return
+            if out and not self._anything(lk):
+                out -= 1
+                self._ready()
+                self.inp.hold(["s"] if out % 3 else ["s", "a"] if out % 2 else ["s", "d"], 0.3)     # (a stand can be in the way)
+                continue
+            out = 0
             if not lk.button:
                 if blind is None:
                     blind = time.time()

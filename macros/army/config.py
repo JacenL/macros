@@ -27,6 +27,9 @@ DEFAULTS: dict = {
     "quiet_s": 2.6,                           # after E nothing can be read this soon
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
+    "jump": False,                            # jump onto the stand to buy (the owner's idea; to be compared live)
+    "jump_y": 0.60,                           # with the button's words this low it is right in front of the stands (LIVE)
+    "land_s": 0.5,                            # from the jump until it stands still on top (LIVE)
     "told_s": 7.0,                            # the "You rolled a ...!" message is gone by then
     "peek_pts": 90,                           # LIVE: a Titan's name is behind FIGHT or the game's green line: from lower down it is lower.
                                               # 50 put it right behind the line (8 Titans rolled past in 150 rolls); over 100 the army is in the way

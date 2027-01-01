@@ -88,7 +88,7 @@ Things that look like a match and aren't:
 ## What it may press
 
 - E, on "Roll!" and "Buy!" only
-- W, A, S, D to move
+- W, A, S, D to move, and a jump (Space, `Inputs.jump` only) to get onto a stand. Off (`jump` in the config) until it has been compared live with walking
 - Dragging the camera and holding I and O to zoom
 - The X of a purchase window, and nothing else with the mouse
 

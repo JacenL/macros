@@ -517,3 +517,21 @@ def test_a_purchase_window_that_only_became_unreadable_stops_everything(g, frame
     with pytest.raises(Stopped):
         g.close_purchase(g.snap(), pw)
     assert len([p for p in g.inp.posted if p[0] == "down"]) == 1
+
+
+def test_space_goes_out_only_as_a_jump_of_a_macro_that_may():
+    from macros.registry import MACROS
+    sandwich, army = (Inputs(Controller(), (1512, 982), [], allow=MACROS[k].allow, dry=True) for k in ("sandwicher", "platooner"))
+    with pytest.raises(ValueError):
+        sandwich.jump()
+    for inp in (sandwich, army):
+        with pytest.raises(ValueError):
+            inp._key(49, True)
+    assert not sandwich.posted and not army.posted
+    army.jump(0.0)
+    assert army.posted == [("key", 49, True), ("key", 49, False)]
+    with pytest.raises(ValueError):                      # (and the grant ends with it)
+        army._key(49, True)
+    army.ctl.stop("test")
+    with pytest.raises(Stopped):
+        army.jump()

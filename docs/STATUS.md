@@ -28,9 +28,14 @@ Finished and merged: camera, packaging, readme. Codex reviews each change to Pla
 | Before | 40 | 5.4 s | 11.4 s | 5 | 10 of 11 |
 | Prices decide | 101 | 5.4 s | 11.2 s | 18 | 26 of 27 (a Gold Titan rolled past) |
 | The same, with what that run showed fixed | 101 | 5.0 s | 12.5 s | 9 | 34 of 35 (a Titan struck off by mistake) |
+| Final version, E only after a look at rest | 34 | 5.2 s | 10.8 s | 1 | 9 of 10, then it got lost behind the stands and stopped |
 
+- Two runs in between went worse, each for a cause that is now fixed with a test: E pressed straight after a look on the move went to
+  "Roll!" and lost a Gold Titan (40 rolls, 7 of 9), and it pushed at the button or went to the wrong stand (49 rolls, 15 of 16).
+- Not run live yet: the way back from behind the stands, and jumping onto a stand to buy (the owner's idea, allowed on 2027-01-01,
+  off until compared: `jump` in the config).
 - Rolls a minute (8.5, 8.7, 8.2) depend mostly on how many wanted troops come up. The game takes about 3.6 s of each roll to show it.
-- Both misses are fixed, each with a test. The second fix has not run live yet.
+- Both misses in the table's long runs are fixed, each with a test.
 - Zooming out further is no way round the tilts: one step more and the game stops drawing the names.
 - The game's daily rewards window once opened by itself. Platooner stops then, since it doesn't know that window's X.
 
