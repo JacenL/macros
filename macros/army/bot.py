@@ -177,15 +177,21 @@ class Bot(BaseBot):
             if not sure and w.troop in g.words:          # the message came a little later
                 version = g.words[w.troop]
                 self._count(w, version, "its message")
-            elif version is not None and not sure:       # its name was gone, but was it bought?
+            elif g.pressed and not sure:                 # E on its Buy!, but was it bought?
                 g.stand()                            # (from where the stands' places are known)
                 up = g.still_up(w)
                 if w.troop in g.words:
-                    self._count(w, g.words[w.troop] or version, "its message")
+                    version = g.words[w.troop]
+                    self._count(w, version, "its message")
+                elif up is False and w.guess:            # bought, and its message named no wanted troop
+                    self.left.pop(0)
+                    log.info("not a wanted troop after all: only its price was the same")
+                    return
                 elif up is False:
+                    version = version or w.variant
                     self._count(w, version, "its empty stand")
                 else:
-                    log.info("%s %s", full_name(w.troop, version),
+                    log.info("%s %s", full_name(w.troop, w.variant),
                              "is still on its stand" if up else "may have been bought: its stand could not be read")
                     version = None
             if version is not None:

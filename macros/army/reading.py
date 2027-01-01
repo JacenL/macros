@@ -167,6 +167,16 @@ def by_odds(odds: str) -> tuple | None:
                  if o and abs(o / (o1 * ox) - 1) < 0.012), None)
 
 
+def other_odds(odds: str, guess: Name) -> bool:
+    """Odds far from the guessed troop's own: another troop with the same price (live: a Gold Leviathan costs $3T too)."""
+    o = _facts(odds, "")[0]
+    if not o or guess.troop not in _FACTS or not re.search(r"\d\s?[KMBT][oO0]?\W*$", odds.strip()):
+        return False
+    own = _FACTS[guess.troop][0] * _TIMES.get(guess.variant, (1, 1))[0]
+    times = o / own
+    return not 0.4 < times < 2.5 and not any(abs(times / t - 1) < 0.05 for t in (10, 0.1))       # (a dot lost: 688K for 68.8K)
+
+
 def not_wanted(odds: str, price: str) -> bool:
     """Some other troop's odds and price, whoever it is: both read, and neither is near any of a wanted one's.
     (One misread digit in one of them is not enough to rule a wanted troop out.)"""

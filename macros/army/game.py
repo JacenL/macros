@@ -114,6 +114,7 @@ class Game:
         self.tilted = 0.0                # drag points the camera still has to be tilted back
         self.words: dict[str, str] = {}  # troop -> version, from "Purchased ...!" messages since the last E on Buy!
         self._word_at: dict[str, float] = {}             # when such a message was last on the screen
+        self.pressed = False             # the last walk ended with E on "Buy!"
         self.confirmed = ""              # how the last purchase is known: "message", "stand", or "" (to be checked)
         self.path = []                  # keys and seconds from Roll to the stand
         self._blocked_checked = 0.0
@@ -367,7 +368,7 @@ class Game:
     def read_names(self) -> tuple[list[R.Name], int]:
         """The wanted troops on the stands and how many stands were read. A name counts when
         read with its price, odds or rarity, or in two looks."""
-        first, seen, sure, up, settled, likely, told = None, [], [], [], [], [], 0.0
+        first, seen, sure, up, settled, likely, odds, told = None, [], [], [], [], [], [], 0.0
         t0, looks_up, peeked, labels, known = time.time(), 0, 0, False, 0
 
         def clear(lk) -> bool:                           # three troops known by name, none with its name missing
@@ -401,9 +402,12 @@ class Game:
                     if not any(abs(x - o) < 0.065 for o in settled):
                         settled.append(x)
 
+        def theirs(w) -> bool:                           # its odds, read in two looks or more, are another troop's
+            return sum(abs(x - w.x) < 0.05 and R.other_odds(o, w) for o, x in odds) >= 2
+
         def open_() -> list:                             # a wanted troop's price, twice, over a stand that nothing else settles
             return [w for i, w in enumerate(likely) if sum(abs(w.x - o.x) < 0.065 for o in likely[:i]) == 1
-                    and not any(abs(w.x - x) < 0.065 for x in settled)]
+                    and not any(abs(w.x - x) < 0.065 for x in settled) and not theirs(w)]
 
         def keep(lk, before) -> None:
             for c in stands(lk):                         # the stands read so far, each once
@@ -431,6 +435,8 @@ class Game:
             if first is None and (up or lk.wanted or lk.roll):
                 first = time.time()
             if lk.marks >= R.SURE_MARKS:                 # (each look once, however often it was read)
+                mine = [(o, x) for c in near.columns for o, x, _y in c.odds]
+                odds += mine + [(o, x) for c in lk.columns for o, x, _y in c.odds if not any(abs(x - m) < 0.05 for _o, m in mine)]
                 likely += near.likely + [w for w in lk.likely if not any(abs(w.x - o.x) < 0.065 for o in near.likely)] * (near is not lk)
             maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
@@ -534,7 +540,7 @@ class Game:
     def buy(self, want: R.Name) -> str | None:
         """Walk to the stand with ``want``'s name over it and buy it. Its version ("" for the
         normal one), or None when that didn't work."""
-        self.want, self.confirmed = want, ""
+        self.want, self.confirmed, self.pressed = want, "", False
         self.words.clear()                               # (a message about the one before is not about this one)
         lk = self._until(lambda k: k.hud and k.roll, 0.5)
         if not lk:
@@ -560,6 +566,9 @@ class Game:
             if not k.buy:
                 return False
             own = by_order(k, want.stand) if self._nearest(k, want.troop, x) is None else None
+            if own is not None and (any(r[3] and abs(r[0] - own) < 0.05 for r in k.rivals) or any(
+                    w.troop != want.troop and abs(w.x - own) < 0.05 for w in k.wanted)):
+                own = None                               # (the label there certainly names another troop)
             ok = abs(own - k.buy[0]) < 0.05 if own is not None else self._is_at(k, want.troop, not on_the_way)
             if not ok:
                 refused.append((round(time.time() - began, 1), round(k.buy[0], 2), [(round(r[0], 2), round(r[1], 2), "known" if r[3] else "") for r in k.rivals]))
@@ -635,8 +644,11 @@ class Game:
                         still, since = None, time.time()
                     continue
                 before = self._nearest(lk, want.troop, lk.buy[0])
+                if want.guess and (named := min(lk.wanted, key=lambda w: abs(w.x - lk.buy[0]), default=None)) and abs(named.x - lk.buy[0]) < 0.06:
+                    self.want = want = replace(want, troop=named.troop, variant=named.variant, guess=False)
                 self.words.clear()
                 self._press(lk, "Buy!")
+                self.pressed = True
                 got = self._bought(want.troop, before)
                 if got is None:
                     log.info("E on Buy! for %s: no word of a purchase", want.troop)
@@ -777,6 +789,9 @@ class Game:
         (bx, by), (mx, my) = self.home or self.cfg["button_at"], self.cfg["me"]
         end, nudge = time.time() + self.cfg["home_max_s"], "w"
         reverse = {"w": "s", "s": "w", "a": "d", "d": "a"}
+        if len(self.path) > 6:                           # a zigzag: only what it comes to (live: 8 s of steps to and fro)
+            far = {k: sum(s for ks, s in self.path if k in ks) for k in reverse}
+            self.path = [([k], far[k] - far[reverse[k]]) for k in "wsad" if far[k] - far[reverse[k]] > 0.05]
         while self.path and time.time() < end:           # (looking all the way: it is quicker back than it was there)
             keys, seconds = self.path.pop()
             self._ready()

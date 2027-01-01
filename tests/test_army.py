@@ -1606,3 +1606,43 @@ def test_the_message_of_one_titan_does_not_count_for_the_next(play):
     w.press_e = lambda: None if w.near_stand() is not None and w.got else press()
     run()
     assert w.got == ["Titan"] and b.sched.stats["bought"]["titan"] == 1
+
+
+def test_a_gold_leviathan_with_a_titans_price_is_not_guessed():
+    """Live, 2027-01-01: its name had run into the next one, and it costs $3T too."""
+    w = R.Name("titan", "", 0.45, 0.2, guess=True)
+    assert R.other_odds("-1 in 338M-", w)
+    for own in ("- 1 in 60M -", "Tin GOM", "oTin SOMO", "-1 in 50M-", "1 in", "-1 in 6"):
+        assert not R.other_odds(own, w), own
+
+
+def test_a_covered_troop_with_a_titans_price_and_other_odds_is_rolled_past(play):
+    run = play([["Gold Leviathan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    w.facts = {"Gold Leviathan": ("- 1 in 338M -", "$3T")}
+    w.covered = {"Gold Leviathan"}
+    run()
+    assert not w.got and w.rolled == 2
+
+
+def test_a_wrong_guess_is_bought_once_and_not_counted(play):
+    run = play([["Gold Leviathan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    w.facts, w.covered = {"Gold Leviathan": ("1 in", "$3T")}, {"Gold Leviathan"}
+    run()
+    assert len(w.got) <= 1 and w.wasted == 0 and w.rolled == 2
+    assert b.sched.stats["bought"]["titan"] == 0
+
+
+def test_a_zigzag_is_walked_back_straight(play):
+    b, w = play([FILLER[:3]])(0)
+    g = b.game
+    w.z, w.x = 6.0, 3.0
+    g.path[:] = [(["w"], 0.43)] + [(["a"], 0.3), (["d"], 0.35)] * 4
+    t = w.clock.now
+    g.go_back()
+    assert w.near_button() and w.clock.now - t < 3.0
+
+
+def test_a_lost_dot_in_the_odds_does_not_rule_a_medevac_out():
+    assert not R.other_odds("- 1 in 688K -", R.Name("medevac", "", 0.45, 0.2, guess=True))
