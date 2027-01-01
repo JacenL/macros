@@ -97,6 +97,16 @@ NAMES = (0.28, 0.10, 0.80, 0.46)         # where the names over the stands show,
 BOARDS = (0.15, 0.2, 0.785, 0.48)        # where the boards behind the stands can be (not the player list)
 
 
+def prices_only(fr: Frame) -> list:
+    """The prices over the stands, read from their green alone: names and the boards behind are not in the way then."""
+    x0, y0, x1, y1 = NAMES
+    top, left = int((y0 + 0.095) * fr.H), int(x0 * fr.W)         # (from under the game's own green line)
+    part = fr.img[top:int(y1 * fr.H), left:int(x1 * fr.W)]
+    ink = cv2.inRange(cv2.cvtColor(part, cv2.COLOR_BGR2HSV), (42, 110, 150), (72, 255, 255))
+    boxes = Frame(cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2BGR), fr.ts).ocr(scale=1.5)
+    return [replace(b, x0=b.x0 + left, x1=b.x1 + left, y0=b.y0 + top, y1=b.y1 + top) for b in boxes]
+
+
 class Game:
     def __init__(self, cfg: dict, inp, ctl, tally, debug_dir: str | None = None):
         self.cfg, self.inp, self.ctl, self.tally, self.debug_dir = cfg, inp, ctl, tally, debug_dir
@@ -439,6 +449,18 @@ class Game:
                 elif i in lk.sure or any(same(p, w) for p in before):
                     sure.append(w)
 
+        votes: list = []                                 # (price, x) in every reading of every look
+
+        def by_prices(*looks) -> None:
+            """A whole price of another troop read twice settles its stand, whatever its name looks like."""
+            for lk in looks:
+                for p, x, _y in [p for c in lk.columns for p in c.price]:
+                    votes.append((p, x))
+                    if (R.price_of_other(p) and sum(R.price_of_other(q) and abs(x - o) < 0.04 for q, o in votes) >= 2
+                            and not any(R.by_price(q) and abs(x - o) < 0.05 for q, o in votes)
+                            and not any(abs(x - o) < 0.065 for o in settled)):
+                        settled.append(x)
+
         while True:
             lk = near = self.look()
             settle(lk)
@@ -446,6 +468,11 @@ class Game:
             if not done and (lk.columns or lk.wanted) and lk.frame.img is not None:      # in doubt: once more, sharper
                 near = R.read(lk.frame.ocr(NAMES), lk.frame.W, lk.frame.H)
                 done = clear(near) and not covered(lk)
+            green = None
+            if not done and near is not lk and lk.marks >= R.SURE_MARKS:
+                green = R.read(prices_only(lk.frame), lk.frame.W, lk.frame.H)
+                by_prices(lk, near, green)
+                near.likely += [w for w in green.likely if not any(abs(w.x - o.x) < 0.065 for o in near.likely + lk.likely)]
             done = done and lk.marks >= R.SURE_MARKS     # (else nothing of it was taken)
             take(*((lk,) if near is lk else (lk, near)))
             if lk.marks >= R.SURE_MARKS:
@@ -462,6 +489,9 @@ class Game:
                 likely += near.likely + [w for w in lk.likely if not any(abs(w.x - o.x) < 0.065 for o in near.likely)] * (near is not lk)
             maybe = bool(open_()) or any(not any(same(s, w) for s in sure) for w in seen)
             now = time.time()
+            # all three are decided: another troop's, a wanted one's, or a wanted price read in two looks (its name shows on the way)
+            if len(settled) + len([w for w in open_() if not any(k.named and abs(k.x - w.x) < 0.065 for k in likely)]) >= 3 and all(any(same(s, w) for s in sure) for w in seen):
+                break
             told = now if lk.told else told
             if (first and now - first < self.cfg["told_s"] and (
                     lk.told and any(abs(c.y - lk.told) < 0.06 for c in lk.columns) or now - told < 0.5 and open_())):

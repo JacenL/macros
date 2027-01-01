@@ -1718,3 +1718,32 @@ def test_with_its_name_right_over_buy_it_does_not_look_twice(play):
     b.game._press = lambda lk, prompt: (seen.append((prompt, lk is b.game.seen)), press(lk, prompt))
     run()
     assert w.got == ["Titan"] and ("Buy!", True) in seen
+
+
+def test_which_prices_settle_a_stand():
+    for p in ("$1.5B", "$400M", "$600M", "$240M", "$2T", "$1T", "$2.5T", "$800", "$300K", "$20T", "$8M", "$36M"):
+        assert R.price_of_other(p) is (p != "$800"), p       # (without its letter it may be half a price)
+    for p in ("$3T", "$4T", "$6T", "$5T", "$9T", "$12T", "$30T", "$15M", "$18M", "$45M", "$65M", "$150M", "$3B", "$4B", "$12B", "$4", "S3T", "$40T"):
+        assert not R.price_of_other(p), p
+
+
+def test_prices_settle_a_roll_whose_names_ran_into_each_other(play):
+    """Live: three names in one unreadable line, and every price clear. It tilted the camera for 3 s each time."""
+    b, w = play([FILLER[:3]])(0)
+    w.text = lambda: [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
+                      box("Rebirth", 0.05, 0.5), box("Roll!", 0.5, 0.52), box("Dawnstarld Gomoldm Tk", 0.53, 0.30, w=0.2),
+                      box("$250B", 0.44, 0.35), box("$1.2B", 0.53, 0.35), box("$1.5B", 0.62, 0.35)]
+    b.game.switched, t = False, w.clock.now
+    assert b.game.read_names()[0] == [] and w.clock.now - t < 0.8 and b.game.tilted == 0
+
+
+def test_a_wanted_price_under_a_readable_name_is_no_quick_guess():
+    """Live: "Gold LevfathAffas Walker" over a Gold Leviathan's $3T and an Atlas Walker."""
+    near = R.read([box("Gold Levfath Sky", 0.46, 0.25, w=0.12), box("$3T", 0.44, 0.31)])
+    bare = R.read([box("$3T", 0.44, 0.24)])
+    assert [w.named for w in near.likely] == [True] and [w.named for w in bare.likely] == [False]
+
+
+def test_odds_a_digit_off_do_not_hide_a_titan():
+    t = R.Name("titan", "", 0.45, 0.2, guess=True)
+    assert R.misread_odds("-1 in 50M-", t) and R.misread_odds("-Tin GoM-", t) and not R.misread_odds("-1 in 42.2M-", t) and not R.misread_odds("-1 in 338M-", t)

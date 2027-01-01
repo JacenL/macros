@@ -66,6 +66,7 @@ class Name:
     x: float             # centre of the name itself, normalised
     y: float
     stand: int | None = None    # -1 left, 0 middle, 1 right, as seen from Roll
+    named: bool = False         # ...but some name can be read over that price
     guess: bool = False         # by its price alone: the name that shows on the way there decides
 
 
@@ -134,25 +135,27 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
 
 
 # letters of other alphabets that look the same (read live: "$1.2\u0e3f", "TinG\u043eM\u043e")
-_ALIKE = str.maketrans("\u043e\u041e\u041c\u0412\u0422\u041a\u0415\u0435\u0430\u0410\u0441\u0421\u0440\u0420\u041d\u0445\u0425\u0417\u0437\u0e3f",
-                       "oOMBTKEeaAcCpPHxX33B")
-_WHOLE_PRICE = re.compile(r"^\W{0,3}\w?\W{0,3}([$\u00a7]\s?\d[\d.,:]*\s?(?:Qa|Qi|S[xp]|[KMBT])?)\W*(?:P?l[aoe]y\w*)?\W*$")
+_ALIKE = str.maketrans("\u043e\u041e\u041c\u043c\u0412\u0432\u0411\u0422\u0442\u0165\u041a\u0415\u0435\u0430\u0410\u0441\u0421\u0440\u0420\u041d\u0445\u0425\u0417\u0437\u0e3f",
+                       "oOMMBBBTTTKEeaAcCpPHxX33B")
+_ONES = str.maketrans("\u00ef\u00ee\u0129\u00ec\u0457\u0131", "111111")          # ("$\u0129.2B" is $1.2B)
+_WHOLE_PRICE = re.compile(r"^[^\d$\u00a7]{0,4}[$\u00a7]?\s?([$\u00a7]\s?\d[\d.,:'\-]*\s?(?:Qa|Qi|S[xp]|[KMBT])?)"
+                          r"(?:\W*|\W*\w?\W*(?:T\w{1,4}\W*)?P?l[aoe]?y\w*\W*)$")
 
 
 def tidy(text: str) -> str:
     """A line with such letters put right, and a price without what ran into it ("$1.5B:Ployad", a board's title behind it)."""
     text = text.translate(_ALIKE)
-    m = _WHOLE_PRICE.match(text)
-    return re.sub(r"(?<=\d)[:,](?=\d)", ".", m[1]) if m else text
+    m = _WHOLE_PRICE.match(text.translate(_ONES))
+    return re.sub(r"(?<=\d)[:,'\-](?=\d)", ".", m[1]).replace("\u00a7", "$") if m else text
 
 
 def _amount(text: str) -> float | None:
     """The number at the end of "- 1 in 60M -" or "$3T", misread digits allowed ("Tin GOM")."""
-    m = re.search(r"([\dGSOIlZA][\dGSOIlZA.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
+    m = re.search(r"([\dGSOIlZA][\dGSOoIlZA.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
     if not m:
         return None
     try:
-        n = float(m[1].translate(str.maketrans("GSOIlZA", "6501124")))
+        n = float(m[1].translate(str.maketrans("GSOoIlZA", "65001124")))
     except ValueError:
         return None
     return n * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12, "Qa": 1e15}.get(m[2], 1)
@@ -173,6 +176,25 @@ def by_price(price: str) -> tuple | None:
                  if p and abs(p / (p1 * px) - 1) < 0.012), None)
 
 
+_TAKEN_FOR = {"4": "69", "3": "589", "5": "3689", "6": "4589", "8": "3569", "9": "34568", "1": "7", "7": "1", "0": "", "2": ""}
+
+
+def price_of_other(price: str) -> bool:
+    """A whole price that no wanted troop has in any version, nor one that is a digit or two misread away from it
+    (live, "$6T" was an Atlas Walker's $4T). Count on it when it was read twice."""
+    m = re.match(r"^[$]\s?(\d+(?:\.\d+)?)\s?([KMBT])$", price)
+    if not m:
+        return False
+    for _o, p1 in _FACTS.values():
+        for _ox, px in _TIMES.values():
+            unit = "T" if p1 * px >= 1e12 else "M"
+            own = f"{p1 * px / (1e12 if unit == 'T' else 1e6):g}"
+            # (the letter can be misread too, B for M or T: "$3B")
+            if (m[2] == unit or m[2] == "B") and len(own) == len(m[1]) and all(a == b or b in _TAKEN_FOR.get(a, "") for a, b in zip(own, m[1])):
+                return False
+    return True
+
+
 def by_odds(odds: str) -> tuple | None:
     """(troop, version) of the wanted troop with these odds. Alone they don't prove it: its name has to be there too."""
     o = _facts(odds, "")[0]
@@ -188,6 +210,15 @@ def other_odds(odds: str, guess: Name) -> bool:
     own = _FACTS[guess.troop][0] * _TIMES.get(guess.variant, (1, 1))[0]
     times = o / own
     return times > 2.5 and abs(times / 10 - 1) > 0.05    # (smaller may be a digit lost, 8.8K for 68.8K; ten times a dot, 688K)
+
+
+def misread_odds(odds: str, guess: Name) -> bool:
+    """The guessed troop's own odds with a digit misread ("1 in 50M" for a Titan's 60M)."""
+    m = re.search(r"([\dGSOoIlZA.]+)\s?([KMB])[oO0]?\W*$", odds.strip())
+    own = _FACTS[guess.troop][0] * _TIMES.get(guess.variant, (1, 1))[0]
+    unit, size = next((u, s) for u, s in (("B", 1e9), ("M", 1e6), ("K", 1e3)) if own >= s)
+    said, real = (m[1].translate(str.maketrans("GSOoIlZA", "65001124")) if m else ""), f"{own / size:.3g}"
+    return bool(m) and m[2] == unit and len(said) == len(real) and all(a == b or b in _TAKEN_FOR.get(a, "") for a, b in zip(real, said))
 
 
 def not_wanted(odds: str, price: str) -> bool:
@@ -594,8 +625,14 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
         elif c.price and (all(not_wanted(o, p) or _facts(o, p)[0] is None and other_price(p) for o, _x, _y, p in pairs)
                           if pairs else not c.odds and all(other_price(p) for p, _x, _y in c.price)):
             c.kinds.add("other")
-        elif c.price and not other and all(_facts(o, "")[0] is None for o, _x, _y in c.odds):
-            lk.likely += [Name(*w, x, y - 0.05, guess=True) for p, x, y in c.price[:1] if (w := by_price(p))]
+        elif c.price and not other:                      # (its odds unread, or read a little wrong)
+            guess = next((Name(*w, x, y - 0.05, guess=True) for p, x, y in c.price[:1] if (w := by_price(p))), None)
+            if guess and all(_facts(o, "")[0] is None or misread_odds(o, guess) for o, _x, _y in c.odds):
+                # (is a name there to read, whatever it says? Then it is not covered: live, "Gold LevfathAffas Walker" over $3T)
+                px, py = guess.x * W, (guess.y + 0.05) * H
+                named = any(b.x0 - 0.01 * W < px < b.x1 + 0.01 * W and 0.03 * H < py - b.cy < 0.085 * H and b.y1 - b.y0 >= NAME_H * H
+                            and _kind(b.text) == "name" for b in boxes)
+                lk.likely.append(replace(guess, named=named))
         if "other" in c.kinds:
             if not any(abs(c.price[0][1] - x) < 0.065 for x in lk.settled):
                 lk.settled.append(c.price[0][1])
