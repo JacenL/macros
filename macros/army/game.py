@@ -679,7 +679,7 @@ class Game:
         if not self.cfg["stand_at"]:
             return False
         (sx, sy), (x0, y0, x1, y1), (mx, my) = self.cfg["stand_at"], self.cfg["stand_ok"], self.cfg["me"]
-        end, moved, before = time.time() + self.cfg["stand_max_s"], False, None
+        end, moved, before, against = time.time() + self.cfg["stand_max_s"], False, None, 0
         while time.time() < end:
             lk = self.look()
             at = lk.roll or lk.button and (lk.button[0] + 0.015, lk.button[1] + 0.04)      # (the prompt is just under the words)
@@ -689,7 +689,8 @@ class Game:
             if lk.roll and x0 <= at[0] <= x1 and y0 <= at[1] <= y1:
                 break
             stuck = before and not self._moved(before[1], at)
-            if stuck and lk.roll and before[0] in "ad" and y0 <= at[1] <= y1:
+            against += bool(stuck)
+            if stuck and lk.roll and (against >= 3 or before[0] in "ad" and y0 <= at[1] <= y1):
                 break                                    # (against the button's side: near enough)
             if stuck and before[0] in "ws":              # the button is in the way: round it
                 key, seconds = "a" if off >= 0 else "d", self.cfg["round_s"]
