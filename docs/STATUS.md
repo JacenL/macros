@@ -8,7 +8,7 @@ Updated 2026-12-31.
 | --- | --- |
 | 1. Shared core, nothing visible changes | Done and reviewed. The owner called off the live check, so the new input code has not run live yet |
 | 2. The Macros window: rename, macro switch, a page per macro | Done. Window redesigned on 2026-12-31 (docs/DESIGN.md) |
-| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app. Live on 2026-12-31: 71 rolls, bought 6 Titan (one Gold, one Rainbow) and 7 Atlas Walker. The last run (20 rolls) bought 5 and lost 3: two Medevacs behind the button (it ran out of walking time) and a Titan whose name was behind the green line. Both fixed, not run live yet. Next: another run of 20 |
+| 3. Platooner, the Build an Army! macro: rolls, and buys only Medevac, Titan and Atlas Walker in any variant | Built with its own page in the app, still in live testing. On 2026-12-31 it ran 654 rolls. The last run (100 rolls) ended by itself; it logged 30 purchases, got lost once and found its way back. **Two of those 30 are doubtful** (21:44:41 Titan, 21:47:15 Atlas Walker): the same troops were read again right after. Cause not proven; suspected: `Game._bought` takes "its name and Buy! are gone" as a purchase, and behind the stands the camera jumps in close and everything is gone. Open: (1) count a purchase only by its "Purchased" message, or by its empty stand with the others still in view; (2) in front of the stands ("Roll Troops" at a height of about 0.68 or more) walk only sideways: forward goes past them, the cause of most second walks |
 | 4. Release: `Macros.app`, disk image, README, repo rename | A test build and a README draft are done. Nothing pushed or installed |
 
 The owner says OK after each phase, and before each live session, push, merge into `main`, install or release.
@@ -17,7 +17,7 @@ The owner says OK after each phase, and before each live session, push, merge in
 
 | Agent | Doing | Where |
 | --- | --- | --- |
-| Claude (lead) | Phase 3: Platooner, next a longer live run | branch `JacenL/macros-app` |
+| Claude (lead) | Phase 3: Platooner, the two open points above | branch `JacenL/macros-app` |
 
 Finished and merged: camera, packaging, readme. Codex reviews each change to Platooner, read-only.
 
