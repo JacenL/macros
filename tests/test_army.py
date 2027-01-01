@@ -1,6 +1,7 @@
 """Platooner: reading the names, and whole rounds against a pretend game."""
 import inspect
 import os
+from dataclasses import replace
 import random
 import types
 
@@ -14,6 +15,7 @@ from macros.army import game as G
 from macros.army import reading as R
 from macros.army.tally import Tally
 from macros import inputs
+from macros.errors import NeedRecovery
 from macros.inputs import KEY
 from macros.ocr import TextBox
 
@@ -1747,3 +1749,55 @@ def test_a_wanted_price_under_a_readable_name_is_no_quick_guess():
 def test_odds_a_digit_off_do_not_hide_a_titan():
     t = R.Name("titan", "", 0.45, 0.2, guess=True)
     assert R.misread_odds("-1 in 50M-", t) and R.misread_odds("-Tin GoM-", t) and not R.misread_odds("-1 in 42.2M-", t) and not R.misread_odds("-1 in 338M-", t)
+
+
+def test_one_look_at_a_price_settles_nothing(play):
+    """A Gold Atlas Walker's $12T with its 1 covered for a moment reads $2T, in every reading of that look."""
+    b, w = play([FILLER[:3]])(0)
+    looks = []
+
+    def text():
+        looks.append(1)
+        return [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
+                box("Rebirth", 0.05, 0.5), box("Roll!", 0.5, 0.52), box("Dawnstarld Gomoldm Tk", 0.53, 0.30, w=0.2),
+                box("$250B", 0.44, 0.35), box("$2T" if len(looks) == 1 else "$12T", 0.53, 0.35), box("$1.5B", 0.62, 0.35)]
+    w.text = text
+    b.game.switched = False
+    assert [x.troop for x in b.game.read_names()[0]] == ["atlas"]
+
+
+def test_no_e_when_the_prompt_went_while_it_looked_again(play, monkeypatch):
+    b, w = play([FILLER[:3]])(0)
+    b.game.switched = False
+    lk = b.game.look()
+    assert lk.roll
+    monkeypatch.setattr(b.game, "_ready", lambda: setattr(b.game, "seen", replace(lk, roll=None)))
+    sent = []
+    monkeypatch.setattr(b.game.inp, "press_prompt", lambda *a: sent.append(a))
+    with pytest.raises(NeedRecovery):
+        b.game._press(lk, "Roll!")
+    assert not sent
+
+
+def test_a_one_read_as_a_letter_in_a_price():
+    assert [R.tidy(t) for t in ("$IT", "$lT", '"$IT', "$I.5B", "$1T")] == ["$1T", "$1T", "$1T", "$1.5B", "$1T"]
+    assert R.price_of_other(R.tidy("$IT"))
+    assert R.by_price(R.tidy("$I2T")) == ("atlas", "Gold") and not R.price_of_other(R.tidy("$I2T"))
+    assert R.tidy("Infantry IT") == "Infantry IT"
+
+
+def test_a_garbled_name_without_a_price_gets_a_look_from_higher_up(play):
+    """Live: a Gold Titan read "GOLu vucun", its price behind the game's green line, was rolled past."""
+    b, w = play([FILLER[:3]])(0)
+    looks = []
+
+    def text():
+        looks.append(1)
+        base = [box("FIGHT", 0.5, 0.06), box("AUTO: OFF", 0.67, 0.07), box("Your army earns $320Sx/day offline!", 0.5, 0.18, w=0.32),
+                box("Rebirth", 0.05, 0.5), box("Roll!", 0.5, 0.52), box("Armored Train", 0.53, 0.27), box("$25B", 0.53, 0.33),
+                box("Sovereign", 0.64, 0.25), box("$500B", 0.64, 0.31)]
+        return base + ([box("Gold Titan", 0.42, 0.24), box("- 1 in 480M -", 0.42, 0.27), box("$9T", 0.42, 0.30)] if b.game.tilted
+                       else [box("GOLu vucun", 0.42, 0.14), box("Divine", 0.42, 0.115)] if len(looks) < 3 else [box("Gol", 0.38, 0.136, w=0.03)])
+    w.text = text
+    b.game.switched = False
+    assert [(x.variant, x.troop) for x in b.game.read_names()[0]] == [("Gold", "titan")] and b.game.tilted == 0

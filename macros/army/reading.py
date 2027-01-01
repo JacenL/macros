@@ -145,6 +145,7 @@ _WHOLE_PRICE = re.compile(r"^[^\d$\u00a7]{0,4}[$\u00a7]?\s?([$\u00a7]\s?\d[\d.,:
 def tidy(text: str) -> str:
     """A line with such letters put right, and a price without what ran into it ("$1.5B:Ployad", a board's title behind it)."""
     text = text.translate(_ALIKE)
+    text = re.sub(r"(?<=[$\u00a7])\s?[Il|](?=\W?\s?[\dSTMBK])", "1", text)      # (live: "$IT", a Leviathan's $1T, six tilts in 100 rolls)
     m = _WHOLE_PRICE.match(text.translate(_ONES))
     return re.sub(r"(?<=\d)[:,'\-](?=\d)", ".", m[1]).replace("\u00a7", "$") if m else text
 

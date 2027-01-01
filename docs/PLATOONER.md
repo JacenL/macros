@@ -21,10 +21,10 @@ Money isn't checked. It runs until you stop it or it gets stuck. Runs and events
 | --- | --- | --- | --- |
 | 1. Roll | "E Roll!" near the middle | Presses E once | No prompt for 3 s: go to "Lost" |
 | 2. Wait | The prompt goes, three black shapes appear | Looks a few times a second | Prompt still there after 1 s: press again, 3 times at most |
-| 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | Fewer than three after 1.2 s: tilts the camera up once, since a tall troop's name can hide behind the game's buttons. None at all: counts the roll as unread and goes on |
+| 3. Read | About 4 s after E, the names and "E Roll!" come up together | Reads all three names | A stand with neither a name nor a price it can go by after 1.2 s: tilts the camera up once, since a tall troop's name can hide behind the game's buttons. None at all: counts the roll as unread and goes on |
 | 4. Decide | Rarity, name, "1 in ..." and price over each troop | Nothing wanted: rolls at once | |
 | 5. Walk | A wanted troop on the left, middle or right stand | Steers by its name and keeps heading to that stand if the banner hides it | No "Buy!" within 4 s: walks back |
-| 6. Buy | "E Buy!" | Looks again at rest. Presses E if the wanted name is clearly nearest, or if it walked to the known stand and the name is hidden | Another name near the prompt when the wanted name is hidden: leaves it alone |
+| 6. Buy | "E Buy!" | With the wanted name right over "Buy!": E at once. Otherwise looks again at rest, and presses E if the wanted name is clearly nearest, or if it walked to the known stand and the name is hidden | Another name near the prompt when the wanted name is hidden: leaves it alone |
 | 7. Check | "Purchased Titan!" at the top | Counts it | Without the message: back at the button it looks at that stand again, and counts it only when the stand is empty. Still there: one more try |
 | 8. Return | "Roll Troops" and "E Roll!" | Retraces the walk after every buy or miss. From Roll, retries a miss once before going for another troop | Can't find Roll: go to "Lost" |
 
@@ -66,6 +66,12 @@ $3T, Atlas Walker 1 in 51.1M and $4T, Medevac 1 in 68.8K and $15M. Gold is 8 tim
 The same numbers also rule a troop out, so storms and boosts that write over the names don't hold it up: odds and price that
 both fit no wanted troop, or a price in thousands or billions alone (`not_wanted`, `other_price`). Stands settled in different
 looks of one roll add up.
+
+A price alone often decides. Names run into each other ("Gold GenSeraph"), but the prices under them stand apart. When the
+names don't settle a roll, the prices are read once more from their green alone (`prices_only`, about 0.07 s). A price that no
+wanted troop has in any version, nor one a misread digit away from it, settles its stand when it was read in two looks
+(`price_of_other`): one look isn't enough, since something passing in front could turn a Gold Atlas Walker's $12T into $2T.
+Live, 2027-01-01: of 10 camera tilts in 42 rolls (about 3 s each), all had their three prices in plain view.
 
 Sometimes only the price shows, for example behind "You rolled a ...!". It waits up to 7 s for the message to go. If the
 price still fits a wanted troop, it walks there, and the name it then sees decides. Odds that are far above that troop's own rule the guess out: a Gold Leviathan costs $3T, as a Titan does (live, 2027-01-01). A wrong purchase costs only the game's money.
@@ -122,6 +128,11 @@ You touch the mouse or keyboard: it pauses at once. Claude help isn't used.
   step it also asks whose window is really on top and whether a dialog floats over it (1 ms in all). A picture is saved,
   or a text logged, only when at least four of the game's own words are in their places. The right edge of a picture,
   where notifications slide in, is cut off.
+
+## The daily rewards window
+
+The game can open its daily rewards over everything (live, 2027-01-01). Platooner doesn't know that window's X yet, so it stops
+and says that the game isn't on the screen.
 
 ## Not known yet
 

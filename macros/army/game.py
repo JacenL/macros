@@ -348,6 +348,8 @@ class Game:
         if shown is None or not lk.hud or time.time() - lk.t > FRESH_S:
             raise NeedRecovery(f"{prompt} was not on the screen any more")
         self._ready()
+        if self.seen is not lk and (self.seen.roll if prompt == "Roll!" else self.seen.buy) is None:
+            raise NeedRecovery(f"{prompt} was not on the screen any more")       # (_ready looked again)
         self.inp.press_prompt(prompt, self.cfg["press_s"])
         self.last_input_time = time.time()
 
@@ -449,15 +451,16 @@ class Game:
                 elif i in lk.sure or any(same(p, w) for p in before):
                     sure.append(w)
 
-        votes: list = []                                 # (price, x) in every reading of every look
+        votes: list = []                                 # (price, x, which look) in every reading of every look
 
         def by_prices(*looks) -> None:
-            """A whole price of another troop read twice settles its stand, whatever its name looks like."""
+            """A whole price of another troop read in two looks settles its stand, whatever its name looks like.
+            (Not twice in one look: something passing in front could turn a Gold Atlas Walker's $12T into $2T in both.)"""
             for lk in looks:
                 for p, x, _y in [p for c in lk.columns for p in c.price]:
-                    votes.append((p, x))
-                    if (R.price_of_other(p) and sum(R.price_of_other(q) and abs(x - o) < 0.04 for q, o in votes) >= 2
-                            and not any(R.by_price(q) and abs(x - o) < 0.05 for q, o in votes)
+                    votes.append((p, x, looks[0].t))
+                    if (R.price_of_other(p) and len({t for q, o, t in votes if R.price_of_other(q) and abs(x - o) < 0.04}) >= 2
+                            and not any(R.by_price(q) and abs(x - o) < 0.05 for q, o, _t in votes)
                             and not any(abs(x - o) < 0.065 for o in settled)):
                         settled.append(x)
 
@@ -511,8 +514,11 @@ class Game:
                     self.sleep(self.cfg["peek_wait_s"])
             elif now - first >= self.cfg["names_wait_s"] + (1.0 if maybe else 0.0):      # (a wanted name just seen: confirm it)
                 # a name is missing: a tall troop's hides behind the game's buttons at the top
-                # (not when three whole labels show, one of them a troop it doesn't know: nothing is hidden then)
-                hidden = any(not named(near, c.x) for c in covered(lk)) or near.unclear or not all_known(lk) and len(up) < 3
+                # (not when three whole labels show, one of them a troop it doesn't know: nothing is hidden then. Without
+                # its price it is no whole label: live, "GOLu vucun" was a Gold Titan, its price behind the green line)
+                bare = any(not any(abs(c["x"] - x) < 0.065 for x in settled) and not any(
+                    abs(c["x"] - p[1]) < 0.065 for k in (lk, near) for col in k.columns for p in col.price) for c in up)
+                hidden = any(not named(near, c.x) for c in covered(lk)) or near.unclear or not all_known(lk) and (len(up) < 3 or bare)
                 if not hidden or not self.cfg["peek_pts"]:
                     break
                 peeked = 1
@@ -1042,13 +1048,6 @@ class Game:
                 said = " ".join(b.text.lower() for b in self.seen.frame.text)
                 log.info("%d of the game's own words, and of the others: %s", self.seen.marks,
                          [w for w in KNOWN if re.search(rf"\b{w}\b", said)])
-                if self.debug_dir and self.seen.frame.roblox and all(w in said for w in ("daily", "rewards", "claim")):
-                    # The game's own window, certainly (live, 2027-01-01: it opened by itself). Its middle is kept, to
-                    # be able to close it one day; until then the macro stops here.
-                    fr = self.seen.frame
-                    os.makedirs(self.debug_dir, exist_ok=True)
-                    cv2.imwrite(os.path.join(self.debug_dir, f"{time.strftime('%Y%m%d-%H%M%S')}_rewards.jpg"),
-                                fr.img[int(0.1 * fr.H):int(0.9 * fr.H), int(0.2 * fr.W):int(0.785 * fr.W)])
             raise Stuck("Build an Army! isn't on the screen. Join it, stand at the Roll button and press Start")
         self.squared = False
         if self.at_button():
