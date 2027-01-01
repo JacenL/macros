@@ -113,12 +113,15 @@ class Bot(BaseBot):
                 g.picture("camera")
         if self.left is None:                    # just started, or interrupted: what is up already?
             self._see()
-        walked = bool(self.left)
+        walked, walked_once = bool(self.left), False
         while self.left:
             w = self.left[0]                     # (it stays on the list until it is known what became of it)
             if self.lost and not g._until(lambda k: g._nearest(k, w.troop, w.x), 0.4):
                 self.left.pop(0)
                 continue
+            if walked_once:                      # from where the walk was measured, not from wherever the last one ended
+                g.stand()
+            walked_once = True
             self._buy(w)
         self.lost = False
         if walked:                               # back at the button, but maybe on its far side

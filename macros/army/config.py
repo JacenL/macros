@@ -34,11 +34,11 @@ DEFAULTS: dict = {
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
     "tol_x": 0.035,                           # a name this close to straight ahead
     "side_walk_s": 0.5,                       # LIVE: with the name hidden, a "Buy!" sooner than this is the middle stand's
-    "walk_max_s": 3.0,                        # to a stand
+    "walk_max_s": 4.0,                        # to a stand
     "blocked_s": 0.4,                         # walking, but the button stays where it is on the screen: something is in the way
     "round_s": 0.3,                           # LIVE: sideways this long gets it past the button
     "round_more_s": 1.5,                      # more time for the walk after each of the first two times round the button
-    "home_max_s": 9.0,                        # back to the button
+    "home_max_s": 14.0,                       # back to the button
     "button_at": [0.56, 0.47],                # LIVE: "Roll Troops" from beside the button, where the way to the stands is free
     "stand_at": [0.50, 0.53],                 # where "Roll!" shows from beside the button. From behind it the stands are further
     "stand_ok": [0.42, 0.47, 0.60, 0.64],     # away, and the names small, high up or not drawn (live: 15 of 20 rolls unread).

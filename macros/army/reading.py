@@ -24,7 +24,7 @@ _NOT_A_LABEL = re.compile(r"p[uüú]r.{0,2}[hn].?[aseo]{1,2}d|p[uüú]rch|rolled
                           r"^\W*(fight|rebirth|teleport|upgrades|build)\W*$|pack|bundle|robux|off(er|line)|sale|"
                           r"^\W*n?ew\W{0,2}\w{0,3}[pdn]|b?ilities|\ban ?arm", re.I)       # (the "New Update!" sign, "Abilities")
 _BOARD = re.compile(r"^\W*t\S?p\b|spent|distance|pl[ao]yed", re.I)       # the boards' titles, alone or run into a label
-_PRICE = re.compile(r"^[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
+_PRICE = re.compile(r"^(?:\W*\w?\s?(?=[$§]))?[\-\s]*[$S5§][\s]?\d[\d.,]*\s?[A-Za-z]{0,3}[\s\-]*$")
 _ODDS = re.compile(r"\b[oO0]?[1IlT]\s?[il1]n\s?:?\d|^\W*1 ?in\b|^\W*[1IlTJ]\s?[il1]n\s+[GSOB\d][GSOB\d.]*\s?[KMBT]?\W*$", re.I)
 # "1 in ..." and the price of the wanted troops, which say who it is when the name itself is covered (live, 2026-12-31),
 # and what a version multiplies them by (the same for every troop seen)
@@ -133,7 +133,7 @@ def wanted_in(box: TextBox, W: float = 1.0, H: float = 1.0) -> list[Name]:
 
 def _amount(text: str) -> float | None:
     """The number at the end of "- 1 in 60M -" or "$3T", misread digits allowed ("Tin GOM")."""
-    m = re.search(r"([\dGSOIl][\dGSOIl.]*)\s?(K|M|B|T|Qa)?\W*$", text.strip())
+    m = re.search(r"([\dGSOIl][\dGSOIl.]*)\s?(?:(K|M|B|T|Qa)[oO0]?)?\W*$", text.strip())        # ("45.1Mo": the dash after it)
     if not m:
         return None
     try:
@@ -144,8 +144,11 @@ def _amount(text: str) -> float | None:
 
 
 def _facts(odds: str, price: str) -> tuple:
-    return (_amount(re.sub(r"^.*?[il1]n\b", "", odds, count=1, flags=re.I)),
-            _amount(re.sub(r"^[\-\s]*[$S5§]", "", price, count=1)))
+    return (_amount(re.sub(r"^.*?[il1]n(?![a-z])", "", odds, count=1, flags=re.I)), _amount(_bare(price)))
+
+
+def _bare(price: str) -> str:
+    return re.sub(r"^(?:\W*\w?\s?(?=[$§]))?[\-\s]*[$S5§]", "", price, count=1)
 
 
 def not_wanted(odds: str, price: str) -> bool:
@@ -158,7 +161,7 @@ def not_wanted(odds: str, price: str) -> bool:
 
 def other_price(price: str) -> bool:
     """A price in thousands or billions: no wanted troop has one in any version (they cost millions or trillions)."""
-    return bool(re.match(r"^[\-\s]*[$S5§]\s?\d[\d.,]*\s?[KB][\s\-]*$", price))
+    return bool(re.match(r"^\s?\d[\d.,]*\s?[KB][\s\-]*$", _bare(price)))
 
 
 def by_facts(odds: str, price: str) -> tuple | None:
@@ -187,7 +190,7 @@ _SEEN = ("titan", "medevac", "atlaswalker", "dawnstar", "bulwark", "general", "l
          "orbitaluplink", "sovereign", "skyfortress", "gunner", "phantomtank", "flametank", "orbitalmech", "behemoth", "warden",
          "scrapper", "siegemortar", "warmech", "deathmachine", "seraph", "fighterjet", "juggernaut", "heavytank", "battletank",
          "rifleman", "breacher", "armoredcar", "commando", "recruit", "missilecarrier", "armoredtrain", "railguntank",
-         "attackhelicopter", "fieldmedic", "heavy")
+         "attackhelicopter", "fieldmedic", "heavy", "jettrooper", "exotrooper", "shieldbearer", "frosthowitzer", "heavygunship")
 
 
 def _find(t: str, s: str, limit: int) -> tuple | None:
@@ -484,18 +487,18 @@ def read(boxes: list[TextBox], W: float = 1.0, H: float = 1.0) -> Look:
                     lk.sure.add(len(lk.wanted))
                 lk.wanted.append(n)
     for c in lk.columns:                                 # a name that is covered: by its odds and price
-        if any(troops_in(n) and not _hints(n) for n in c.names) or any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
+        if any(abs(n.x - c.x) < 0.05 and abs(n.y - c.y) < 0.09 for n in lk.wanted):
             continue
+        other = any(troops_in(n) and not _hints(n) for n in c.names)
         pairs = [(o, ox, oy, p) for o, ox, oy in c.odds for p, px, py in c.price if abs(px - ox) < 0.03 and 0 < py - oy < 0.045]
-        who = next(((w, ox, oy) for o, ox, oy, p in pairs if (w := by_facts(o, p))), None)
+        who = None if other else next(((w, ox, oy) for o, ox, oy, p in pairs if (w := by_facts(o, p))), None)
         if who:
             (troop, version), ox, oy = who
             lk.sure.add(len(lk.wanted))
             lk.wanted.append(Name(troop, version, ox, oy - 0.025))
-            lk.known += 1
-            c.kinds.add("facts")
-        elif c.price and (all(not_wanted(o, p) for o, _x, _y, p in pairs) if pairs else
-                          not c.odds and all(other_price(p) for p, _x, _y in c.price)):
+            c.kinds.add("facts")                         # (not in ``known``: its name may be counted there already)
+        elif c.price and (all(not_wanted(o, p) or _facts(o, p)[0] is None and other_price(p) for o, _x, _y, p in pairs)
+                          if pairs else not c.odds and all(other_price(p) for p, _x, _y in c.price)):
             c.kinds.add("other")
             if not any(abs(c.price[0][1] - x) < 0.065 for x in lk.settled):
                 lk.settled.append(c.price[0][1])

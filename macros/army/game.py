@@ -370,7 +370,7 @@ class Game:
         for c in up:                                     # (a name can be read in two looks and its price in a third)
             c["want"] = c["want"] or next((w.troop for w in sure if abs(w.x - c["x"]) < 0.05), "")
         self.tally.last = [{"name": c["name"], "want": c["want"]} for c in up[:3]]
-        log.info("names: %s%s", [c["name"] for c in up],
+        log.info("names: %s, %d settled, %.1f s%s", [c["name"] for c in up], len(settled), time.time() - t0,
                  f", wanted: {[(w.variant, w.troop) for w in sure]}" if sure else "")
         return self.targets(sure, up), min(3, max(len(up), known, len(settled)))
 
@@ -437,10 +437,14 @@ class Game:
         rounds = 0
         still, since = self._mark(lk), time.time()       # where the button is: it moves on the screen as the walk goes
 
+        refused = []
+
         def there(k) -> bool:
             """Its "Buy!". With the name hidden: far enough along to be past the middle stand, for a side one."""
             on_the_way = want.stand is None or want.stand and time.time() - began < self.cfg["side_walk_s"]
-            return bool(k.buy) and self._is_at(k, want.troop, not on_the_way)
+            if k.buy and not (ok := self._is_at(k, want.troop, not on_the_way)):
+                refused.append((round(time.time() - began, 1), round(k.buy[0], 2), [(round(r[0], 2), round(r[1], 2)) for r in k.rivals]))
+            return bool(k.buy) and ok
 
         while time.time() < end:
             # If the banner hides the name, stay on the same heading.
@@ -493,6 +497,8 @@ class Game:
                 return None if got is None else got or want.variant
         log.info("no Buy! for %s: button %s, roll %s, buy %s, name %s, walked %s", want.troop, lk.button, lk.roll, lk.buy,
                  self._nearest(lk, want.troop, x), [("+".join(k), round(s, 2)) for k, s in self.path])
+        if refused:
+            log.info("a Buy! that seemed another stand's: %s", refused[-4:])
         if self.trace:
             self.picture("missed")
         return None
@@ -617,7 +623,7 @@ class Game:
             blind = None
             at = lk.button
             dx, dy, off = at[0] - bx, at[1] - by, at[0] - mx
-            side = "a" if bx >= mx else "d"              # the side of it that it stands on when it rolls
+            side = "a" if off >= 0 else "d"              # past it on the nearer side (live: the far one took too long)
             clear = self.cfg["button_w"] - (off if side == "a" else -off)
             if before and not self._moved(before[1], at):            # that step went nowhere: the button is in the way
                 key, seconds = ("s", 0.25) if before[0][0] in "ad" else ("a" if off >= 0 else "d", self.cfg["round_s"])

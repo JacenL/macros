@@ -1310,7 +1310,9 @@ def test_with_real_prices_a_covered_troop_is_bought(play, name):
 @pytest.mark.parametrize("lines,settled,wanted", [
     ([("- 1 in 60M -", .20), ("$3B", .225)], 0, []),                                       # its price misread, its odds not
     ([("1 in 10K", .18), ("- 1 in 60M -", .195), ("$5K", .21), ("$3T", .225)], 0, ["titan"]),
-    ([("- 1 in 42.3M -", .20), ("$200B", .225)], 1, []), ([("$200B", .225)], 1, []), ([("$400M", .225)], 0, [])])
+    ([("- 1 in 42.3M -", .20), ("$200B", .225)], 1, []), ([("$200B", .225)], 1, []), ([("$400M", .225)], 0, []),
+    ([("-1in 1.05Mo", .20), ("O $1.5B", .225)], 1, []), ([("-1in5h1Mo", .20), ("2$250B", .225)], 1, []), ([("-1in 51.1Mo", .20), ("O $4T", .225)], 0, ["atlas"]),
+    ([("- 1 in 45K -", .20), ("$5M", .225)], 1, []), ([("- 1 in 68.8Ko", .20), ("$15M", .225)], 0, ["medevac"])])
 def test_what_settles_a_stand(lines, settled, wanted):
     lk = R.read([box(t, 0.5, y) for t, y in lines])
     assert len(lk.settled) == settled and [n.troop for n in lk.wanted] == wanted
