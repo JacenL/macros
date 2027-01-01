@@ -1679,3 +1679,9 @@ def test_any_doubt_about_a_purchase_window_is_a_purchase_window(play, monkeypatc
 def test_later_in_a_run_every_sign_of_a_purchase_window_counts(play, monkeypatch):
     b, w = play([FILLER[:3]])(0)
     assert _purchase(monkeypatch, b, w, ["chat", "game", "game"], after=b.game.look()) == 1
+
+
+def test_a_price_without_its_letter_rules_no_troop_out():
+    """Live, 2027-01-01: an Atlas Walker fading in, its name unread, "1 in 54M" and "$4" | "T": rolled past."""
+    assert not R.not_wanted("•1in 54M-", "S4") and not R.not_wanted("-1 in 54M-", "$4")
+    assert R.not_wanted("- 1 in 3 -", "$120") and R.not_wanted("- 1 in 54.2K -", "$2.5M")

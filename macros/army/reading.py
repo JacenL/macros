@@ -181,6 +181,8 @@ def not_wanted(odds: str, price: str) -> bool:
     """Some other troop's odds and price, whoever it is: both read, and neither is near any of a wanted one's.
     (One misread digit in one of them is not enough to rule a wanted troop out.)"""
     o, p = _facts(odds, price)
+    if p and p < 100:                                    # its letter was not read ("$4" of "$4T"): no whole price is that small
+        return False
     return bool(o and p) and not any(abs(o / (o1 * ox) - 1) < 0.05 or abs(p / (p1 * px) - 1) < 0.05
                                      for o1, p1 in _FACTS.values() for ox, px in _TIMES.values())
 
