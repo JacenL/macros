@@ -1775,7 +1775,7 @@ class Game:
             x2 = self._plate_x(fr)
             if x2 is not None and self._plate_src == "prompt":
                 pass                                    # (a scaled estimate: the drag's strength is not learned from it)
-            elif x2 is not None and (x - x2) * dx > 0 and abs(x - x2) > 0.002:
+            elif x2 is not None and (x - x2) * dx > 0 and abs(x - x2) > 0.002 and self.inp.drag_exact(pts):
                 g_now = abs(pts) / abs(x - x2)          # learn the drag's strength
                 g = 0.5 * g + 0.5 * g_now if self.sched.learned.get("yaw_pts_per_x") else g_now
                 self.sched.learned["yaw_pts_per_x"] = round(max(300.0, min(8000.0, g)), 1)
@@ -2212,7 +2212,7 @@ class Game:
                 return None
             cur = min(near, key=lambda q: abs(q.x / fr.W - x_pred))
             x2 = cur.x / fr.W
-            if abs(x - x2) > 0.01 and (x - x2) * (x - 0.5) > 0:
+            if abs(x - x2) > 0.01 and (x - x2) * (x - 0.5) > 0 and self.inp.drag_exact(pts):
                 g = 0.5 * g + 0.5 * abs(pts) / abs(x - x2)   # learn how far a point turns
                 self.sched.learned["turn_pts_per_x"] = round(max(300.0, min(8000.0, g)), 1)
                 learned = g

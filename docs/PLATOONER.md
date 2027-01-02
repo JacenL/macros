@@ -35,7 +35,7 @@ time it can save is between the names coming up and the next E.
 
 First it turns once all the way round, about 2 seconds: if the view is the same again, a drag turns the camera as far as it should.
 Roblox's "Camera Sensitivity" setting changes that. If the view isn't the same, it turns on until it is, and scales every drag to
-match (`macros/turning.py`, shared with Sandwicher). Platooner's numbers were first measured at 2.5 times the usual sensitivity.
+match (`macros/turning.py`, shared with Sandwicher). The usual setting is 0.2; 0.1 to 4 work in the tests.
 
 At startup and after a pause it holds I until the game stops zooming in, then O in a fixed number of short steps (`zoom_out`), so the zoom is always the same. All the way out, the game no longer draws the names (live, 2026-12-31). `--zoom-test` only zooms, in steps, with a picture of each, to choose that time. The tilt is always the same too: down to the game's own limit, then up by `tilt_up` (`--tilt-test` shows each step). It uses the boards to face the stands.
 If the boards are covered, it carries on. Only if a name is still missing at Roll does it tilt up briefly.

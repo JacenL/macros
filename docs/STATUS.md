@@ -52,7 +52,11 @@ check it at every start and after every pause, with one full turn (about 2 s), a
 - Live, at the usual sensitivity: the check said 1.000 every time. Sandwicher started 11 machines in 8 minutes, no failures, most in 7 to 8 s.
 - Platooner's numbers had been measured at 2.5 times the usual sensitivity; they are converted. Live, 52 rolls in 6 minutes: 11 wanted
   troops bought, one Medevac missed (below), one tilt, names read in 1.5 s as before. One more came up just as the time ended.
-- Another sensitivity has only been tried in the tests (a pretend room, 0.2 to 6 times), not live.
+- Roblox's setting goes from 0 to 4, and the macros' numbers belong to 0.2, the owner's usual one. It works from 0.1 to 4 (half to 20
+  times as far per drag) in the tests (a pretend room, people walking by). Another setting than 0.2 has not been tried live.
+  In a crowd it may come out unsure, and then the old value stays. The live runs above were before this wider range was added.
+- High up, one point of the mouse turns the camera by up to 2 degrees, so the aim is rougher there; what rounding leaves over goes into the
+  next drag, so it never adds up (`Inputs._drag_rest`).
 - Open: at that Medevac, "Buy!" was taken for the next stand's, twice, and it walked on past it.
 
 ## Decisions
