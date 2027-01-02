@@ -19,6 +19,8 @@ DEFAULTS: dict = {
     # never click in these: everything but the middle, where a purchase window's X is
     "no_click": [[0.80, 0.0, 1.0, 1.0], [0.0, 0.0, 0.20, 1.0], [0.0, 0.0, 1.0, 0.10], [0.0, 0.86, 1.0, 1.0]],
     "drag_from": [0.62, 0.72],                # open 3D view
+    "steady_s": 0.25,                         # LIVE: a prompt fades out while the next one is already the one E is for:
+                                              # "Buy!" must stay this long, or E rolls (an Atlas Walker and a Medevac, gone)
     "press_s": 0.08,                          # how long E is held
     # ---------------------------------------------------------------- a roll
     "prompt_wait_s": 3.0,                     # no "Roll!" for this long: lost

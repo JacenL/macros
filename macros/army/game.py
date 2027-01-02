@@ -123,6 +123,7 @@ class Game:
         self.want = None                 # what the last walk was for: a guess gets its name on the way
         self.rolls = 0                   # E pressed on Roll! in this run
         self.trace = False               # keep a picture of what went wrong (short test runs only)
+        self.rerolled = False            # ``still_up`` saw another troop where the wanted one was
         self.asked = False               # the game asked before rolling past a rare troop, and was told No
         self.middle = False              # this walk is to the stand straight ahead
         self.past = False                # on the way back from the stands (see go_back)
@@ -776,6 +777,11 @@ class Game:
                 if not there(lk) or stepped and not self._nearest(lk, want.troop, lk.buy[0]):
                     still, since = None, time.time()
                     continue
+                lk, stays = self._steady(lk)
+                if not stays or not there(lk) or stepped and not self._nearest(lk, want.troop, lk.buy[0]):
+                    # it was fading, or another stand's after all: walk on
+                    still, since = None, time.time()
+                    continue
                 before = self._nearest(lk, want.troop, lk.buy[0])
                 if want.guess and (named := min(lk.wanted, key=lambda w: abs(w.x - lk.buy[0]), default=None)) and abs(named.x - lk.buy[0]) < 0.06:
                     self.want = want = replace(want, troop=named.troop, variant=named.variant, guess=False)
@@ -802,6 +808,16 @@ class Game:
                     log.warning("could not save the picture: %s", e)
             self.picture("missed")
         return None
+
+    def _steady(self, lk):
+        """(The last look, is the same "Buy!" still there ``steady_s`` later?)"""
+        at, since = lk.buy, lk.t
+        while lk.t - since < self.cfg["steady_s"]:
+            lk = self.look()
+            if not lk.hud or lk.roll or not lk.buy or abs(lk.buy[0] - at[0]) > 0.02 or abs(lk.buy[1] - at[1]) > 0.02:
+                log.info("that Buy! did not stay")
+                return lk, False
+        return lk, True
 
     @staticmethod
     def _mark(lk):
@@ -867,13 +883,23 @@ class Game:
         return None
 
     def still_up(self, want: R.Name) -> bool | None:
-        """From the Roll spot: is ``want`` still on its stand? None when nothing there can be read."""
+        """From the Roll spot: is ``want`` still on its stand? None when nothing there can be read. ``rerolled`` when another
+        troop is on it: then E rolled instead, and there are new ones on all the stands."""
         empty, since, end = 0, 0.0, time.time() + 2.0
+        other, began, self.rerolled = 0, 0.0, False
         while time.time() < end:
             lk = self.look()
             if not lk.hud or lk.marks < R.SURE_MARKS:
                 continue
             rows = [c for c in lk.columns if c.kinds - {"name"}]
+            if not any(w.troop == want.troop and abs(w.x - want.x) < 0.07 for w in lk.wanted) and (
+                    any(r[3] and abs(r[0] - want.x) < 0.05 for r in lk.rivals) or any(abs(w.x - want.x) < 0.05 for w in lk.wanted)):
+                other, began, empty = other + 1, began if other else time.time(), 0
+                if other >= 3 and time.time() - began >= 0.5:
+                    self.rerolled = True
+                    return None
+                continue
+            other = 0
             # (close to its own place: the same troop can be on the next stand too)
             if any(w.troop == want.troop and abs(w.x - want.x) < 0.07 for w in lk.wanted) or any(abs(c.x - want.x) < 0.06 for c in rows):
                 return True

@@ -194,6 +194,12 @@ class Bot(BaseBot):
                 if w.troop in g.words:
                     version = g.words[w.troop]
                     self._count(w, version, "its message")
+                elif g.rerolled and not w.guess:         # (a guess: only its price was the same)
+                    log.warning("%s is gone and another troop is there: E rolled instead. Looking at the new ones", full_name(w.troop, w.variant))
+                    self.left = None                     # (should this look be interrupted)
+                    self._missed(w)
+                    self._see(rolled=True)               # (unreadable is not empty: there are new ones)
+                    return
                 elif up is False and w.guess:            # bought, and its message named no wanted troop
                     self.left.pop(0)
                     log.info("not a wanted troop after all: only its price was the same")
@@ -212,11 +218,14 @@ class Bot(BaseBot):
                 log.info("not a wanted troop after all")
                 return
         self.left.pop(0)
+        log.warning("could not buy %s", name)
+        self._missed(w)
+
+    def _missed(self, w):
         self.failed_buys += 1
         self.sched.count("missed")
         self.sched.save()
         self.status.event("missed", troop=w.troop, version=w.variant)
-        log.warning("could not buy %s", name)
         if self.failed_buys >= self.cfg["max_failed_buys"]:
             raise Stuck(f"{self.failed_buys} purchases in a row didn't go through")
 
