@@ -58,8 +58,9 @@ check it at every start and after every pause, with one full turn (about 2 s), a
   fixed since: the value was 5 % low (a steep view, 16 degrees short of round), and it lost a minute squaring the camera, tilted by the
   lever prompt as seen from another side. The search now takes views in even steps and compares them all (`turning.period`), and the
   camera ends up looking where it did.
-- Live at 0.1 after that, Platooner (5 min, 26 rolls): measured 0.50 times as far, as it should be; 8 wanted troops bought. Sandwicher has
-  not run live since its two fixes.
+- Live at 0.1 after that, Platooner (5 min, 26 rolls): measured 0.50 times as far, as it should be; 8 wanted troops bought.
+- Sandwicher at 0.1 once more with both fixes (5 min): measured 0.50 in half a minute, squared at once, 7 machines started, no failures,
+  6 to 8 s each.
 - High up, one point of the mouse turns the camera by up to 2 degrees, so the aim is rougher there; what rounding leaves over goes into the
   next drag, so it never adds up (`Inputs._drag_rest`).
 - Open: at that Medevac, "Buy!" was taken for the next stand's, twice, and it walked on past it. Again on 2027-01-02, with an Atlas
