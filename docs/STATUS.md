@@ -63,7 +63,7 @@ check it at every start and after every pause, with one full turn (about 2 s), a
   6 to 8 s each.
 - High up, one point of the mouse turns the camera by up to 2 degrees, so the aim is rougher there; what rounding leaves over goes into the
   next drag, so it never adds up (`Inputs._drag_rest`).
-- Done on 2027-01-02, for the next version (not in 2.0.1): wanted troops lost at "Buy!".
+- Done on 2027-01-02, in 2.0.2: wanted troops lost at "Buy!".
   - An Atlas Walker and a Medevac up together were rolled away: "Buy!" was fading, and E was already for "Roll!". Now it must
     stay a moment before E, and when other troops are up instead, it looks at those and does not search for the old ones.
   - Medevacs on the right stand were passed by: the end of "Top Time Played" on the board behind was taken for another troop.

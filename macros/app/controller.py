@@ -24,7 +24,7 @@ from .hotkeys import matches
 
 log = logging.getLogger("app")
 
-VERSION = "2.0.1"
+VERSION = "2.0.2"
 LIVE = ("countdown", "starting", "running", "paused", "stopping")     # a session is on
 
 # the bot's exit codes (macros/runner.py)
