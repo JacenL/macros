@@ -1999,3 +1999,67 @@ def test_from_beside_a_stand_the_camera_is_not_turned_to_the_boards(play):
     g.squared = False                                    # (lost for good: then it may)
     g._towards_button(look(0.8, 0.33), 0)
     assert held[-1] == "w" and len(drags) == 1
+
+
+def test_the_board_behind_a_medevac_is_no_troop():
+    """Live (2027-01-01 and 02): "MedevaC/ayed", the end of "Top Time Played". Two Medevacs passed by."""
+    for text in ("MedevaC/ayed", "MedevaCroyed", "MedevaC/eyed"):
+        lk = R.read([box("Golden General", 0.39, 0.42), box(text, 0.53, 0.44), box("Buy!", 0.53, 0.57)])
+        assert [w.troop for w in lk.wanted] == ["medevac"] and len([r for r in lk.rivals if r[3]]) == 1, text
+        assert G.Game._is_at(lk, "medevac")
+    lk = R.read([box("Medevac Armored Train", 0.53, 0.44)])
+    assert any(r[3] for r in lk.rivals)
+
+
+def test_a_buy_prompt_that_fades_is_not_pressed(play):
+    """Live (2027-01-02): "Buy!" was still readable while E was already for "Roll!"."""
+    b, w = play([FILLER[:3]])(0)
+    w.extra = [box("Buy!", 0.5, 0.56)]
+    w.x = w.z = 6.0                                      # (no prompt of its own in reach)
+    w.troops = [None] * 3
+    lk = b.game.look()
+    assert lk.buy and b.game._steady(lk).buy
+    gone = w.clock.now + 0.2
+    real = w.text
+    w.text = lambda: [t for t in real() if t.text != "Buy!" or w.clock.now < gone]
+    lk = b.game.look()
+    assert lk.buy and b.game._steady(lk) is None
+
+
+@pytest.mark.parametrize("now,rerolled", [(["Dawnstar", "Sovereign", "Seraph"], True), (["Titan", "Sovereign", "Seraph"], True),
+                                          (["Atlas Walker", "Sovereign", "Seraph"], False), ([None, "Sovereign", "Seraph"], False)])
+def test_another_troop_on_its_stand_means_rolled_away(play, now, rerolled):
+    b, w = play([FILLER[:3]])(0)
+    w.troops = ["Atlas Walker", "Golden General", "Medevac"]
+    want = next(n for n in b.game.look().wanted if n.troop == "atlas")
+    w.troops = now
+    up = b.game.still_up(want)
+    assert b.game.rerolled is rerolled and up is (None if rerolled else bool(now[0]))
+
+
+def test_rolled_away_again_and_again_it_stops(play):
+    run = play([FILLER[:3]])
+    b, w = run(0)
+    w.troops, w.press_e = ["Titan", "Sniper", "Tank"], lambda: None
+    b.game.still_up = lambda want: setattr(b.game, "rerolled", True)
+    run(40)
+    assert b.exit_code == 4 and not w.got
+
+
+def test_rolled_away_it_looks_at_the_new_ones(play):
+    """Live: E rolled an Atlas Walker and a Medevac away, and it looked for them for 50 seconds."""
+    run = play([["Atlas Walker", "Golden General", "Medevac"], ["Dawnstar", "Sovereign", "Titan"], FILLER[:3]])
+    b, w = run(0)
+    press, slipped = w.press_e, []
+
+    def slip():
+        if w.near_stand() is not None and not slipped:
+            slipped.append(1)
+            w.rolled += 1
+            w.troops, w.up_at = [None] * 3, w.clock.now + 0.7     # (the pretend button hides its prompt meanwhile)
+        else:
+            press()
+    w.press_e = slip
+    run()
+    assert slipped and w.got == ["Titan"] and b.exit_code == 0
+    assert b.sched.stats["bought"] == {"medevac": 0, "titan": 1, "atlas": 0}

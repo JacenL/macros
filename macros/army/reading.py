@@ -103,6 +103,7 @@ def _is_troop(words, i: int):
 
 def _apart(text: str) -> str:
     """A wanted name with the next label glued on ("TitanRecruit"), set apart."""
+    text = re.sub(r"([Mm]edeva[Cc])(?=[a-z]{0,4}y[eoa]d\b)", r"\1 ", text)           # ("MedevaCroyed": the board behind it)
     return re.sub(r"([Tt]itan|[Mm]edevac|[Ww]alker)(?=[A-Z])", r"\1 ", text)
 
 
@@ -410,6 +411,11 @@ def same_roll(a: list[str], b: list[str]) -> bool:
     return sum(any(distance(x.lower(), y.lower()) <= max(2, len(x) // 3) for y in many) for x in few) * 2 >= max(1, len(few))
 
 
+# The end of "Top Time Played", the board behind the right stand: "MedevaC/ayed". (Live: it counted as another troop's name
+# next to the Medevac's, and its "Buy!" as that one's.)
+_PLAYED = re.compile(r"[a-z]{0,4}y[eoa]d$")
+
+
 def _beside(box: TextBox) -> list[float]:
     """Where the rest of a line is that has a wanted name in it ("Tesla Tank Titan"): x of each piece."""
     text = _apart(box.text)
@@ -428,7 +434,7 @@ def _beside(box: TextBox) -> list[float]:
             i += 1
     n = max(1, len(text))
     return [box.x0 + (p[0][1] + p[-1][2]) / 2 / n * (box.x1 - box.x0) for p in pieces + [piece]
-            if p and sum(len(w) for w, _a, _b in p) >= 4]
+            if p and sum(len(w) for w, _a, _b in p) >= 4 and not _PLAYED.match("".join(w.lower() for w, _a, _b in p))]
 
 
 def _rarity_in(text: str) -> bool:
