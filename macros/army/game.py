@@ -894,7 +894,7 @@ class Game:
             rows = [c for c in lk.columns if c.kinds - {"name"}]
             if not any(w.troop == want.troop and abs(w.x - want.x) < 0.07 for w in lk.wanted) and (
                     any(r[3] and abs(r[0] - want.x) < 0.05 for r in lk.rivals) or any(abs(w.x - want.x) < 0.05 for w in lk.wanted)):
-                other, began = other + 1, began if other else time.time()
+                other, began, empty = other + 1, began if other else time.time(), 0
                 if other >= 3 and time.time() - began >= 0.5:
                     self.rerolled = True
                     return None

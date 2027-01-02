@@ -2039,6 +2039,32 @@ def test_another_troop_on_its_stand_means_rolled_away(play, now, rerolled):
     assert b.game.rerolled is rerolled and up is (None if rerolled else bool(now[0]))
 
 
+def test_a_stand_is_not_empty_when_another_troop_shows_in_between(play):
+    """Two empty looks, the new troop, an empty look: that is no purchase."""
+    b, w = play([FILLER[:3]])(0)
+    w.troops = ["Atlas Walker", "Golden General", "Medevac"]
+    want = next(n for n in b.game.look().wanted if n.troop == "atlas")
+    real, n = b.game.look, [0]
+
+    def look():
+        w.troops = ["Dawnstar" if n[0] % 3 == 2 else None, "Sovereign", "Seraph"]
+        n[0] += 1
+        w.clock.now += 0.2
+        return real()
+    b.game.look = look
+    assert b.game.still_up(want) is None and not b.game.rerolled and n[0] > 4
+
+
+def test_rolled_away_and_the_new_ones_unreadable_is_not_empty(play):
+    b, w = play([FILLER[:3]])(0)
+    w.troops, w.press_e, seen = ["Titan", "Sniper", "Tank"], lambda: None, []
+    b.game.still_up = lambda want: setattr(b.game, "rerolled", True)
+    b._see(rolled=True)
+    b._see = lambda rolled=False: seen.append(rolled)
+    b._buy(b.left[0])
+    assert seen == [True] and b.left is None
+
+
 def test_rolled_away_again_and_again_it_stops(play):
     run = play([FILLER[:3]])
     b, w = run(0)

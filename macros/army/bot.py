@@ -198,7 +198,7 @@ class Bot(BaseBot):
                     log.warning("%s is gone and another troop is there: E rolled instead. Looking at the new ones", full_name(w.troop, w.variant))
                     self.left = None                     # (should this look be interrupted)
                     self._missed(w)
-                    self._see()
+                    self._see(rolled=True)               # (unreadable is not empty: there are new ones)
                     return
                 elif up is False and w.guess:            # bought, and its message named no wanted troop
                     self.left.pop(0)
