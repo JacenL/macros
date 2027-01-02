@@ -241,6 +241,7 @@ def play(tmp_path, monkeypatch):
             monkeypatch.setattr(mod, "time", clock)
         monkeypatch.setattr(inputs, "precise_sleep", lambda s, check=None: (check and check(), clock.sleep(s)))
         monkeypatch.setattr(B.config, "DATA", str(tmp_path))
+        monkeypatch.setattr(B.turning, "load", lambda: 1.0)           # (not the sensitivity of the last real run)
         monkeypatch.setattr(roblox, "frontmost_is_roblox", lambda: True)
         monkeypatch.setattr(roblox, "is_running", lambda: True)
         monkeypatch.setattr(roblox, "on_top", lambda: True)
