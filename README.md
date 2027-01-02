@@ -1,6 +1,6 @@
 # Macros
 
-A macOS app that houses Roblox macros. Pick a macro in the sidebar. Only one runs at a time.
+A macOS app that houses Roblox macros (I cannot believe I'm draining rivers worth of tokens for this). Pick a macro in the sidebar. Only one runs at a time.
 
 It includes two macros:
 
