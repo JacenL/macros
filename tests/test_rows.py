@@ -1364,3 +1364,16 @@ def test_a_tilt_learned_at_another_sensitivity_is_not_used(tmp_path, monkeypatch
     monkeypatch.setattr(V, "find_prompt", lambda fr: None)
     gm._set_tilt()
     assert went == [L.TILT_TOP_PTS, L.TILT_FROM_TOP_DEFAULT]
+
+
+def test_the_lever_prompt_from_another_side_does_not_tilt_to_the_floor(tmp_path, monkeypatch):
+    """Live (2027-01-01), measured anew and looking another way: +3285 points from the top by the prompt, a minute lost."""
+    gm = _game(tmp_path)
+    went = []
+    fr = types.SimpleNamespace(W=3024, H=1964)
+    monkeypatch.setattr(gm, "_drag_tilt", lambda dy: went.append(dy) or fr)
+    monkeypatch.setattr(V, "find_collect", lambda fr: None)
+    monkeypatch.setattr(V, "find_prompt", lambda fr: types.SimpleNamespace(action="Pull Lever", x=1500, y=0.70 * 1964))
+    gm._set_tilt()
+    assert went[-2:] == [L.TILT_TOP_PTS, L.TILT_FROM_TOP_DEFAULT]
+    assert "tilt_from_top_pts" not in gm.sched.learned

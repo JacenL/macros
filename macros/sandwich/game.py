@@ -732,6 +732,11 @@ class Game:
             dy = max(-400.0, min(400.0, off / per))
             fr = self._drag_tilt(dy)
             down += dy
+        if abs(down - L.TILT_FROM_TOP_DEFAULT) > L.TILT_LEARN_MAX and how == "on the lever prompt":
+            # seen from another side the prompt is at another height (live: tilted to the floor by it, a minute lost)
+            self._drag_tilt(L.TILT_TOP_PTS)
+            fr = self._drag_tilt(x)
+            down, how = x, "as learned: the lever prompt is seen from another side"
         if abs(down - x) > 15 and abs(down - L.TILT_FROM_TOP_DEFAULT) <= L.TILT_LEARN_MAX:
             self.sched.learned["tilt_from_top_pts"] = int(round(down))
             self.sched.save()

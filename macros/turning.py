@@ -24,11 +24,11 @@ SAME = 0.72                      # two views this alike are the same one, perhap
 LEFT = 0.55                      # ...and below this the camera has certainly turned away
 PER_WIDTH = 1500                 # standard points that move the far background by one screen width
 SCALES = (0.04, 8.0)             # what is believed. Roblox's setting goes from 0 to 4, and 0.2 is the usual one here: up to 20 times as far
-PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113,
-          127, 131, 137, 139, 149, 151, 157, 163, 167, 173)      # (enough for SCALES: 8 x 22 times too far)
-FASTEST = 22                     # times as far as usual: a little over Roblox's highest setting
-SEARCH_S = 60.0                  # the search gives up after this long
-GROW = 1.05                      # the search looks again each time it has come this much further
+STEPS = 6                        # a check turns once round in this many steps
+NUDGE = 50                       # standard points: 5 degrees...
+NUDGED = 0.8                     # ...on, the view is still this much alike; 25 degrees on it never is
+SEARCH_S = 70.0                  # the search gives up after this long...
+LOOKS = 170                      # ...or this many views
 VIEW = (0.20, 0.13, 0.78, 0.80)  # the middle of the screen, without the game's own buttons
 
 
@@ -94,6 +94,39 @@ def alike(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
     return float(score), (x - m) / a.shape[1] * (VIEW[2] - VIEW[0])
 
 
+def plain(a: np.ndarray) -> np.ndarray:
+    """A view as a list of numbers, so that two of them multiplied say how alike they are (1 = the same)."""
+    v = cv2.resize(a, (58, 43), interpolation=cv2.INTER_AREA).astype(np.float32).ravel()
+    v -= v.mean()
+    return v / max(float(np.linalg.norm(v)), 1e-3)
+
+
+def period(views: list[np.ndarray]) -> float | None:
+    """Views taken in even steps: after how many steps do they come back? All pairs that far apart are compared, so
+    somebody in one or two of them does not matter. None if not seen yet (six pairs at least)."""
+    n = len(views)
+    if n < 14:
+        return None
+    x = np.stack(views)
+    m = x @ x.T
+    s = [float(np.median(np.diagonal(m, k))) for k in range(n - 5)]
+    gone = next((k for k, v in enumerate(s) if v < 0.5), None)           # from here on the camera looks elsewhere
+    if gone is None or len(s) - gone < 4:
+        return None
+    k = gone + int(np.argmax(s[gone:]))
+    if k + 1 >= len(s) or s[k] < 0.6 or s[k] - min(s[gone:k + 1]) < 0.25:
+        return None
+    for j in range(gone + 1, k - 1):                                     # the first time it comes back, not the second
+        if s[j] >= s[k] - 0.12 and s[j] >= s[j - 1] and s[j] >= s[j + 1]:
+            k = j
+            break
+    a, b, c = s[k - 1], s[k], s[k + 1]
+    return k + (0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c < -1e-6 else 0.0)
+
+
+SOONER = 0.55                    # views a half or a third of a turn apart are less alike than this
+
+
 class Turner:
     """``view()`` gives a picture of the game, ``inp`` turns the camera, ``drag(points)`` does it safely."""
 
@@ -128,93 +161,88 @@ class Turner:
         return score, off
 
     def sharpen(self, first: np.ndarray, scale: float, best: float, at: float) -> tuple[float, float]:
-        """Looking steeply down, a turn hardly moves the picture sideways, only how alike it is tells: step to the best."""
-        for step in (100, 50, 25):                       # standard points: 10 degrees to 2.5
+        """Looking steeply down, a turn hardly moves the picture sideways, only how alike it is tells: step to the best.
+        (Live at half the usual sensitivity it was 16 degrees short, alike 0.76, and not a bit to one side.)"""
+        start, was = self.turned, (best, at)
+        for step in (100, 50, 25, 12):                   # standard points: 10 degrees to 1
             pts = max(1, round(step * scale))
             for way in (pts, -pts):
                 went = 0
                 while went < 2:
                     self.drag(way)
                     score, off = alike(first, self.view())
-                    if score < best + 0.015 or abs(off) > self.near(scale):       # (to one side: somebody walked by before)
+                    if score < best + 0.01:
                         self.drag(-way)
                         break
                     best, at, went = score, off, went + 1
                 if went:
                     break
+        if self.turned != start and abs(at) > self.near(scale):       # to one side: somebody had only walked by before
+            self.drag(start - self.turned)
+            return was
         return best, at
 
-    def once(self, first: np.ndarray, scale: float) -> bool:
-        """At the same view again: a few degrees on it must still be much the same. If it went round many times, the camera
-        turns many times as far as it should, and this is another view."""
-        pts = max(1, round(90 * scale))
-        self.drag(pts)
-        ok = False
-        for _ in range(4):
-            if ok := alike(first, self.view())[0] >= LEFT:
-                break
-            self.sleep(0.25)                             # (somebody may be walking by)
-        self.drag(-pts)
-        return ok
-
-    def came_round(self, first: np.ndarray, pts: float) -> bool:
-        """Was it really round? Some way back the view must be another one; after a small turn it is even more like the first."""
-        end = self.turned
-        for back in (0.38, 0.29, 0.45):                  # (one alone may be a whole number of turns too)
-            self.drag(end - back * pts - self.turned)
-            if alike(first, self.view())[0] < SAME:
-                return True
-        return False
-
-    def check(self, scale: float) -> tuple[float | None, float | None]:
-        """One full turn at ``scale``: (the exact scale, if the view is the same again and was not any sooner;
-        another one to try, if it was)."""
-        first, start, said, least = self.view(), self.turned, [], 1.0
-        if flat(first):
-            return None, None
-        # the view comes back sooner if the camera goes round more than once: then a prime number of times, or a multiple of one
-        for part in [1 / p for p in reversed(PRIMES) if p <= max(3, FASTEST * scale)] + [1.0]:
-            self.drag(start + part * TURN * scale - self.turned)
-            score, off = alike(first, self.view())
-            for _ in range(3):                           # nearly: somebody may be walking by
-                if not (part < 1 and LEFT <= score < SAME and abs(off) < 0.02):
-                    break
-                self.sleep(0.25)
-                score, off = max((score, off), alike(first, self.view()))
-            said.append(f"{score:.2f}")
-            least = min(least, score)
-            if part < 1 and score >= SAME and abs(off) < 0.02 and self.came_round(first, part * TURN * scale):
-                log.info("camera: the same view after 1/%d of a turn (%s)", round(1 / part), " ".join(said))
-                return None, part * scale
-        if least >= LEFT:                                # it never looked away: that was no full turn
-            return None, None
-        if score >= LEFT:
-            last, off = self.settle(first, scale)
-            score = max(score, last) if last >= LEFT else last
-            if LEFT <= last < 0.93:
-                score, off = self.sharpen(first, scale, last, off)
-        got = (self.turned - start) / TURN
-        log.info("camera: a full turn at scale %.3f: alike %s, then %.2f, off %.3f -> %.3f", scale, " ".join(said), score, off, got)
-        good = score >= SAME and abs(off) <= self.near(scale) and abs(got / scale - 1) < 0.08
-        return (got if good and self.once(first, scale) else None), None
-
-    def search(self) -> float | None:
-        """Turn on and on, in steps that grow with the way, until the first view comes back."""
+    def check(self, scale: float) -> float | None:
+        """One full turn at ``scale``: the exact scale, if the view is the same again, and was not any sooner."""
         first, start = self.view(), self.turned
         if flat(first):
             return None
-        way, away, end = TURN * SCALES[0], False, time.time() + SEARCH_S
-        while way < 1.1 * TURN * SCALES[1] and time.time() < end:
-            self.drag(start + way - self.turned)
-            score, off = alike(first, self.view())
-            if score < LEFT:
-                away = True
-            elif away:                                   # perhaps: turned right to it, it must be the same
-                score, off = self.settle(first, way / TURN)
-                got = (self.turned - start) / TURN       # (not turned back to where it began)
-                if score >= SAME and abs(off) <= self.near(got) and abs(got * TURN / way - 1) < 0.1:
-                    return got
-            way = max(way, self.turned - start) * GROW
+        seen = [plain(first)]
+        for i in range(1, STEPS + 1):
+            self.drag(start + i * TURN * scale / STEPS - self.turned)
+            now = self.view()
+            seen.append(plain(now))
+        m = np.stack(seen) @ np.stack(seen).T
+        # turning two or three times as far, the views come back after half or a third of the way, and hardly turning, always
+        sooner = [float(np.median(np.diagonal(m, k))) for k in (STEPS // 3, STEPS // 2)]
+        score, off = alike(first, now)
+        said = f"alike {score:.2f}, half-way {sooner[1]:.2f}, a third {sooner[0]:.2f}"
+        if max(sooner) < SOONER and score >= LEFT:
+            score, off = self.settle(first, scale)
+            if LEFT <= score < 0.93:
+                score, off = self.sharpen(first, scale, score, off)
+        got = (self.turned - start) / TURN
+        good = max(sooner) < SOONER and score >= SAME and abs(off) <= self.near(scale) and abs(got / scale - 1) < 0.15
+        good = good and self.once(first, scale)
+        log.info("camera: a full turn at scale %.3f: %s, then %.2f, off %.3f -> %.3f%s", scale, said, score, off, got, "" if good else " (no)")
+        return got if good else None
+
+    def once(self, first: np.ndarray, scale: float) -> bool:
+        """At the same view again: a few degrees on it must still be much the same. If it went round four times or more,
+        the camera turns that many times as far as it should, and this is another view."""
+        pts = max(1, round(NUDGE * scale))
+        self.drag(pts)
+        ok = False
+        for _ in range(4):
+            if ok := alike(first, self.view())[0] >= NUDGED:
+                break
+            self.sleep(0.25)                             # (somebody may be walking by)
+        if ok:                                           # (five times as far, a fifth of a turn is a whole one)
+            self.drag(TURN * scale / 5 - pts)
+            ok = float(plain(first) @ plain(self.view())) < SOONER
+            pts = round(TURN * scale / 5 - pts) + pts
+        self.drag(-pts)
+        return ok
+
+    def search(self) -> float | None:
+        """Nothing known: how far until the view has changed, then on in even steps until the views come back."""
+        first, end = self.view(), time.time() + SEARCH_S
+        if flat(first):
+            return None
+        ref, step, went = plain(first), 1, 0
+        while went < TURN * SCALES[1] / 4:
+            self.drag(step)
+            went += step
+            if float(ref @ plain(self.view())) < 0.6 and float(ref @ plain(self.view())) < 0.6:    # (twice: not just somebody)
+                break
+            step = max(1, round(went * 0.35))
+        step, views = max(1, round(went * 0.8)), []
+        while len(views) < LOOKS and time.time() < end:
+            views.append(plain(self.view()))
+            if (n := period(views)) is not None:
+                log.info("camera: %d steps of %d points make a turn (%d views)", round(n), step, len(views))
+                return n * step / TURN
+            self.drag(step)
         return None
 
 
@@ -223,31 +251,28 @@ def measure(inp, view, drag, sleep, unwind: bool = False) -> str:
 
     Usually one turn, to see that it still is: "same", and with ``unwind`` the camera ends up exactly as it was.
     Otherwise a search, and a turn to make sure of it: "changed". If nothing certain comes out, the scale stays what
-    it was: "unsure". After these two the camera looks anywhere."""
+    it was: "unsure", and the camera looks anywhere. Otherwise it ends up looking about where it did
+    (less so the more often it went round)."""
     t, was = Turner(inp, view, drag, sleep), inp.drag_scale
-    found, guess = t.check(was)
-    first_try, searched = found is not None, False
-    for _ in range(9):                                   # (each may halve it)
+    found = t.check(was)
+    first_try = found is not None
+    for _ in range(2):
         if found is not None:
             break
-        if guess is None:
-            if searched:
-                break
-            log.info("camera: the sensitivity is another one; measuring it")
-            searched, guess = True, t.search()
-            if guess is None:
-                break
-        found, guess = t.check(guess)
-        if guess is not None and guess < 0.9 * SCALES[0]:
-            guess = None
+        log.info("camera: the sensitivity is another one; measuring it")
+        guess = t.search()
+        if guess is not None and SCALES[0] * 0.9 <= guess <= SCALES[1] * 1.1:
+            found = t.check(guess)
     if found is None:
         log.warning("camera: could not measure the sensitivity, staying at %.3f", was)
         return "unsure"
-    if abs(found / was - 1) < 0.01:                      # (as exact as it can be measured)
-        if unwind and first_try:
+    if first_try and abs(found / was - 1) < 0.01:        # (as exact as it can be measured)
+        if unwind:
             t.drag(-t.turned)
-        return "same" if first_try else "changed"
+        return "same"
     inp.drag_scale = min(SCALES[1], max(SCALES[0], found))
+    full = TURN * found
+    t.drag(-(t.turned - round(t.turned / full) * full))  # (the whole turns need no turning back)
     save(inp.drag_scale)
     log.info("camera: a drag turns the view %.2f times as far as usual: scale %.3f (was %.3f)", 1 / found, found, was)
     return "changed"

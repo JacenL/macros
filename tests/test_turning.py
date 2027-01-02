@@ -128,7 +128,7 @@ def test_a_search_that_finds_nothing_ends_in_time(rig, monkeypatch):
         now[0] += 0.2
         return cv2.resize(g.integers(0, 255, (9, 12, 3)).astype(np.uint8), (W, H))
     assert turning.measure(inp, view, turns.append, lambda s: None, unwind=True) == "unsure"
-    assert now[0] - 1000 < 40 and inp.drag_scale == 0.8 and max(turns) * 0.8 < 7000
+    assert now[0] - 1000 < 150 and inp.drag_scale == 0.8 and max(turns) * 0.8 < 7000
 
 
 def test_nothing_to_see_keeps_the_scale(rig):
@@ -241,3 +241,20 @@ def test_many_small_turns_do_not_drift(scale):
         asked += pts
         assert abs(real - asked * scale) <= 0.51
     assert asked == 0 and real == 0
+
+
+@pytest.mark.parametrize("gain", [0.5, 0.7, 2.0, 5.0])
+@pytest.mark.parametrize("seed", [31, 33])
+def test_as_steep_as_live(rig, gain, seed):
+    """Live at setting 0.1: 16 degrees short of round, the view was 0.76 alike and hardly to one side."""
+    room, inp, go = rig(gain=gain, seed=seed, pitch=70, away=20)
+    assert go() == "changed" and inp.drag_scale == pytest.approx(1 / gain, rel=0.012)
+
+
+@pytest.mark.parametrize("gain", [0.5, 1.3, 3.0])
+def test_measured_it_looks_where_it_did(rig, gain):
+    """Live it looked anywhere afterwards, and squaring the camera took a minute."""
+    room, inp, go = rig(gain=gain)
+    was = room.yaw
+    assert go() == "changed"
+    assert abs(math.remainder(room.yaw - was, 2 * math.pi)) < math.radians(25)
