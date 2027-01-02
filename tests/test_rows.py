@@ -6,9 +6,11 @@ import types
 import numpy as np
 import pytest
 
+from macros.sandwich import game as game_mod
 from macros.sandwich import layout as L
 from macros.sandwich import vision as V
 from macros.capture import Frame
+from macros.inputs import Paused
 from macros.sandwich.scheduler import Scheduler
 from macros.registry import MACROS
 
@@ -505,7 +507,7 @@ def test_a_hidden_click_sign_is_looked_for_by_tracked_drags(tmp_path):
     assert gm._look_round_for_sign(FOODS["strudel"]) is None and gm._yaw_drag == 91
     assert tuple(seen) == L.SIGN_LOOK_PTS
     # every way round is within ~600 points (under half the view) of a look
-    full = 4600
+    full = 3600
     looks = (0,) + L.SIGN_LOOK_PTS
     assert all(min(abs((a - p + full / 2) % full - full / 2) for p in looks) <= 600
                for a in range(0, full, 50))
@@ -1324,3 +1326,54 @@ def test_the_boards_hub_is_where_the_floor_button_lands(tmp_path):
     assert gm.to_hub("board") and went == ["up"]
     went.clear()
     assert gm.to_hub("toaster") and went == [["a"], ["w"]]
+
+
+# ------------------------------------------------------------------ Roblox's sensitivity
+@pytest.mark.parametrize("got,yaw,known", [("same", 120, True), ("changed", None, True), ("unsure", None, False)])
+def test_the_heading_is_only_kept_when_the_sensitivity_is_the_same(tmp_path, monkeypatch, got, yaw, known):
+    gm = _game(tmp_path)
+    gm._yaw_drag = 120
+    monkeypatch.setattr(game_mod.turning, "measure", lambda *a, **k: got)
+    gm._check_turn()
+    assert gm._yaw_drag == yaw and gm._turn_known is known
+    if not known:
+        gm._check_turn()
+        assert gm._turn_known                       # (twice is enough)
+    gm.invalidate_home()
+    assert not gm._turn_known and gm._turn_tries == 0
+
+
+def test_an_interrupted_check_forgets_the_heading(tmp_path, monkeypatch):
+    gm = _game(tmp_path)
+    gm._yaw_drag = 120
+
+    def paused(*a, **k):
+        raise Paused("you")
+    monkeypatch.setattr(game_mod.turning, "measure", paused)
+    with pytest.raises(Paused):
+        gm._check_turn()
+    assert gm._yaw_drag is None and not gm._turn_known
+
+
+def test_a_tilt_learned_at_another_sensitivity_is_not_used(tmp_path, monkeypatch):
+    gm = _game(tmp_path)
+    gm.sched.learned["tilt_from_top_pts"] = 744     # live, 2027-01-01
+    went = []
+    monkeypatch.setattr(gm, "_drag_tilt", lambda dy: went.append(dy))
+    monkeypatch.setattr(V, "find_collect", lambda fr: None)
+    monkeypatch.setattr(V, "find_prompt", lambda fr: None)
+    gm._set_tilt()
+    assert went == [L.TILT_TOP_PTS, L.TILT_FROM_TOP_DEFAULT]
+
+
+def test_the_lever_prompt_from_another_side_does_not_tilt_to_the_floor(tmp_path, monkeypatch):
+    """Live (2027-01-01), measured anew and looking another way: +3285 points from the top by the prompt, a minute lost."""
+    gm = _game(tmp_path)
+    went = []
+    fr = types.SimpleNamespace(W=3024, H=1964)
+    monkeypatch.setattr(gm, "_drag_tilt", lambda dy: went.append(dy) or fr)
+    monkeypatch.setattr(V, "find_collect", lambda fr: None)
+    monkeypatch.setattr(V, "find_prompt", lambda fr: types.SimpleNamespace(action="Pull Lever", x=1500, y=0.70 * 1964))
+    gm._set_tilt()
+    assert went[-2:] == [L.TILT_TOP_PTS, L.TILT_FROM_TOP_DEFAULT]
+    assert "tilt_from_top_pts" not in gm.sched.learned

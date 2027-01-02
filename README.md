@@ -32,7 +32,7 @@ Macros only reads the screen (screenshots kept in memory, Apple's built-in text 
 
 ## Sandwicher
 
-- **Standard camera:** at startup, after a pause, and when the view looks off, it zooms all the way in with I, resets the tilt, and squares the yaw on the plate. All screen positions are measured in this view. If Roblox is in a window, the bot switches it to full screen.
+- **Standard camera:** at startup, after a pause, and when the view looks off, it zooms all the way in with I, resets the tilt, and squares the yaw on the plate. All screen positions are measured in this view. Any Camera Sensitivity works: it turns once all the way round to see how far a drag goes. If Roblox is in a window, the bot switches it to full screen.
 - **Machines:** numbered 1–5 left to right. Toasters and pans are read from fixed spots beside the sandwich; boards are read in three looks upstairs. Because the board knife sweeps over the screen, it takes several looks and checks readings against the progress bar.
 - **Routes:** learned while idle by walking up to a running machine in small steps. A route is kept only after two replay checks end at that machine's own prompt. Without a route, or after a miss, it finds a free machine by its green glow.
 - **Starting machines:** after inserting food, it clicks the green pulsing part (lever, knob or knife) and confirms the new timer.
@@ -45,7 +45,7 @@ Macros only reads the screen (screenshots kept in memory, Apple's built-in text 
 - **One round:** stands at the Roll button, presses E to roll, waits for the three names, and reads them. If a wanted troop shows up (Medevac, Titan or Atlas Walker, with any version word in front such as Gold, Golden, Rainbow, Frozen or Inverted), it walks over, presses E to buy when the wanted name is clearly nearest, checks the purchase, and walks back to Roll.
 - **Filtering:** ignores small player names on the boards behind the stands, and ignores look-alikes such as "Titan Pack", "Purchased Titan!", "You rolled a ... Titan!", "New troop! ... added to your Index" and "Auto Roll" (R key).
 - **Modes:** normal running, a one-roll test, and a watch-only mode that presses nothing.
-- **Camera:** it straightens the camera from any starting angle and checks it again after every roll.
+- **Camera:** it straightens the camera from any starting angle and checks it again after every roll. Any Camera Sensitivity works.
 - **Money:** it does not compare prices. At $0 it stops, because the game then offers the troop for Robux. It does not use Claude help.
 - **Stops when stuck:** it stops and notifies you if it loses the Roll button, disconnects, gets kicked, sees a warning or "are you there" check, cannot find a purchase window's X, cannot read one of the three names in 10 rolls in a row, or misses 3 buys in a row.
 

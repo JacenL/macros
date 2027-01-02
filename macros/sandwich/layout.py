@@ -65,8 +65,8 @@ ROW_MIN_H = 0.010                    # shorter text is a far-away plot's screen
 # every time (the camera's yaw carries over: squared at Home, the view on arrival
 # was the same on every trip, 2026-12-11). That spot is the boards' hub. From
 # there the five boards stand round a curved counter: board 1 far to the left,
-# board 3 just ahead, board 5 far to the right (about 85 degrees to each side; a
-# full turn of the camera is ~4600 drag points). The sandwich and its hole are
+# board 3 just ahead, board 5 far to the right (about 110 degrees to each side; a
+# full turn of the camera is 3600 drag points). The sandwich and its hole are
 # behind the spot. Their screens are read in three views: (drag from the arrival
 # yaw, where each board's screen sits in that view, board 0 first).
 BOARD_VIEWS = (
@@ -113,12 +113,12 @@ BOARD_SCREEN_DX = 0.25
 BOARD_SCREEN_DY = 0.6
 # A CLICK sign out of view after a route's walk, with no part pulsing in view either,
 # is looked for by tracked drags this far from where the walk ended, in this order:
-# right round to behind, then the left side (a full turn is ~4600 points, the view
+# right round to behind, then the left side (a full turn is 3600 points, the view
 # ~1500 wide, so these cover the circle). Toaster 5's "missing" sign was in fact
 # right ahead, behind the character (probe, 2026-12-14): there the pulsing lever is
 # clicked without turning. A route remembers the turn that centred its sign
 # (``face``) when at least FACE_MIN_PTS.
-SIGN_LOOK_PTS = (600, 1200, 1800, 2300, -600, -1200, -1800)
+SIGN_LOOK_PTS = (600, 1200, 1800, -600, -1200)
 FACE_MIN_PTS = 150
 # ... and the screen of the machine the character stands at is often hidden behind
 # the character, in the middle of the view: a prompt with no screen by it whose
@@ -142,6 +142,7 @@ SIGN_CENTRE_TOL = 0.2                # starting: a CLICK sign this close to the 
 # the standard view (Collect label at COLLECT_Y) is ~1282 pt down from the top.
 TILT_TOP_PTS = -3000          # more than the whole pitch range: always reaches the clamp
 TILT_FROM_TOP_DEFAULT = 1282  # until learned (learned["tilt_from_top_pts"])
+TILT_LEARN_MAX = 150          # further from that it was a misreading, or another sensitivity
 # the lever's prompt as the tilt reference at Home when food on the pedestal hides
 # the Collect label (fixtures: y 0.537-0.543 in the standard view)
 PROMPT_Y = 0.540

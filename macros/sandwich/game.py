@@ -15,6 +15,7 @@ import time
 from . import layout as L
 from .. import roblox
 from .. import status
+from .. import turning
 from . import textmatch as tm
 from . import vision as V
 from ..capture import Frame, snap
@@ -287,6 +288,8 @@ class Game:
         self._blocked_checked = 0.0
         self.scanned_at: dict[str, float] = {}   # floor -> time of the last timer scan
         self._home_post: float | None = None      # inputs' last_post when Home last finished
+        self._turn_tries = 0
+        self._turn_known = False                  # a drag turns the camera as far as it should (Roblox's sensitivity)
         self._home_moves: int | None = None       # inputs' moves then (``_still_home``)
         self._lever_sig = None                     # (Prompt, text pixels) of the last 'Pull Lever' read
         # machines loaded but never started ('CLICK ...' on their screen), by type
@@ -575,6 +578,9 @@ class Game:
             self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)   # cursor out of the way
             self.sleep(self.T["after_home_s"])
             fr = self.guard()
+            if not self._turn_known and not self.inp.dry:
+                self._check_turn()
+                fr = self.guard()
             p = V.find_prompt(fr)
             if not (p and p.action == "Pull Lever"):
                 # the prompt can take a moment to appear after the teleport
@@ -634,6 +640,25 @@ class Game:
         the user may have moved the character or the camera)."""
         self._home_post = None
         self._home_moves = None
+        self._turn_known, self._turn_tries = False, 0      # (and Roblox's sensitivity)
+
+    def _check_turn(self) -> None:
+        """Does a drag still turn the camera as far as everything here expects? One full turn shows it. The camera
+        ends up as it was, unless the sensitivity had changed: then the tracked yaw is worth nothing."""
+        def view():
+            fr = self.guard()
+            if not V.home_visible(fr):
+                raise NeedRecovery("not in game")
+            return fr.img
+        status.activity("Checking the camera's sensitivity")
+        yaw, self._yaw_drag = self._yaw_drag, None         # (interrupted half-way, the heading is unknown)
+        self._turn_tries += 1
+        got = turning.measure(self.inp, view, lambda pts: self.inp.right_drag(pts, 0, at=self.drag_point()),
+                              self.sleep, unwind=True)
+        if got == "same":
+            self._yaw_drag = yaw
+        self._turn_known = got != "unsure" or self._turn_tries >= 2        # (once more at the next Home, then as it is)
+        self.inp.move(self.inp.Wp * 0.5, self.inp.Hp * 0.85)
 
     def _still_home(self) -> bool:
         """Has nothing moved the character since the last Home? (no movement key and
@@ -687,6 +712,8 @@ class Game:
         on the pedestal hides the label (live: a blind search for the label once left
         the camera looking at the floor). The amount is learned as it is corrected."""
         x = self.sched.learned.get("tilt_from_top_pts") or L.TILT_FROM_TOP_DEFAULT
+        if abs(x - L.TILT_FROM_TOP_DEFAULT) > L.TILT_LEARN_MAX:      # (live: 744, learned at another sensitivity)
+            x = L.TILT_FROM_TOP_DEFAULT
         self._drag_tilt(L.TILT_TOP_PTS)
         fr = self._drag_tilt(x)
         down = x
@@ -705,7 +732,12 @@ class Game:
             dy = max(-400.0, min(400.0, off / per))
             fr = self._drag_tilt(dy)
             down += dy
-        if abs(down - x) > 15 and 600 <= down <= 2100:
+        if abs(down - L.TILT_FROM_TOP_DEFAULT) > L.TILT_LEARN_MAX and how == "on the lever prompt":
+            # seen from another side the prompt is at another height (live: tilted to the floor by it, a minute lost)
+            self._drag_tilt(L.TILT_TOP_PTS)
+            fr = self._drag_tilt(x)
+            down, how = x, "as learned: the lever prompt is seen from another side"
+        if abs(down - x) > 15 and abs(down - L.TILT_FROM_TOP_DEFAULT) <= L.TILT_LEARN_MAX:
             self.sched.learned["tilt_from_top_pts"] = int(round(down))
             self.sched.save()
         log.info("camera: tilt %+d pt from the top (%s)", int(round(down)), how)
@@ -1712,8 +1744,8 @@ class Game:
 
     def yaw_drag(self, pts: int, fr: Frame | None = None):
         """Turn the camera by a horizontal right-drag of ``pts`` points (> 0: right,
-        like the Right arrow). A full turn is about 4600 points (upstairs, live
-        2026-12-11); drags add up exactly at any step size, so one turned back by
+        like the Right arrow). A full turn is 3600 points (live,
+        2027-01-01); drags add up exactly at any step size, so one turned back by
         the same amount returns to the same yaw."""
         pts = int(round(pts))
         if not pts:
@@ -1748,7 +1780,7 @@ class Game:
             x2 = self._plate_x(fr)
             if x2 is not None and self._plate_src == "prompt":
                 pass                                    # (a scaled estimate: the drag's strength is not learned from it)
-            elif x2 is not None and (x - x2) * dx > 0 and abs(x - x2) > 0.002:
+            elif x2 is not None and (x - x2) * dx > 0 and abs(x - x2) > 0.002 and self.inp.drag_exact(pts):
                 g_now = abs(pts) / abs(x - x2)          # learn the drag's strength
                 g = 0.5 * g + 0.5 * g_now if self.sched.learned.get("yaw_pts_per_x") else g_now
                 self.sched.learned["yaw_pts_per_x"] = round(max(300.0, min(8000.0, g)), 1)
@@ -2185,7 +2217,7 @@ class Game:
                 return None
             cur = min(near, key=lambda q: abs(q.x / fr.W - x_pred))
             x2 = cur.x / fr.W
-            if abs(x - x2) > 0.01 and (x - x2) * (x - 0.5) > 0:
+            if abs(x - x2) > 0.01 and (x - x2) * (x - 0.5) > 0 and self.inp.drag_exact(pts):
                 g = 0.5 * g + 0.5 * abs(pts) / abs(x - x2)   # learn how far a point turns
                 self.sched.learned["turn_pts_per_x"] = round(max(300.0, min(8000.0, g)), 1)
                 learned = g

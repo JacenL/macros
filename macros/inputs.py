@@ -13,6 +13,7 @@ Safety properties enforced here, independent of any game logic:
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from contextlib import contextmanager
@@ -110,6 +111,9 @@ class Controller:
             raise Paused(self.reason)
 
 
+WHOLE_TILT = 2500                # a drag up or down this long (standard points) always ends at the game's own limit (~2100)
+
+
 class Inputs:
     def __init__(self, controller: Controller, screen_pts: tuple[float, float], no_click: list, *,
                  allow: Allow, dry: bool = False):
@@ -119,6 +123,8 @@ class Inputs:
         self.allow = allow
         self._key_codes = {KEY[k] for k in allow.keys} - {KEY["e"]}
         self._e_granted = False          # only while press_prompt presses it
+        self.drag_scale = 1.0            # real points per point of a right_drag: Roblox's sensitivity (turning.py)
+        self._drag_rest = [0.0, 0.0]     # the part of a real point that the drags so far still owe (x, y)
         self.dry = dry                   # dry=True: log only, post nothing (tests)
         self._src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
         self._held: set[int] = set()
@@ -280,8 +286,14 @@ class Inputs:
         3D view -- over the chat window (top left) or a prompt panel Roblox ignores
         the drag (measured live), and the right-side paid buttons are never touched.
         The size of the steps does not matter: live, 600 points in 10-, 40-, 120-,
-        300- and 600-point steps all turned the camera exactly as far (2026-12-11)."""
+        300- and 600-point steps all turned the camera exactly as far (2026-12-11).
+        The points are standard ones: ``drag_scale`` makes up for Roblox's sensitivity.
+        Only whole real points can be sent, and at a high sensitivity one of them turns the
+        camera by 2 degrees: what rounding left over goes into the next drag, so it never adds up."""
         self.ctl.check()
+        to_the_end = abs(dy_pts) >= WHOLE_TILT
+        owed_x, owed_y = (d * self.drag_scale + r for d, r in zip((dx_pts, dy_pts), self._drag_rest))
+        dx_pts, dy_pts = (math.floor(v + 0.5 + 1e-6) for v in (owed_x, owed_y))
         self._ensure_focus()
         if self.in_no_click(*at):
             raise ValueError(f"refusing to start a drag inside a no-click area at {at}")
@@ -305,9 +317,16 @@ class Inputs:
                 Quartz.CGEventSetIntegerValueField(ev, Quartz.kCGMouseEventDeltaY, int(ddy))
                 self._post(ev, ("rdrag", int(ddx), int(ddy)))
                 self._sleep(0.015)
+            self._drag_rest = [owed_x - dx_pts, owed_y - dy_pts]
+            if to_the_end:                               # the game stopped the tilt: nothing is owed
+                self._drag_rest[1] = 0.0
         finally:
             up = Quartz.CGEventCreateMouseEvent(self._src, Quartz.kCGEventRightMouseUp, (cx, cy), Quartz.kCGMouseButtonRight)
             self._post(up, ("rup", round(cx), round(cy)))
+
+    def drag_exact(self, pts: float) -> bool:
+        """Is a drag this long many real points, so that rounding hardly changes it?"""
+        return abs(pts) * self.drag_scale >= 5
 
     def scroll(self, lines: int):
         self.ctl.check()

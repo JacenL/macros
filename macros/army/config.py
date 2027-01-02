@@ -28,9 +28,9 @@ DEFAULTS: dict = {
     "reveal_max_s": 9.0,                      # no names by then: something is wrong
     "names_wait_s": 1.2,                      # from the first name: time for all three
     "told_s": 7.0,                            # the "You rolled a ...!" message is gone by then
-    "peek_pts": 90,                           # LIVE: a Titan's name is behind FIGHT or the game's green line: from lower down it is lower.
-                                              # 50 put it right behind the line (8 Titans rolled past in 150 rolls); over 100 the army is in the way
-    "peek_back": 40,                          # the second try, this much back
+    "peek_pts": 225,                          # LIVE: a Titan's name is behind FIGHT or the game's green line: from lower down it is lower.
+                                              # 125 put it right behind the line (8 Titans rolled past in 150 rolls); over 250 the army is in the way
+    "peek_back": 100,                         # the second try, this much back
     "peek_wait_s": 0.35,
     # -------------------------------------------------------------- walking
     "me": [0.50, 0.53],                       # LIVE: the character on the screen
@@ -54,14 +54,14 @@ DEFAULTS: dict = {
     "y_per_s": 0.15,                          # LIVE: ...and up or down while walking to or from it
     "confirm_s": 2.0,                         # a purchase shows within this
     # --------------------------------------------------------------- camera
-    "drag_per_x": 1100,                       # LIVE: drag points that move the view by one screen width
-    "turn_pts": 460,                          # one step of looking round (a full turn is ~4600)
+    "drag_per_x": 2750,                       # LIVE: drag points (standard ones, see turning.py) that move the view by one screen width
+    "turn_pts": 330,                          # one step of looking round (a full turn is 3600)
     "slope_tol": 0.015,                       # the outer boards this level: seen straight on, the names stand apart
-    "slope_per_pt": 0.00086,                  # (live) how much one point of drag tilts their line
+    "slope_per_pt": 0.00034,                  # (live) how much one point of drag tilts their line
     "zoom_in_s": 1.5,                         # at startup and after a pause: hold I until the game stops,
     "zoom_out": [0.1] * 10 + [0.05],          # then O in these steps. After 11 of 0.1 all names showed, after 12 none (live)
-    "tilt_up": 220,                           # LIVE: drag points up from looking straight down. All names show, over the army's heads
-                                              # (from 280 up the soldiers behind stand in the way; --tilt-test shows each step)
+    "tilt_up": 555,                           # LIVE: drag points up from looking straight down. All names show, over the army's heads
+                                              # (from 700 up the soldiers behind stand in the way; --tilt-test shows each step)
     # ---------------------------------------------------------------- limits
     "max_unread": 10,                         # rolls in a row
     "max_failed_buys": 3,                     # in a row

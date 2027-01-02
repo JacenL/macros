@@ -169,8 +169,8 @@ class World:
             if desc[1] == KEY["e"] and desc[2]:
                 self.press_e()
         elif kind == "rdrag":
-            self.yaw += desc[1] / 1100.0
-            self.tilt = min(220, self.tilt + desc[2])         # (the game's own limit, looking down)
+            self.yaw += desc[1] / 2750.0
+            self.tilt = min(555, self.tilt + desc[2])         # (the game's own limit, looking down)
 
     def near_button(self):
         return abs(self.x) < 2.5 and abs(self.z) < 2.5
@@ -202,7 +202,7 @@ class World:
             depth = wz - self.z + 14.0
             if depth > 2:
                 x = 0.5 + 0.75 * self.zoom * (wx - self.x) / depth - self.yaw
-                y = y - 0.012 * self.z - self.tilt * 0.0003
+                y = y - 0.012 * self.z - self.tilt * 0.00015
                 if t.startswith("Top"):
                     y -= self.yaw * wx / 13.5         # (measured live: turned right, the left board is lower)
                 if self.banner and t == "Atlas Walker" and 0.34 <= x <= 0.66 and y < 0.195:
@@ -220,7 +220,7 @@ class World:
                 if self.banner and t == "Atlas Walker":
                     top = 0.175
                 for k, line in enumerate(("Divine", t, *self.facts.get(t, ("1 in", "$4.5Qa")))):     # (odds unread: they settle nothing)
-                    if top + 0.025 * k - self.tilt * 0.0003 > 0.12:         # else behind the game's buttons
+                    if top + 0.025 * k - self.tilt * 0.00015 > 0.12:         # else behind the game's buttons
                         put(line, sx, sz, top + 0.025 * k)
         if self.near_stand() is not None:
             out.append(box("Buy!", 0.5 + 0.75 * (self.STANDS[self.near_stand()][0] - self.x) / 14, 0.52))
@@ -260,7 +260,7 @@ def play(tmp_path, monkeypatch):
                                    no_monitor_ok=True, verbose=False)
         b = B.Bot(ns)
         b.cfg["button_at"], b.cfg["stand_at"] = [0.505, 0.505], None
-        b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 130
+        b.cfg["x_per_s"], b.cfg["y_per_s"], b.cfg["peek_pts"] = 0.75, 0.5, 260
         b.cfg["level_y"] = 0.84      # the pretend game's own
         b.inp.focus_check = lambda: True
         post = b.inp._post
