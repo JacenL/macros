@@ -63,8 +63,14 @@ check it at every start and after every pause, with one full turn (about 2 s), a
   6 to 8 s each.
 - High up, one point of the mouse turns the camera by up to 2 degrees, so the aim is rougher there; what rounding leaves over goes into the
   next drag, so it never adds up (`Inputs._drag_rest`).
-- Open: at that Medevac, "Buy!" was taken for the next stand's, twice, and it walked on past it. Again on 2027-01-02, with an Atlas
-  Walker and a Medevac up together: neither was bought, it walked too far, got lost and was back at the button after about a minute.
+- Done on 2027-01-02, for the next version (not in 2.0.1): wanted troops lost at "Buy!".
+  - An Atlas Walker and a Medevac up together were rolled away: "Buy!" was fading, and E was already for "Roll!". Now it must
+    stay a moment before E, and when other troops are up instead, it looks at those and does not search for the old ones.
+  - Medevacs on the right stand were passed by: the end of "Top Time Played" on the board behind was taken for another troop.
+  - Live at sensitivity 0.1, 5 minutes: 17 rolls, 7 wanted troops seen, all 7 bought. Neither case came up in that run; the
+    tests cover both.
+- Open: that run measured the sensitivity anew at the start, although it had not changed (2.008, then 2.004). That took about
+  two minutes. A first try at it still gives a wrong scale in a few simulated cases, so it is not in.
 
 ## Decisions
 
