@@ -777,7 +777,9 @@ class Game:
                 if not there(lk) or stepped and not self._nearest(lk, want.troop, lk.buy[0]):
                     still, since = None, time.time()
                     continue
-                if (lk := self._steady(lk)) is None or not there(lk):        # it was fading, or another stand's after all: walk on
+                lk, stays = self._steady(lk)
+                if not stays or not there(lk) or stepped and not self._nearest(lk, want.troop, lk.buy[0]):
+                    # it was fading, or another stand's after all: walk on
                     still, since = None, time.time()
                     continue
                 before = self._nearest(lk, want.troop, lk.buy[0])
@@ -808,14 +810,14 @@ class Game:
         return None
 
     def _steady(self, lk):
-        """A look with the same "Buy!" still there ``steady_s`` later, or None."""
+        """(The last look, is the same "Buy!" still there ``steady_s`` later?)"""
         at, since = lk.buy, lk.t
         while lk.t - since < self.cfg["steady_s"]:
             lk = self.look()
             if not lk.hud or lk.roll or not lk.buy or abs(lk.buy[0] - at[0]) > 0.02 or abs(lk.buy[1] - at[1]) > 0.02:
                 log.info("that Buy! did not stay")
-                return None
-        return lk
+                return lk, False
+        return lk, True
 
     @staticmethod
     def _mark(lk):
@@ -890,7 +892,7 @@ class Game:
             if not lk.hud or lk.marks < R.SURE_MARKS:
                 continue
             rows = [c for c in lk.columns if c.kinds - {"name"}]
-            if not any(w.troop == want.troop for w in lk.wanted) and (
+            if not any(w.troop == want.troop and abs(w.x - want.x) < 0.07 for w in lk.wanted) and (
                     any(r[3] and abs(r[0] - want.x) < 0.05 for r in lk.rivals) or any(abs(w.x - want.x) < 0.05 for w in lk.wanted)):
                 other, began = other + 1, began if other else time.time()
                 if other >= 3 and time.time() - began >= 0.5:

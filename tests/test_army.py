@@ -2019,15 +2019,16 @@ def test_a_buy_prompt_that_fades_is_not_pressed(play):
     w.x = w.z = 6.0                                      # (no prompt of its own in reach)
     w.troops = [None] * 3
     lk = b.game.look()
-    assert lk.buy and b.game._steady(lk).buy
+    assert lk.buy and b.game._steady(lk)[1]
     gone = w.clock.now + 0.2
     real = w.text
     w.text = lambda: [t for t in real() if t.text != "Buy!" or w.clock.now < gone]
     lk = b.game.look()
-    assert lk.buy and b.game._steady(lk) is None
+    assert lk.buy and not b.game._steady(lk)[1]
 
 
 @pytest.mark.parametrize("now,rerolled", [(["Dawnstar", "Sovereign", "Seraph"], True), (["Titan", "Sovereign", "Seraph"], True),
+                                          (["Titan", "Sovereign", "Atlas Walker"], True),
                                           (["Atlas Walker", "Sovereign", "Seraph"], False), ([None, "Sovereign", "Seraph"], False)])
 def test_another_troop_on_its_stand_means_rolled_away(play, now, rerolled):
     b, w = play([FILLER[:3]])(0)
@@ -2045,6 +2046,14 @@ def test_rolled_away_again_and_again_it_stops(play):
     b.game.still_up = lambda want: setattr(b.game, "rerolled", True)
     run(40)
     assert b.exit_code == 4 and not w.got
+
+
+def test_a_buy_prompt_that_never_stays_is_a_miss_and_no_crash(play):
+    run = play([["Titan", "Sniper", "Tank"], FILLER[:3]])
+    b, w = run(0)
+    b.game._steady = lambda lk: (b.game.look(), False)
+    run()
+    assert not w.got and b.sched.stats["missed"] == 1
 
 
 def test_rolled_away_it_looks_at_the_new_ones(play):
