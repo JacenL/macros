@@ -12,7 +12,7 @@ from dataclasses import replace
 
 import cv2
 
-from .. import dialogs, roblox, status
+from .. import dialogs, roblox, status, turning
 from ..capture import Frame, snap
 from ..errors import NeedRecovery, ScreenBlocked
 from ..inputs import NotFocused
@@ -21,7 +21,7 @@ from . import reading as R
 
 log = logging.getLogger("bot.game")
 
-TILT_ALL = 1500                  # drag points: more than the whole range (~1050), so it ends at the game's own limit, looking down
+TILT_ALL = 3000                  # drag points: more than the whole range (~2100), so it ends at the game's own limit, looking down
 FRESH_S = 0.6                    # a prompt read longer ago than this is read again before E
 
 
@@ -116,6 +116,7 @@ class Game:
         self.last_input_time = time.time()
         self.windows = 0                 # purchase windows closed in this run
         self.answered: list[float] = []  # when the game's own windows (skip, event) were clicked away
+        self.turn_known = False          # a drag turns the camera as far as it should (Roblox's sensitivity)
         self.squared = False             # the camera looks straight at the stands
         self.sure = False                # ...by the boards' own line, not by what troops left in view of it
         self.home: tuple[float, float] | None = None     # "Roll Troops" on the screen, from the Roll spot
@@ -140,7 +141,7 @@ class Game:
     # --------------------------------------------------------------- basics
     def invalidate_home(self) -> None:
         """The user may have moved the character or the camera (after a pause)."""
-        self.squared = False
+        self.squared = self.turn_known = False
         self.home = None
         self.switched = True
         self.path.clear()
@@ -1033,7 +1034,7 @@ class Game:
             if self.squared:
                 keys = ["d" if at > 0.5 else "a"]
             else:
-                self._drag(max(-500, min(500, (at - 0.5) * self.cfg["drag_per_x"])), 0)
+                self._drag(max(-1000, min(1000, (at - 0.5) * self.cfg["drag_per_x"])), 0)
                 self.sleep(0.15)
         if self.squared and keys == ["w"] and (lk.board_y < self.cfg["near_boards_y"] if at is not None else n % 8 < 3):
             keys = ["s"]                                 # level with the stands or further (nothing in view: most likely so, at first)
@@ -1044,6 +1045,15 @@ class Game:
         self.inp.hold(keys, 0.3)
 
     # ---------------------------------------------------------------- camera
+    def check_turn(self) -> bool:
+        """Does a drag still turn the camera as far as everything here expects? One full turn shows it. False if it didn't."""
+        def view():
+            return self.look().frame.img
+        if self.turn_known or self.inp.dry or view() is None:
+            return True
+        self.turn_known = turning.measure(self.inp, view, lambda pts: self._drag(pts, 0), self.sleep) != "unsure"
+        return self.turn_known
+
     def zoom_out(self) -> None:
         """The same zoom and tilt from any start: all the way in, where the game stops, then out for a set time.
         (All the way out the game no longer draws the names: live, 2026-12-31.)"""
@@ -1076,8 +1086,9 @@ class Game:
             self.picture(f"zoom{k:02d}")
         self.zoom_out()
 
-    def tilt_test(self, steps: int = 8, each: int = 20, first: int = 220) -> None:
+    def tilt_test(self, steps: int = 8, each: int = 50, first: int = 555) -> None:
         """From looking straight down, a picture after every step up, to choose ``tilt_up`` by."""
+        self.check_turn()
         self.zoom_out()
         if not self.at_button():
             self.find_button()
@@ -1132,7 +1143,7 @@ class Game:
             else:
                 self.mid, self.sure = at, lk.slope is not None
                 break
-            self._drag(max(-500, min(500, pts)), 0)
+            self._drag(max(-1000, min(1000, pts)), 0)
             self.sleep(0.15)
         self.squared = True
 
@@ -1146,7 +1157,7 @@ class Game:
                 odd.append(xs[2] - 2 * xs[1] + xs[0])
         odd.sort()
         uneven = odd[len(odd) // 2] if len(odd) >= 2 else 0.0
-        return 0.0 if abs(uneven) < 0.022 else 100.0 if uneven > 0 else -100.0
+        return 0.0 if abs(uneven) < 0.022 else 200.0 if uneven > 0 else -200.0
 
     def _straighten(self) -> None:
         """Just after E on Roll!: the stands are empty and the boards in full view. Is the camera still straight? Whatever
@@ -1163,12 +1174,12 @@ class Game:
                 return                                   # (one misread title must not turn it: the next roll looks again)
             self.sure = True
             log.info("camera: turned (slope %.3f), straight again", lk.slope)
-            self._drag(max(-500, min(500, -lk.slope / self.cfg["slope_per_pt"])), 0)
+            self._drag(max(-1000, min(1000, -lk.slope / self.cfg["slope_per_pt"])), 0)
             self.home = None
             self.sleep(0.15)
 
     def _look_round(self, test) -> bool:
-        """Turn in steps, at most once round, until a look passes."""
+        """Turn in steps, about once round, until a look passes."""
         for _ in range(11):
             if self._until(test, 0.3) is not None:
                 return True

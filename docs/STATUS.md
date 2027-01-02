@@ -44,6 +44,17 @@ Finished and merged: camera, packaging, readme. Codex reviews each change to Pla
 - Zooming out further is no way round the tilts: one step more and the game stops drawing the names.
 - The game's daily rewards window once opened by itself. Platooner stops then, since it doesn't know that window's X.
 
+## Roblox's camera sensitivity (2.0.1, 2027-01-01)
+
+Sandwicher got lost after the owner had changed "Camera Sensitivity" in Roblox: every drag turned the camera too far. Both macros now
+check it at every start and after every pause, with one full turn (about 2 s), and measure it when it has changed (`macros/turning.py`).
+
+- Live, at the usual sensitivity: the check said 1.000 every time. Sandwicher started 11 machines in 8 minutes, no failures, most in 7 to 8 s.
+- Platooner's numbers had been measured at 2.5 times the usual sensitivity; they are converted. Live, 52 rolls in 6 minutes: 11 wanted
+  troops bought, one Medevac missed (below), one tilt, names read in 1.5 s as before. One more came up just as the time ended.
+- Another sensitivity has only been tried in the tests (a pretend room, 0.2 to 6 times), not live.
+- Open: at that Medevac, "Buy!" was taken for the next stand's, twice, and it walked on past it.
+
 ## Decisions
 
 - The army macro is called Platooner (`registry.py`, one place to change it).

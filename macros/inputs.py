@@ -119,6 +119,7 @@ class Inputs:
         self.allow = allow
         self._key_codes = {KEY[k] for k in allow.keys} - {KEY["e"]}
         self._e_granted = False          # only while press_prompt presses it
+        self.drag_scale = 1.0            # real points per point of a right_drag: Roblox's sensitivity (turning.py)
         self.dry = dry                   # dry=True: log only, post nothing (tests)
         self._src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
         self._held: set[int] = set()
@@ -280,8 +281,10 @@ class Inputs:
         3D view -- over the chat window (top left) or a prompt panel Roblox ignores
         the drag (measured live), and the right-side paid buttons are never touched.
         The size of the steps does not matter: live, 600 points in 10-, 40-, 120-,
-        300- and 600-point steps all turned the camera exactly as far (2026-12-11)."""
+        300- and 600-point steps all turned the camera exactly as far (2026-12-11).
+        The points are standard ones: ``drag_scale`` makes up for Roblox's sensitivity."""
         self.ctl.check()
+        dx_pts, dy_pts = dx_pts * self.drag_scale, dy_pts * self.drag_scale
         self._ensure_focus()
         if self.in_no_click(*at):
             raise ValueError(f"refusing to start a drag inside a no-click area at {at}")

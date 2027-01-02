@@ -14,7 +14,7 @@ import os
 import sys
 import time
 
-from .. import roblox, settings
+from .. import roblox, settings, turning
 from ..capture import screen_points
 from ..errors import NeedRecovery, ScreenBlocked
 from ..inputs import Controller, InputMonitor, Inputs, NotFocused, Paused, Stopped
@@ -48,6 +48,7 @@ class Bot(BaseBot):
         self.inp = Inputs(self.ctl, screen_points(), self.cfg["no_click"], allow=MACROS["platooner"].allow,
                           dry=args.dry_run)
         self.inp.focus_check = in_front
+        self.inp.drag_scale = turning.load()
         self.sched = Tally(os.path.join(config.DATA, "state.json"))
         self.game = Game(self.cfg, self.inp, self.ctl, self.sched, os.path.join(config.DATA, "debug"))
         self.monitor = InputMonitor(self.ctl, self.inp, auto_pause=not (args.no_auto_pause or args.dry_run),
@@ -100,8 +101,13 @@ class Bot(BaseBot):
             return
         g.trace = bool(self.args.rolls)
         if not g.squared:
+            if not g.turn_known:
+                self.status.activity("Checking the camera's sensitivity")
+            sure = g.check_turn()
             self.status.activity("Finding the Roll button")
             g.zoom_out()
+            if not sure and g.check_turn():      # (from here there is more to see)
+                g.zoom_out()
             if not g.at_button():
                 g.find_button()
             g.square()

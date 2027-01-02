@@ -15,7 +15,7 @@ import sys
 import time
 import traceback
 
-from .. import paths, roblox, status
+from .. import paths, roblox, status, turning
 from .. import settings as app_settings
 from . import config
 from . import vision as V
@@ -47,6 +47,7 @@ class Bot(BaseBot):
         self.inp = Inputs(self.ctl, screen_points(), self.cfg["screen"]["no_click"],
                           allow=MACROS["sandwicher"].allow)
         self.inp.focus_check = roblox.frontmost_is_roblox
+        self.inp.drag_scale = turning.load()
         self.sched = Scheduler(os.path.join(DATA, "state.json"), self.cfg["machines_per_type"],
                                self.T["ready_margin_s"])
         rc = self.cfg["rescue"]
